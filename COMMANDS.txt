@@ -1,5 +1,5 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.175. Site still answers 2.11.174. No server command now. A one-word answer does not put a model in the song queue. Wait for yes before any probe. Block 122 waits. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, 123, or 124.
+Version: 2.11.175. Site still answers 2.11.174. Next line is block 122. At the end look for Готово! v2.11.175. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 123, or 124.
 
 LOCAL, not a server line. Paste into Happ, button Browse, file-name box:
 C:\Windows\System32\OpenSSH\ssh.exe
