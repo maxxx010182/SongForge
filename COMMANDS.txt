@@ -1,8 +1,13 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.175. Site still answers 2.11.174. No server command now. The cabinet already showed Kie code 500. Block 123 is not needed. Block 122 waits. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, or 123.
+Version: 2.11.175. Site still answers 2.11.174. Next line is block 124. One word, three models, no song, no key. Paste the whole print through конец. Block 122 waits. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, or 123.
 
 LOCAL, not a server line. Paste into Happ, button Browse, file-name box:
 C:\Windows\System32\OpenSSH\ssh.exe
+
+=== 124) ONE WORD, DOCUMENTED SHAPE ===
+# One line. At the root@ prompt. Wait: it can take a few minutes. Paste the whole print through конец.
+# Three models, one short question. No song. No key. A little credit.
+curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/probe-kie-shape.py?$(date +%s)" -o /tmp/probe-kie-shape.py; /root/SongForge/venv/bin/python /tmp/probe-kie-shape.py
 
 === 123) WHY GEMINI FAILS AND GPT ANSWERS ===
 # NOT NOW 28.11. The owner already pasted the cabinet body: code 500, internal error, please try again later. Do not run.
