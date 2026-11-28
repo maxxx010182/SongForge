@@ -1,8 +1,13 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.174. Site answers 2.11.174. Block 121 is done. Do not run it again. No server command now. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, or 120.
+Version: 2.11.175. Site still answers 2.11.174 until block 122. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, or 121.
 
 LOCAL, not a server line. Paste into Happ, button Browse, file-name box:
 C:\Windows\System32\OpenSSH\ssh.exe
+
+=== 122) BOT STORY IS A DESCRIPTION ===
+# One line. At the end look for: Готово! v2.11.175
+# Paste that line back. Do not open /otkrytka. Do not reboot.
+curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/update-now.sh?$(date +%s)" | bash
 
 === 121) ASK BEFORE A SONG WITHOUT WORDS ===
 # DONE 28.11.2026. Owner pasted "Готово! v2.11.174". Outside health is 2.11.174, generating 0. Do not run again.

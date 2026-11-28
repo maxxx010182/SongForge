@@ -1207,68 +1207,58 @@ def test_followup_periodic_retention_branch6():
         _cleanup(max_user_id)
 
 
-def test_own_lyrics_stay_out_of_the_brief_and_the_recap():
+def test_story_step_keeps_a_wish_as_the_description():
     from backend.services.max_letters import keep_letter, studio_letter, survey_letter
 
     bot, api, max_user_id = _bot()
-    song = (
-        "Куплет\nШур юр урам тулли, аттепе анне юнашар сегодня\n"
-        "Припев\nЮрлать пётём ял, и свет на кухне не гаснет\n"
-    )
+    wish = "Хочу песню про ночную дорогу и плечо, на котором она уснула"
     try:
         _cb(bot, max_user_id, "accept")
         _cb(bot, max_user_id, "whom:mom")
         _cb(bot, max_user_id, "occasion:birthday")
         last = api.sent[-1]
-        assert "Вставить готовый текст" in last["text"]
+        assert "готовый текст" not in last["text"].lower()
         payloads = [btn.get("payload") or "" for row in last["buttons"] for btn in row]
-        assert "detail:own" in payloads
+        labels = " ".join(btn.get("text") or "" for row in last["buttons"] for btn in row)
+        assert "готовый текст" not in labels.lower()
+        assert "detail:own" not in payloads
         assert "detail:phrase" in payloads
         assert "detail:skip" in payloads
-        _cb(bot, max_user_id, "detail:own")
-        assert "вставь свой готовый текст" in api.sent[-1]["text"].lower()
-        _text(bot, max_user_id, song)
+        _text(bot, max_user_id, wish)
         contact = MessengerService().get_by_max(max_user_id)
-        assert "шур юр" in (contact.get("brief_lyrics") or "").lower()
-        assert "[Verse" in (contact.get("brief_lyrics") or "")
-        assert "[Chorus]" in (contact.get("brief_lyrics") or "")
-        assert "шур юр" not in (contact.get("brief") or "").lower()
-        assert not (contact.get("brief_detail") or "").strip()
+        assert not (contact.get("brief_lyrics") or "").strip()
+        assert "ночную дорогу" in (contact.get("brief_detail") or "").lower()
+        assert "ночную дорогу" in (contact.get("brief") or "").lower()
         assert contact["funnel_stage"] == "genre"
         _cb(bot, max_user_id, "genre:pop")
         _cb(bot, max_user_id, "sound:uplifting")
         _cb(bot, max_user_id, "voice:female")
-        contact = MessengerService().get_by_max(max_user_id)
-        assert "шур юр" not in (contact.get("brief") or "").lower()
         recap = api.sent[-1]["text"].lower()
-        assert "с твоим готовым текстом" in recap
-        assert "шур юр" not in recap
+        assert "готовым текстом" not in recap
+        assert "ночную дорогу" in recap
         assert "маме" in recap
         assert "день рождения" in recap
         assert "поп" in recap
-        assert "энергично" in recap
-        assert "женский" in recap
         _cb(bot, max_user_id, "confirm:ok")
         last = api.sent[-1]
-        assert "подготовить проект песни" in last["text"].lower()
-        assert "дописывать не будем" in last["text"].lower()
-        assert "шур юр" not in last["text"].lower()
+        assert "создать песню" in last["text"].lower()
+        assert "дописывать не будем" not in last["text"].lower()
+        assert "подготовить проект песни" not in last["text"].lower()
         urls = [btn.get("url") or "" for row in last["buttons"] for btn in row]
-        assert any("open=expert" in url for url in urls)
-        assert "шур" not in survey_letter(contact, 0).lower()
-        assert "шур" not in studio_letter(contact, 0).lower()
-        assert "шур" not in keep_letter(contact, "keep_d1").lower()
+        assert urls
+        assert all("open=expert" not in url for url in urls)
+        contact = MessengerService().get_by_max(max_user_id)
+        assert "ночную" not in survey_letter(contact, 0).lower()
+        assert "ночную" not in studio_letter(contact, 0).lower()
+        assert "ночную" not in keep_letter(contact, "keep_d1").lower()
         token = MessengerService().make_login_token(contact["id"])
         client = TestClient(app)
-        res = client.get(
-            f"/api/auth/max?m={token}&open=expert", follow_redirects=False
-        )
+        res = client.get(f"/api/auth/max?m={token}", follow_redirects=False)
         assert res.status_code in {302, 307}
-        assert "open=expert" in res.headers.get("location", "")
         me = client.get("/api/me")
         data = me.json()
-        assert "шур юр" in data["messenger_own_lyrics"].lower()
-        assert "шур юр" not in data["messenger_brief"].lower()
+        assert data["messenger_own_lyrics"] == ""
+        assert "ночную дорогу" in data["messenger_brief"].lower()
         assert "маме" in data["messenger_brief"].lower()
         assert data["messenger_genre"] == "Поп"
         assert data["messenger_mood"] == "uplifting"
@@ -1277,42 +1267,43 @@ def test_own_lyrics_stay_out_of_the_brief_and_the_recap():
         _cleanup(max_user_id)
 
 
-def test_own_lyrics_rejects_a_short_line():
+def test_old_ready_text_button_saves_the_reply_as_the_story():
     bot, api, max_user_id = _bot()
+    wish = "Я Никита крутой парень как"
     try:
         _cb(bot, max_user_id, "accept")
         _cb(bot, max_user_id, "whom:nobody")
         _cb(bot, max_user_id, "occasion:just")
         _cb(bot, max_user_id, "detail:own")
-        _text(bot, max_user_id, "Я Никита крутой парень как")
+        asked = api.sent[-1]["text"].lower()
+        assert "готовый текст" not in asked
+        assert "напиши сюда" in asked
+        contact = MessengerService().get_by_max(max_user_id)
+        assert contact["funnel_await"] == "detail"
+        _text(bot, max_user_id, wish)
         contact = MessengerService().get_by_max(max_user_id)
         assert not (contact.get("brief_lyrics") or "").strip()
-        assert contact["funnel_await"] == "own"
-        assert "80" in api.sent[-1]["text"]
+        assert "никита" in (contact.get("brief_detail") or "").lower()
+        assert contact["funnel_stage"] == "genre"
     finally:
         _cleanup(max_user_id)
 
 
-def test_own_lyrics_rejects_labels_genre_word_and_skip():
+def test_reply_while_waiting_for_ready_text_is_the_story():
     bot, api, max_user_id = _bot()
+    wish = "Куплет\nПрипев\nПусть это будет рассказ, а не готовые строки песни"
     try:
         _cb(bot, max_user_id, "accept")
         _cb(bot, max_user_id, "whom:nobody")
         _cb(bot, max_user_id, "occasion:just")
-        _cb(bot, max_user_id, "detail:own")
-        _text(bot, max_user_id, "Куплет\nПрипев")
+        contact = MessengerService().get_by_max(max_user_id)
+        MessengerService().set_await(contact, "own")
+        _text(bot, max_user_id, wish)
         contact = MessengerService().get_by_max(max_user_id)
         assert not (contact.get("brief_lyrics") or "").strip()
-        assert contact["funnel_await"] == "own"
-        assert "строки песни" in api.sent[-1]["text"].lower()
-        _text(bot, max_user_id, "поп")
-        contact = MessengerService().get_by_max(max_user_id)
-        assert not (contact.get("brief_lyrics") or "").strip()
-        assert "не на слова" in api.sent[-1]["text"].lower()
-        _text(bot, max_user_id, "пока без этого")
-        contact = MessengerService().get_by_max(max_user_id)
-        assert not (contact.get("brief_lyrics") or "").strip()
+        assert "рассказ" in (contact.get("brief_detail") or "").lower()
         assert contact["funnel_stage"] == "genre"
+        assert "готовый текст" not in api.sent[-1]["text"].lower()
     finally:
         _cleanup(max_user_id)
 
@@ -1332,18 +1323,16 @@ def test_plain_scene_still_lands_in_the_brief():
         _cleanup(max_user_id)
 
 
-def test_replacing_the_scene_clears_own_lyrics():
+def test_replacing_the_scene_clears_old_ready_text():
     bot, api, max_user_id = _bot()
     try:
         _cb(bot, max_user_id, "accept")
         _cb(bot, max_user_id, "whom:mom")
         _cb(bot, max_user_id, "occasion:birthday")
-        _cb(bot, max_user_id, "detail:own")
-        _text(
-            bot,
-            max_user_id,
-            "Шур юр урам тулли, аттепе анне юнашар сегодня\n"
-            "Юрлать пётём ял, и свет на кухне не гаснет",
+        contact = MessengerService().get_by_max(max_user_id)
+        MessengerService().set_own_lyrics(
+            contact,
+            "Шур юр урам тулли, аттепе анне юнашар сегодня",
         )
         _cb(bot, max_user_id, "genre:pop")
         _cb(bot, max_user_id, "sound:uplifting")
@@ -1351,7 +1340,7 @@ def test_replacing_the_scene_clears_own_lyrics():
         _cb(bot, max_user_id, "confirm:edit")
         _cb(bot, max_user_id, "edit:detail")
         payloads = [btn.get("payload") or "" for row in api.sent[-1]["buttons"] for btn in row]
-        assert "detail:own" in payloads
+        assert "detail:own" not in payloads
         _cb(bot, max_user_id, "detail:phrase")
         _text(bot, max_user_id, "свет на кухне")
         contact = MessengerService().get_by_max(max_user_id)
@@ -1359,6 +1348,36 @@ def test_replacing_the_scene_clears_own_lyrics():
         assert "свет на кухне" in (contact.get("brief") or "").lower()
         assert "шур юр" not in (contact.get("brief") or "").lower()
         assert "готовым текстом" not in api.sent[-1]["text"].lower()
+    finally:
+        _cleanup(max_user_id)
+
+
+def test_old_bot_lyrics_open_as_the_description():
+    bot, api, max_user_id = _bot()
+    wish = "Хочу песню про ночную дорогу и плечо, на котором она уснула"
+    try:
+        _cb(bot, max_user_id, "accept")
+        _cb(bot, max_user_id, "whom:mom")
+        _cb(bot, max_user_id, "occasion:birthday")
+        contact = MessengerService().get_by_max(max_user_id)
+        MessengerService().set_own_lyrics(contact, wish)
+        _cb(bot, max_user_id, "genre:pop")
+        _cb(bot, max_user_id, "sound:romantic")
+        _cb(bot, max_user_id, "voice:male")
+        _cb(bot, max_user_id, "confirm:ok")
+        last = api.sent[-1]
+        assert "дописывать не будем" not in last["text"].lower()
+        urls = [btn.get("url") or "" for row in last["buttons"] for btn in row]
+        assert all("open=expert" not in url for url in urls)
+        contact = MessengerService().get_by_max(max_user_id)
+        assert wish not in (contact.get("brief") or "")
+        token = MessengerService().make_login_token(contact["id"])
+        client = TestClient(app)
+        res = client.get(f"/api/auth/max?m={token}", follow_redirects=False)
+        assert res.status_code in {302, 307}
+        data = client.get("/api/me").json()
+        assert data["messenger_own_lyrics"] == ""
+        assert "ночную дорогу" in data["messenger_brief"].lower()
     finally:
         _cleanup(max_user_id)
 
@@ -1373,12 +1392,11 @@ def test_song_with_business_words_stays_personal():
         _cb(bot, max_user_id, "accept")
         _cb(bot, max_user_id, "whom:mom")
         _cb(bot, max_user_id, "occasion:birthday")
-        _cb(bot, max_user_id, "detail:own")
         _text(bot, max_user_id, song)
         contact = MessengerService().get_by_max(max_user_id)
         assert contact["segment"] != "business"
-        assert "реклама" in (contact.get("brief_lyrics") or "").lower()
-        assert "реклама" not in (contact.get("brief") or "").lower()
+        assert not (contact.get("brief_lyrics") or "").strip()
+        assert "реклама" in (contact.get("brief") or "").lower()
     finally:
         _cleanup(max_user_id)
 

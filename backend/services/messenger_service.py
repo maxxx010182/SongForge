@@ -320,7 +320,7 @@ class MessengerService:
         return (row["brief"] or "").strip() if row else ""
 
     def get_handoff_for_user(self, user_id: str) -> dict:
-        """Описание и свой текст из одной строки. Слова не входят в описание."""
+        """Описание из бота. Старую фразу из своего текста кладём в описание, не в окно слов."""
         empty = {
             "brief": "",
             "own_lyrics": "",
@@ -348,9 +348,13 @@ class MessengerService:
             row["brief_sound"] or "",
             row["brief_voice"] or "",
         )
+        brief = (row["brief"] or "").strip()
+        leftover = (row["brief_lyrics"] or "").strip()
+        if leftover and leftover not in brief:
+            brief = f"{brief}\n\n{leftover}".strip() if brief else leftover
         return {
-            "brief": (row["brief"] or "").strip(),
-            "own_lyrics": (row["brief_lyrics"] or "").strip(),
+            "brief": brief,
+            "own_lyrics": "",
             "genre": chips["genre"],
             "mood": chips["mood"],
             "voice": chips["voice"],
@@ -814,7 +818,7 @@ class MessengerService:
         return self.get_by_max(contact["max_user_id"]) or contact
 
     def set_own_lyrics(self, contact: dict, lyrics: str) -> dict:
-        """Слова отдельно. В описание песни они не попадают."""
+        """Старый путь бота. Новые анкеты сюда не пишут."""
         brief = self._gift_brief(contact, brief_detail="")
         now = utc_now()
         next_at = hour_ping(contact.get("tz_name") or "")
