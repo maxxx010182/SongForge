@@ -1,5 +1,5 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.175. Site still answers 2.11.174. No server command now. Block 124 is done: both Gemini returned code 500, GPT answered. Block 122 waits. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, 123, or 124.
+Version: 2.11.175. Site still answers 2.11.174. No server command now. Block 124 is done. Both old Gemini models returned code 500. GPT 5.2 answered. A newer model is not chosen. Wait for yes before any new probe. Block 122 waits. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, 123, or 124.
 
 LOCAL, not a server line. Paste into Happ, button Browse, file-name box:
 C:\Windows\System32\OpenSSH\ssh.exe
