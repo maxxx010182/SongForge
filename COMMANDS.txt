@@ -1,8 +1,12 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.175. Site still answers 2.11.174 until block 122. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, or 121.
+Version: 2.11.175. Site still answers 2.11.174. Next line is block 123, read only. Block 122 waits. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, or 122.
 
 LOCAL, not a server line. Paste into Happ, button Browse, file-name box:
 C:\Windows\System32\OpenSSH\ssh.exe
+
+=== 123) WHY GEMINI FAILS AND GPT ANSWERS ===
+# Read only. Paste the whole print. No names, no lyrics, no key.
+curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/check-kie-errors.py?$(date +%s)" -o /tmp/check-kie-errors.py; /root/SongForge/venv/bin/python /tmp/check-kie-errors.py
 
 === 122) BOT STORY IS A DESCRIPTION ===
 # One line. At the end look for: Готово! v2.11.175
