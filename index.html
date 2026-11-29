@@ -170,6 +170,7 @@
         #headerBrand .sf-brand-text{color:inherit}
         .chat-bubble-user{background:rgba(var(--sf-accent-rgb),0.12);border-radius:1.2rem 1.2rem 0.2rem 1.2rem}
         .chat-bubble-ai{background:rgba(255,255,255,0.05);border-radius:1.2rem 1.2rem 1.2rem 0.2rem}
+        .chat-bubble-person{background:rgba(250,204,21,0.08);border-radius:1.2rem 1.2rem 1.2rem 0.2rem}
         .chat-typing span{display:inline-block;width:6px;height:6px;background:var(--sf-accent);border-radius:50%;margin:0 2px;animation:tdot 1.2s infinite}
         .chat-typing span:nth-child(2){animation-delay:0.2s}
         .chat-typing span:nth-child(3){animation-delay:0.4s}
@@ -1250,6 +1251,7 @@
     <div id="chatMessages" class="flex-1 overflow-y-auto p-4 space-y-3" style="min-height:200px;max-height:300px;">
         <div class="chat-bubble-ai p-3 text-sm text-zinc-300">Привет! 👋 Спроси меня что угодно — как пользоваться, сколько стоит, или попроси идею для трека.</div>
     </div>
+    <div id="chatWait" class="hidden px-4 pb-1 text-[11px] text-yellow-400">Специалист уже смотрит вопрос</div>
     <div class="p-3 border-t border-white/10 flex gap-2 flex-shrink-0">
         <input id="chatInput" type="text" placeholder="Напиши вопрос..." class="flex-1 bg-black/40 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-yellow-400/50">
         <button id="chatSendBtn" class="w-9 h-9 bg-yellow-400 rounded-xl flex items-center justify-center hover:bg-yellow-300 transition flex-shrink-0">
@@ -2298,15 +2300,23 @@ document.getElementById('supportSendBtn').addEventListener('click', function(){
 
 // ===== ЧАТ =====
 var chatMessages=document.getElementById('chatMessages');
-function appendMsg(text,isUser){var d=document.createElement('div');d.className='p-3 text-sm '+(isUser?'chat-bubble-user text-right':'chat-bubble-ai text-zinc-300');d.textContent=text;chatMessages.appendChild(d);chatMessages.scrollTop=chatMessages.scrollHeight;}
+var helperSeen={};
+var helperTimer=null;
+function helperStore(id){if(!id)return;try{localStorage.setItem('sf_helper_chat',id);}catch(e){}}
+function helperLoad(){try{return localStorage.getItem('sf_helper_chat')||'';}catch(e){return '';}}
+function appendMsg(text,isUser,kind){var role=kind||(isUser?'user':'agent');var d=document.createElement('div');d.className='p-3 text-sm ';if(role==='user'){d.className+='chat-bubble-user text-right';d.textContent=text;}else if(role==='specialist'){d.className+='chat-bubble-person text-zinc-100';var label=document.createElement('div');label.className='text-[11px] text-yellow-400 mb-1';label.textContent='Специалист';var body=document.createElement('div');body.textContent=text;d.appendChild(label);d.appendChild(body);}else{d.className+='chat-bubble-ai text-zinc-300';d.textContent=text;}chatMessages.appendChild(d);chatMessages.scrollTop=chatMessages.scrollHeight;}
+function showHelperWait(on){var el=document.getElementById('chatWait');if(el)el.classList.toggle('hidden',!on);}
+function paintHelper(data){if(!data)return;if(data.conversation_id)helperStore(data.conversation_id);(data.lines||[]).forEach(function(line){if(!line||!line.id||helperSeen[line.id])return;helperSeen[line.id]=1;appendMsg(line.text,line.role==='user',line.role);});showHelperWait(!!data.wait_specialist);}
+async function refreshHelper(){try{var res=await fetch('/api/consultant/thread?conversation_id='+encodeURIComponent(helperLoad()));var data=await res.json().catch(function(){return null;});if(res.ok)paintHelper(data);}catch(e){}}
+function watchHelper(on){if(helperTimer){clearInterval(helperTimer);helperTimer=null;}if(!on)return;refreshHelper();helperTimer=setInterval(refreshHelper,3000);}
 function appendTyping(){var d=document.createElement('div');d.id='chatTyping';d.className='chat-typing p-3';d.innerHTML='<span></span><span></span><span></span>';chatMessages.appendChild(d);chatMessages.scrollTop=chatMessages.scrollHeight;return d;}
 
-async function sendChat(text){if(!text.trim())return;appendMsg(text,true);var typing=appendTyping();try{var idea=(currentIdea||'').trim();var fromBot=(session.messengerBrief||'').trim();var ctx='';if(idea&&idea!==fromBot)ctx='Текущая идея: '+idea.slice(0,480);var res=await fetch('/api/consultant/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,context:ctx})});typing.remove();var data=await res.json().catch(function(){return{};});if(res.ok&&data.reply){appendMsg(data.reply,false);}else{appendMsg(data.reply||'Сейчас не могу ответить — попробуйте переформулировать вопрос.',false);}}catch(e){typing.remove();appendMsg('Нет связи с сервером. Спроси про идею песни, ноты или пробную генерацию — подскажу! 🎵',false);}}
+async function sendChat(text){if(!text.trim())return;var typing=appendTyping();try{var idea=(currentIdea||'').trim();var fromBot=(session.messengerBrief||'').trim();var ctx='';if(idea&&idea!==fromBot)ctx='Текущая идея: '+idea.slice(0,480);var res=await fetch('/api/consultant/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,context:ctx,conversation_id:helperLoad()})});typing.remove();var data=await res.json().catch(function(){return{};});if(data.conversation_id)helperStore(data.conversation_id);await refreshHelper();if(data.wait_specialist){showHelperWait(true);return;}if(!(res.ok&&data.reply)){appendMsg(data.reply||'Сейчас не могу ответить — попробуйте переформулировать вопрос.',false);}}catch(e){typing.remove();appendMsg('Нет связи с сервером. Спроси про идею песни, ноты или пробную генерацию — подскажу! 🎵',false);}}
 
 document.getElementById('chatSendBtn').addEventListener('click',function(){var i=document.getElementById('chatInput');sendChat(i.value);i.value='';});
 document.getElementById('chatInput').addEventListener('keydown',function(e){if(e.key==='Enter'){var i=document.getElementById('chatInput');sendChat(i.value);i.value='';}});
-document.getElementById('openChatBtn').addEventListener('click',function(){document.getElementById('chatWidget').classList.remove('hidden');});
-document.getElementById('closeChatBtn').addEventListener('click',function(){document.getElementById('chatWidget').classList.add('hidden');});
+document.getElementById('openChatBtn').addEventListener('click',function(){document.getElementById('chatWidget').classList.remove('hidden');watchHelper(true);});
+document.getElementById('closeChatBtn').addEventListener('click',function(){document.getElementById('chatWidget').classList.add('hidden');watchHelper(false);});
 
 function pluralRu(n,forms){var a=Math.abs(n)%100;var b=a%10;if(a>10&&a<20)return forms[2];if(b>1&&b<5)return forms[1];if(b===1)return forms[0];return forms[2];}
 function escHtml(s){return String(s).replace(/[&<>"']/g,function(m){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];});}

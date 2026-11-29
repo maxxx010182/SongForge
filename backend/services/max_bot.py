@@ -96,6 +96,7 @@ from backend.services.messenger_service import (
     MessengerService,
     webhook_secret,
 )
+from backend.services import helper_desk
 from backend.services.rate_limit import limiter
 from backend.settings import SITE_URL
 
@@ -586,6 +587,51 @@ class MaxBot:
             return
         self.handle_update(payload)
 
+    def _owner_help(self, update: dict, user_id: int, update_type: str) -> bool:
+        """Личный ответ в окно сайта. Анкету не трогает. Чужой номер сюда не попадает."""
+        if update_type == "bot_started" and helper_desk.has_pending(user_id):
+            helper_desk.clear_pending(user_id)
+            return False
+        if update_type == "message_callback":
+            callback = update.get("callback") if isinstance(update.get("callback"), dict) else {}
+            payload = str(callback.get("payload") or "").strip()
+            if payload.startswith("help:"):
+                callback_id = str(callback.get("callback_id") or "")
+                if callback_id:
+                    self.api.answer_callback(callback_id)
+                self._apply_help(user_id, payload)
+                return True
+            if helper_desk.has_pending(user_id):
+                helper_desk.clear_pending(user_id)
+            return False
+        if update_type == "message_created" and helper_desk.has_pending(user_id):
+            notice, buttons = helper_desk.remember_draft(user_id, _message_text(update))
+            if notice:
+                self.api.send_message(user_id=user_id, text=notice, buttons=buttons)
+            return True
+        return False
+
+    def _apply_help(self, user_id: int, payload: str) -> None:
+        bits = payload.split(":", 2)
+        action = bits[1] if len(bits) > 1 else ""
+        target = bits[2] if len(bits) > 2 else ""
+        buttons = None
+        if action == "take":
+            text = helper_desk.arm(user_id, target)
+            if text.startswith("Напиши ответ"):
+                buttons = [[_callback_btn("Отмена", "help:no")]]
+        elif action == "no":
+            helper_desk.clear_pending(user_id)
+            text = "Отменил. Анкета как обычно."
+        elif action == "send":
+            text = helper_desk.send_draft(user_id, target)
+        elif action == "end":
+            text = helper_desk.end_wait(user_id, target)
+        else:
+            return
+        if text:
+            self.api.send_message(user_id=user_id, text=text, buttons=buttons)
+
     def handle_update(self, update: dict) -> None:
         update_type = str(update.get("update_type") or "")
         if update_type in {"bot_stopped", "dialog_removed"}:
@@ -599,6 +645,8 @@ class MaxBot:
         if not user_id:
             return
         if not limiter.allow(f"max_wh:{user_id}", limit=30, window_sec=60.0):
+            return
+        if helper_desk.is_owner(user_id) and self._owner_help(update, user_id, update_type):
             return
         contact = self.messenger.get_or_create_by_max(
             max_user_id=user_id, chat_id=chat_id, name=name

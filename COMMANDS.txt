@@ -1,5 +1,11 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.178. Site health is 2.11.178, generating 0. No server command now. Block 129 is done. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, or 129.
+Version: 2.11.179. Site health stays 2.11.178 until block 130. Block 130 is the update when the prompt is root@. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, or 129.
+
+=== 130) HELPER COPY AND A LIVE REPLY ===
+# 29.11. Code 2.11.179. The site stays 2.11.178 until this line. One update.
+# Run only when the prompt is root@. At the end: Готово! v2.11.179.
+# Do not reboot. Do not open /otkrytka.
+curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/update-now.sh?$(date +%s)" | bash
 
 === 129) DO NOT SING A SERVICE LINE ===
 # DONE 29.11.2026. Owner said he updated. Outside health is 2.11.178, generating 0. Do not run again.

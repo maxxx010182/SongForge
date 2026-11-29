@@ -181,11 +181,26 @@ class CreateSongResponse(BaseModel):
 class ConsultantRequest(BaseModel):
     message: str
     context: str = ""
+    conversation_id: str = ""
 
 
 class ConsultantResponse(BaseModel):
     success: bool
     reply: str
+    conversation_id: str = ""
+    wait_specialist: bool = False
+
+
+class HelperLine(BaseModel):
+    id: str
+    role: str
+    text: str
+
+
+class HelperThreadResponse(BaseModel):
+    conversation_id: str = ""
+    wait_specialist: bool = False
+    lines: list[HelperLine] = []
 
 
 class LyricsRequest(BaseModel):

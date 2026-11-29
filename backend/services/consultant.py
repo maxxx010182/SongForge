@@ -109,6 +109,37 @@ def _clip(text: str, limit: int = _CLIP) -> str:
     return cut.rstrip(" ,.;:") + "…"
 
 
+def _history_block(history: list | None) -> str:
+    """Уже сказанное в окне. Специалист для модели — живой человек, не новый приказ."""
+    if not history:
+        return ""
+    lines: list[str] = []
+    has_person = False
+    for item in history[-8:]:
+        if not isinstance(item, dict):
+            continue
+        text = _clip(str(item.get("text") or ""), 400)
+        if not text:
+            continue
+        role = str(item.get("role") or "")
+        if role == "specialist":
+            has_person = True
+            lines.append("Специалист: " + text)
+        elif role == "agent":
+            lines.append("Помощник: " + text)
+        else:
+            lines.append("Человек: " + text)
+    if not lines:
+        return ""
+    head = "Уже сказано в этом окне."
+    if has_person:
+        head += (
+            " Специалист — живой человек. Продолжай от его слов, "
+            "не противоречь им и не называй себя специалистом."
+        )
+    return head + "\n" + "\n".join(lines)
+
+
 def _context_repeats_brief(context: str, brief: str) -> bool:
     ctx = " ".join(context.split())
     story = " ".join(brief.split())
@@ -233,7 +264,13 @@ class ConsultantService:
             kwargs["reserve"] = True
         return fn(self._system_prompt(), user_text, **kwargs)
 
-    def reply(self, message: str, context: str = "", brief: str = "") -> str:
+    def reply(
+        self,
+        message: str,
+        context: str = "",
+        brief: str = "",
+        history: list | None = None,
+    ) -> str:
         message = message.strip()
         if not message:
             return (
@@ -256,6 +293,9 @@ class ConsultantService:
             )
         if extra:
             prefix_parts.append("Контекст: " + extra)
+        past = _history_block(history)
+        if past:
+            prefix_parts.append(past)
         user_text = message
         if prefix_parts:
             user_text = "\n".join(prefix_parts) + "\n\nВопрос: " + message

@@ -15,6 +15,7 @@ from backend.logger import log
 from backend.models import (
     ConsultantRequest,
     ConsultantResponse,
+    HelperThreadResponse,
     CreatePaymentOrderRequest,
     CreateSongRequest,
     CreateSongResponse,
@@ -83,6 +84,7 @@ from backend.services.telegram_auth import verify_telegram_login
 from backend.services.vk_auth import VkAuthService
 from backend.services.cabinet_service import CabinetService
 from backend.services.consultant import ConsultantService
+from backend.services import helper_desk
 from backend.services.max_bot import MaxBot
 from backend.services.messenger_service import MessengerService, webhook_secret
 from backend.services.beta_guards import BetaGuards
@@ -164,7 +166,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.178", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.179", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -2869,17 +2871,75 @@ async def music_status(
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
+def _helper_reply(message: str, context: str = "", brief: str = "", history=None) -> str:
+    return consultant.reply(message, context, brief, history)
+
+
+@app.get("/api/consultant/thread", response_model=HelperThreadResponse)
+async def consultant_thread(
+    conversation_id: str = "",
+    guest_id: str = Depends(get_guest_id),
+    user: dict | None = Depends(get_optional_user),
+):
+    _rate_or_429(
+        f"helper:{guest_id}",
+        limit=60,
+        window_sec=60,
+        detail="Слишком часто. Подождите минуту.",
+    )
+    try:
+        data = await run_in_threadpool(
+            lambda: helper_desk.view_thread(
+                user_id=user["id"] if user else "",
+                guest_id=guest_id,
+                conversation_id=conversation_id,
+                reply_fn=_helper_reply,
+            )
+        )
+    except Exception:
+        log.exception("helper thread failed")
+        return HelperThreadResponse()
+    return HelperThreadResponse(**data)
+
+
 @app.post("/api/consultant/chat", response_model=ConsultantResponse)
 async def consultant_chat(
     req: ConsultantRequest,
     guest_id: str = Depends(get_guest_id),
     user: dict | None = Depends(get_optional_user),
 ):
+    _rate_or_429(
+        f"helper:{guest_id}",
+        limit=60,
+        window_sec=60,
+        detail="Слишком часто. Подождите минуту.",
+    )
+    message = (req.message or "").strip()
+    if not message:
+        return ConsultantResponse(
+            success=True,
+            reply=consultant.reply(""),
+        )
     try:
         brief = messenger_service.get_brief_for_user(user["id"]) if user else ""
-        reply = consultant.reply(req.message, req.context, brief=brief)
-        return ConsultantResponse(success=True, reply=reply)
-    except Exception as exc:
+        data = await run_in_threadpool(
+            lambda: helper_desk.accept_message(
+                message=message,
+                context=req.context,
+                brief=brief,
+                user_id=user["id"] if user else "",
+                guest_id=guest_id,
+                conversation_id=req.conversation_id,
+                reply_fn=_helper_reply,
+            )
+        )
+        return ConsultantResponse(
+            success=True,
+            reply=data.get("reply") or "",
+            conversation_id=data.get("conversation_id") or "",
+            wait_specialist=bool(data.get("wait_specialist")),
+        )
+    except Exception:
         log.exception("consultant failed")
         return ConsultantResponse(
             success=False,
