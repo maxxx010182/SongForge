@@ -1,5 +1,11 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.175. Site health is 2.11.175, generating 0. No server command now. Block 122 is done. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, 123, or 124.
+Version: 2.11.175. Site health is 2.11.175, generating 0. One command: block 125. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, 123, or 124.
+
+=== 125) ONE ACCOUNT, READ ONLY ===
+# 29.11. Where the prompt is root@. One line. Skip lines that start with #.
+# Reads one account: trial, notes, each song row. No email, no lyrics, no keys.
+# Paste the whole print here.
+curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/check-one-account.py?$(date +%s)" -o /tmp/check-one-account.py; /root/SongForge/venv/bin/python /tmp/check-one-account.py c6d6bb63d044b94e791e502bc70cfae2da5facc26a52cda50be0f45b22859e7a
 
 LOCAL, not a server line. Paste into Happ, button Browse, file-name box:
 C:\Windows\System32\OpenSSH\ssh.exe
