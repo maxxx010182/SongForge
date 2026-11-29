@@ -848,14 +848,13 @@ def test_site_entry_keeps_brief_and_offers_two_buttons():
         assert contact["funnel_stage"] == stage
         assert contact.get("next_nudge_at") == nudge
         message = api.sent[-1]
-        blob = (message["text"] + " " + " ".join(btn.get("text") or "" for btn in _flat_buttons(message))).lower()
-        assert "собрать" in blob
+        assert "короткие вопросы" in message["text"].lower()
         assert "соглашаетесь" in message["text"].lower()
         link = next(btn for btn in _flat_buttons(message) if btn.get("type") == "link")
-        assert link["text"] == "Вперёд и с песней!"
+        assert link["text"] == "Войти в студию"
         assert "/api/auth/max" in link["url"]
         song = next(btn for btn in _flat_buttons(message) if btn.get("payload") == "site:song")
-        assert "собрать" in (song.get("text") or "").lower()
+        assert song.get("text") == "Ответить на вопросы"
         api.sent.clear()
         _cb(bot, max_user_id, "site:song")
         contact = MessengerService().get_by_max(max_user_id)

@@ -140,7 +140,12 @@ NUDGE_LATER_TEXT = "Сейчас некогда? Ок, давай в друго�
 NUDGE_SNOOZE_OK = "Ок, напомню позднее."
 SITE_ENTRY = "site"
 SITE_SONG = "site:song"
-SITE_CHOICE_TEXT = "Можно сразу открыть студию или собрать новую песню."
+SITE_CHOICE_TEXT = (
+    "Можно сразу войти в студию. Если нужна помощь, то можешь сначала "
+    "ответить на короткие вопросы прямо здесь, а уже потом войти в студию."
+)
+SITE_CHOICE_ENTER = "Войти в студию"
+SITE_CHOICE_HELP = "Ответить на вопросы"
 
 
 def _callback_btn(text: str, payload: str, *, intent: str | None = None) -> dict:
@@ -746,8 +751,8 @@ class MaxBot:
             contact,
             SITE_CHOICE_TEXT + "\n\n" + legal,
             [
-                _studio_buttons(url)[0],
-                [_callback_btn("Собрать песню", SITE_SONG)],
+                _studio_buttons(url, SITE_CHOICE_ENTER)[0],
+                [_callback_btn(SITE_CHOICE_HELP, SITE_SONG)],
             ],
             format=STUDIO_FORMAT,
         )
