@@ -1,5 +1,12 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.179. Site health is 2.11.179, generating 0. No server command now. Block 130 is done. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, or 130.
+Version: 2.11.179. Site health is 2.11.179, generating 0. Block 131 is the next line when the prompt is root@. It asks for the user id and does not print it. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, or 130.
+
+=== 131) WRITE THE OWNER ID ===
+# 29.11. One line. The prompt must be root@. Digits stay hidden.
+# It prints "digits N". If N matches the phone, type da and press Enter.
+# The screen then says written. The word bot means that number is the bot link.
+# Do not paste the number into the chat. Do not reboot.
+curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/write-owner-id.py?$(date +%s)" -o /tmp/write-owner-id.py && python3 /tmp/write-owner-id.py && pm2 restart songforge --update-env && pm2 restart songforge-worker --update-env
 
 === 130) HELPER COPY AND A LIVE REPLY ===
 # DONE 29.11.2026. Owner said it is done. Outside health is 2.11.179, generating 0. Do not run again.
