@@ -1,11 +1,9 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.175. Site health is 2.11.175, generating 0. One command: block 126. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, 123, 124, or 125.
+Version: 2.11.175. Site health is 2.11.175, generating 0. No server command now. Block 126 is done. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, or 126.
 
 === 126) THE OTHER ACCOUNT WITH THE SAME NAME ===
-# 29.11. Where the prompt is root@. One line. Skip lines that start with #.
-# Reads the other account with the same name. No email, no lyrics, no keys.
-# Paste the whole print here. Do not run block 125 again.
-curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/check-one-account.py?$(date +%s)" -o /tmp/check-one-account.py; /root/SongForge/venv/bin/python /tmp/check-one-account.py c6d6bb63d044b94e791e502bc70cfae2da5facc26a52cda50be0f45b22859e7a имя
+# DONE 29.11.2026. Owner pasted the print. The other account is from 27.10, MAX login, trial 1, 4 notes, 3 charged songs, 2 paid packs. Do not run again.
+# curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/check-one-account.py?$(date +%s)" -o /tmp/check-one-account.py; /root/SongForge/venv/bin/python /tmp/check-one-account.py c6d6bb63d044b94e791e502bc70cfae2da5facc26a52cda50be0f45b22859e7a имя
 
 === 125) ONE ACCOUNT, READ ONLY ===
 # DONE 29.11.2026. Owner pasted the print. Registered 28.11 20:29. Trial 1. Notes 0. One ready song, note no, purchase no. Another account has the same name. Do not run again.
