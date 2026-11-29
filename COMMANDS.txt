@@ -1,9 +1,9 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.176. Site is still 2.11.175 until block 127. Next command is block 127, one line. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, or 126.
+Version: 2.11.176. Site health is 2.11.176, generating 0. No server command now. Block 127 is done. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, or 127.
 
 === 127) MAX LOGIN FROM THE SITE ===
-# One line in the root@ window. At the end: Готово! v2.11.176. Paste that line here.
-curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/update-now.sh?$(date +%s)" | bash
+# DONE 29.11.2026. Owner pasted "Готово! v2.11.176". Outside health is 2.11.176, generating 0. Do not run again.
+# curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/update-now.sh?$(date +%s)" | bash
 
 === 126) THE OTHER ACCOUNT WITH THE SAME NAME ===
 # DONE 29.11.2026. Owner pasted the print. The other account is from 27.10, MAX login, trial 1, 4 notes, 3 charged songs, 2 paid packs. Do not run again.
