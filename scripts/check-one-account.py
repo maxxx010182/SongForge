@@ -69,36 +69,83 @@ def _tables(conn: sqlite3.Connection) -> set[str]:
     return {row[0] for row in rows}
 
 
-def report(conn: sqlite3.Connection, email_hash: str) -> list[str]:
-    users = _columns(conn, "users")
-    if "email" not in users:
-        return ["аккаунт не найден", "конец"]
-    trial_col = "trial_generations_used" if "trial_generations_used" in users else None
-    picked = None
-    same_name = 0
+def _find(conn: sqlite3.Connection, email_hash: str):
+    if "email" not in _columns(conn, "users"):
+        return None
     for row in conn.execute("SELECT * FROM users"):
-        if account_hash(str(row["email"] or "")) != email_hash:
+        if account_hash(str(row["email"] or "")) == email_hash:
+            return row
+    return None
+
+
+def _same_name_count(conn: sqlite3.Connection, picked) -> int:
+    name = str(picked["display_name"] or "").strip()
+    if not name:
+        return 0
+    count = 0
+    for row in conn.execute("SELECT id, display_name FROM users"):
+        if row["id"] == picked["id"]:
             continue
-        picked = row
-        break
-    if picked is None:
-        return ["аккаунт не найден", "конец"]
-    name = str(picked["display_name"] or "").strip() or "без имени"
-    if name != "без имени":
-        for row in conn.execute("SELECT id, display_name FROM users"):
-            if row["id"] == picked["id"]:
-                continue
-            other = str(row["display_name"] or "").strip().casefold()
-            if other and other == name.casefold():
-                same_name += 1
+        other = str(row["display_name"] or "").strip().casefold()
+        if other and other == name.casefold():
+            count += 1
+    return count
+
+
+def _login_label(conn: sqlite3.Connection, user_id: str) -> str:
+    if "auth_identities" not in _tables(conn):
+        return ""
+    labels = {
+        "email": "почта",
+        "vk": "вк",
+        "telegram": "телеграм",
+        "max": "макс",
+    }
+    found: list[str] = []
+    rows = conn.execute(
+        "SELECT provider FROM auth_identities WHERE user_id = ?",
+        (user_id,),
+    ).fetchall()
+    for row in rows:
+        label = labels.get(str(row["provider"] or "").strip().lower(), "другой")
+        if label not in found:
+            found.append(label)
+    return ", ".join(found) if found else "не записан"
+
+
+def _bot_label(conn: sqlite3.Connection, user_id: str) -> str:
+    if "messenger_contacts" not in _tables(conn):
+        return ""
+    cols = _columns(conn, "messenger_contacts")
+    wanted = [name for name in ("max_user_id", "vk_user_id", "tg_user_id") if name in cols]
+    if not wanted:
+        return ""
+    rows = conn.execute(
+        f"SELECT {', '.join(wanted)} FROM messenger_contacts WHERE user_id = ?",
+        (user_id,),
+    ).fetchall()
+    for row in rows:
+        if any(str(row[name] or "").strip() for name in wanted):
+            return "да"
+    return "нет"
+
+
+def _details(conn: sqlite3.Connection, picked) -> list[str]:
+    users = _columns(conn, "users")
+    trial_col = "trial_generations_used" if "trial_generations_used" in users else None
     lines = [
-        f"аккаунт: {name[:40]}",
         f"зарегистрирован: {msk(str(picked['created_at'] or ''))} мск",
         f"проба: {int(picked[trial_col] or 0) if trial_col else 'столбца нет'}",
         f"нот сейчас: {int(picked['balance'] or 0)}",
     ]
-    if same_name:
-        lines.append(f"ещё аккаунтов с этим именем: {same_name}")
+    if "is_persona" in users:
+        lines.append(f"витрина: {'да' if int(picked['is_persona'] or 0) else 'нет'}")
+    login = _login_label(conn, picked["id"])
+    if login:
+        lines.append(f"вход: {login}")
+    bot = _bot_label(conn, picked["id"])
+    if bot:
+        lines.append(f"бот: {bot}")
 
     tables = _tables(conn)
     gen_cols = _columns(conn, "generations") if "generations" in tables else set()
@@ -189,12 +236,50 @@ def report(conn: sqlite3.Connection, email_hash: str) -> list[str]:
                     f"стало {int(details.get('balance_after') or 0)} | "
                     f"{reason or 'без причины'}"
                 )
+    return lines
+
+
+def report(conn: sqlite3.Connection, email_hash: str) -> list[str]:
+    picked = _find(conn, email_hash)
+    if picked is None:
+        return ["аккаунт не найден", "конец"]
+    name = str(picked["display_name"] or "").strip() or "без имени"
+    lines = [f"аккаунт: {name[:40]}"]
+    same_name = _same_name_count(conn, picked)
+    lines.extend(_details(conn, picked))
+    if same_name:
+        lines.append(f"ещё аккаунтов с этим именем: {same_name}")
+    lines.append("конец")
+    return lines
+
+
+def report_siblings(conn: sqlite3.Connection, email_hash: str) -> list[str]:
+    picked = _find(conn, email_hash)
+    if picked is None:
+        return ["аккаунт не найден", "конец"]
+    name = str(picked["display_name"] or "").strip()
+    others = []
+    if name:
+        for row in conn.execute("SELECT * FROM users ORDER BY created_at ASC"):
+            if row["id"] == picked["id"]:
+                continue
+            other = str(row["display_name"] or "").strip().casefold()
+            if other and other == name.casefold():
+                others.append(row)
+    lines = [
+        f"аккаунт: {name[:40] or 'без имени'}",
+        f"других с этим именем: {len(others)}",
+    ]
+    for index, other in enumerate(others, start=1):
+        lines.append(f"--- другой {index} ---")
+        lines.extend(_details(conn, other))
     lines.append("конец")
     return lines
 
 
 def main() -> int:
-    if len(sys.argv) != 2 or len(sys.argv[1]) != 64:
+    mode = sys.argv[2].strip().casefold() if len(sys.argv) == 3 else ""
+    if len(sys.argv) not in {2, 3} or len(sys.argv[1]) != 64 or mode not in {"", "имя"}:
         print("нужен отпечаток")
         return 1
     if not DB.is_file():
@@ -203,7 +288,12 @@ def main() -> int:
     conn = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     try:
-        for line in report(conn, sys.argv[1].strip().lower()):
+        lines = (
+            report_siblings(conn, sys.argv[1].strip().lower())
+            if mode == "имя"
+            else report(conn, sys.argv[1].strip().lower())
+        )
+        for line in lines:
             print(line)
     finally:
         conn.close()

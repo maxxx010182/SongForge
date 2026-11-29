@@ -146,3 +146,39 @@ def test_unknown_hash_says_the_account_is_missing():
     lines = account.report(_db(), "a" * 64)
     assert lines[0] == "аккаунт не найден"
     assert EMAIL not in "\n".join(lines)
+
+
+def test_siblings_hide_the_other_mailbox_and_its_lyrics():
+    conn = _db()
+    conn.execute("ALTER TABLE users ADD COLUMN is_persona INTEGER NOT NULL DEFAULT 0")
+    conn.execute(
+        """
+        CREATE TABLE auth_identities (
+            id TEXT, user_id TEXT, provider TEXT, provider_user_id TEXT
+        )
+        """
+    )
+    conn.execute(
+        "INSERT INTO auth_identities VALUES ('a', 'u2', 'email', 'secret-provider-id')"
+    )
+    conn.execute(
+        """
+        INSERT INTO generations VALUES (
+            'g3', 'u2', '2026-09-01T12:00:00', 'Старая', 'success', 't',
+            'тайный куплет второго аккаунта', '', '', 'http://c', '', 1, 1, 0
+        )
+        """
+    )
+    lines = account.report_siblings(conn, account.account_hash(EMAIL))
+    text = "\n".join(lines)
+    assert "других с этим именем: 1" in text
+    assert "--- другой 1 ---" in text
+    assert "Старая" in text
+    assert "витрина: нет" in text
+    assert "вход: почта" in text
+    assert "тайный куплет" not in text
+    assert "other@example.com" not in text
+    assert EMAIL not in text
+    assert "secret-provider-id" not in text
+    assert "Первая" not in text
+    assert lines[-1] == "конец"
