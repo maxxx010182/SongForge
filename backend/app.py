@@ -166,7 +166,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.179", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.180", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

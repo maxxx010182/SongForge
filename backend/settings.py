@@ -29,9 +29,10 @@ def _csv_env(name: str, default: str) -> list[str]:
     return seen
 
 
-# Песня: Gemini 3 Pro, затем Gemini 3.1 Pro. GPT 5.2 только если обе вернули ошибку.
-# Сонет в очередь не ставим: на каждую песню он слишком дорогой.
+# Песня: сначала GPT-6.2 Sol другим адресом. Затем модели из KIE_MODELS,
+# причём Gemini уходит в конец очереди в llm_chain. Сонет не ставим.
 KIE_CLAUDE_MODELS = _csv_env("KIE_CLAUDE_MODELS", "")
+KIE_RESPONSES_MODELS = _csv_env("KIE_RESPONSES_MODELS", "gpt-6-2-sol")
 KIE_MODELS = _csv_env("KIE_MODELS", "gemini-3-pro,gemini-3.1-pro,gpt-5-2")
 
 # Запасные ключи. Пустой ключ = провайдер выключен, сайт остаётся на Kie.

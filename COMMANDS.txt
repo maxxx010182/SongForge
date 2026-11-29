@@ -1,5 +1,9 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.179. Site health is 2.11.179, generating 0. No server command now. Block 131 is done. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, or 131.
+Version: 2.11.180. Site is still 2.11.179 until block 132. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, or 131.
+
+=== 132) TRY GPT-6.2 SOL FOR THE SONG TEXT ===
+# One line. Paste at root@. Pulls 2.11.180. Song text asks GPT-6.2 Sol first, then GPT 5.2, then Gemini. Suno request is unchanged.
+curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/update-now.sh?$(date +%s)" | bash
 
 === 131) WRITE THE OWNER ID ===
 # DONE 29.11.2026. Owner pasted written. Both processes came back online. Outside health is 2.11.179, generating 0. Do not run again.

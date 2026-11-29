@@ -64,6 +64,7 @@ def _chain(monkeypatch, tmp_path, kie, spare, claude=None):
     monkeypatch.setattr(llm_chain, "APIPASS_CHAT_MODEL", "gemini-3-pro-preview")
     monkeypatch.setattr(llm_chain, "APIPASS_CHAT_BASE", "https://api.apipass.dev/v1")
     monkeypatch.setattr(llm_chain, "KIE_CLAUDE_MODELS", [])
+    monkeypatch.setattr(llm_chain, "KIE_RESPONSES_MODELS", [])
     monkeypatch.setattr(llm_chain, "KIE_MODELS", ["gemini-3-pro", "gemini-3.1-pro", "gpt-5-2"])
     clear_dead_models()
     chain = LlmChain()
@@ -75,19 +76,48 @@ def _chain(monkeypatch, tmp_path, kie, spare, claude=None):
     return chain
 
 
-def test_song_starts_with_gemini_3_pro(monkeypatch, tmp_path):
+def test_song_starts_with_gpt_5_2_when_sol_is_off(monkeypatch, tmp_path):
     kie = _Kie(fail=False)
     spare = _Spare()
     claude = _Claude(fail=False)
     chain = _chain(monkeypatch, tmp_path, kie, spare, claude)
     text = chain.complete("sys", "песня маме", model=chain.MODEL_PRO)
     assert text.startswith("Текст от Kie")
-    assert kie.calls == ["gemini-3-pro"]
+    assert kie.calls == ["gpt-5-2"]
     assert claude.calls == []
     assert spare.calls == []
 
 
-def test_slow_gemini_asks_the_next_model(monkeypatch, tmp_path):
+def test_song_asks_gpt_6_2_sol_first(monkeypatch, tmp_path):
+    kie = _Kie(fail=False)
+    spare = _Spare()
+    claude = _Claude(fail=False)
+    sol = _Kie(fail=False)
+    chain = _chain(monkeypatch, tmp_path, kie, spare, claude)
+    monkeypatch.setattr(llm_chain, "KIE_RESPONSES_MODELS", ["gpt-6-2-sol"])
+    chain._responses = sol
+    text = chain.complete("sys", "песня маме", model=chain.MODEL_PRO)
+    assert text.startswith("Текст от Kie")
+    assert sol.calls == ["gpt-6-2-sol"]
+    assert kie.calls == []
+    assert claude.calls == []
+
+
+def test_sol_error_asks_gpt_5_2_before_gemini(monkeypatch, tmp_path):
+    kie = _Kie(fail=False)
+    spare = _Spare()
+    claude = _Claude(fail=False)
+    sol = _Kie(fail=True)
+    chain = _chain(monkeypatch, tmp_path, kie, spare, claude)
+    monkeypatch.setattr(llm_chain, "KIE_RESPONSES_MODELS", ["gpt-6-2-sol"])
+    chain._responses = sol
+    text = chain.complete("sys", "песня маме", model=chain.MODEL_PRO)
+    assert text.startswith("Текст от Kie")
+    assert sol.calls == ["gpt-6-2-sol"]
+    assert kie.calls == ["gpt-5-2"]
+
+
+def test_slow_first_model_asks_the_next(monkeypatch, tmp_path):
     import requests
 
     kie = _Kie(fail=False)
@@ -96,7 +126,7 @@ def test_slow_gemini_asks_the_next_model(monkeypatch, tmp_path):
 
     def slow(system_prompt, user_text, *, model, max_tokens, temperature, timeout):
         kie.calls.append(model)
-        if model == "gemini-3-pro":
+        if model == "gpt-5-2":
             raise requests.Timeout("timed out")
         return "Текст песни от запасной модели"
 
@@ -104,7 +134,7 @@ def test_slow_gemini_asks_the_next_model(monkeypatch, tmp_path):
     chain = _chain(monkeypatch, tmp_path, kie, spare, claude)
     text = chain.complete("sys", "песня маме", model=chain.MODEL_PRO)
     assert text == "Текст песни от запасной модели"
-    assert kie.calls == ["gemini-3-pro", "gemini-3.1-pro"]
+    assert kie.calls == ["gpt-5-2", "gemini-3-pro"]
     assert claude.calls == []
     assert spare.calls == []
 
@@ -127,7 +157,7 @@ def test_silence_walks_the_whole_song_list(monkeypatch, tmp_path):
         raise AssertionError("must fail")
     except LlmUnavailable:
         pass
-    assert kie.calls == ["gemini-3-pro", "gemini-3.1-pro", "gpt-5-2"]
+    assert kie.calls == ["gpt-5-2", "gemini-3-pro", "gemini-3.1-pro"]
 
 
 def test_helper_reserve_asks_the_next_model(monkeypatch, tmp_path):
@@ -141,7 +171,7 @@ def test_helper_reserve_asks_the_next_model(monkeypatch, tmp_path):
     def slow(system_prompt, user_text, *, model, max_tokens, temperature, timeout):
         kie.calls.append(model)
         timeouts.append(timeout)
-        if model == "gemini-3-pro":
+        if model == "gpt-5-2":
             raise requests.Timeout("timed out")
         return "демо во вкладке История"
 
@@ -149,7 +179,7 @@ def test_helper_reserve_asks_the_next_model(monkeypatch, tmp_path):
     chain = _chain(monkeypatch, tmp_path, kie, spare, claude)
     text = chain.complete("sys", "где демо", model=chain.MODEL_LITE, reserve=True)
     assert text == "демо во вкладке История"
-    assert kie.calls == ["gemini-3-pro", "gemini-3.1-pro"]
+    assert kie.calls == ["gpt-5-2", "gemini-3-pro"]
     assert timeouts == [20, 90]
     assert claude.calls == []
     assert spare.calls == []
@@ -163,7 +193,7 @@ def test_sound_card_error_asks_the_next_model(monkeypatch, tmp_path):
 
     def fail_first(system_prompt, user_text, *, model, max_tokens, temperature, timeout):
         kie.calls.append(model)
-        if model == "gemini-3-pro":
+        if model == "gpt-5-2":
             raise RuntimeError(
                 "Unexpected Kie response: "
                 "{'msg': 'Internal Error, Please try again later.', 'code': 500}"
@@ -176,7 +206,7 @@ def test_sound_card_error_asks_the_next_model(monkeypatch, tmp_path):
     chain._apipass = apipass
     text = chain.complete("sys", "разбор идеи", model=chain.MODEL_LITE, reserve=True)
     assert "Pop" in text
-    assert kie.calls == ["gemini-3-pro", "gemini-3.1-pro"]
+    assert kie.calls == ["gpt-5-2", "gemini-3-pro"]
     assert apipass.calls == []
     assert spare.calls == []
     assert claude.calls == []
@@ -200,12 +230,12 @@ def test_analyst_timeout_stays_on_the_first_model(monkeypatch, tmp_path):
         raise AssertionError("must fail")
     except LlmUnavailable:
         pass
-    assert kie.calls == ["gemini-3-pro"]
+    assert kie.calls == ["gpt-5-2"]
     assert claude.calls == []
     assert spare.calls == []
 
 
-def test_short_step_uses_only_gemini_3_pro(monkeypatch, tmp_path):
+def test_short_step_uses_only_the_first_model(monkeypatch, tmp_path):
     kie = _Kie(fail=False)
     spare = _Spare()
     claude = _Claude(fail=False)
@@ -213,7 +243,7 @@ def test_short_step_uses_only_gemini_3_pro(monkeypatch, tmp_path):
     text = chain.complete("sys", "разбор идеи", model=chain.MODEL_LITE)
     assert text.startswith("Текст от Kie")
     assert claude.calls == []
-    assert kie.calls == ["gemini-3-pro"]
+    assert kie.calls == ["gpt-5-2"]
     assert spare.calls == []
 
 
@@ -226,7 +256,7 @@ def test_silent_kie_asks_apipass_chat_once(monkeypatch, tmp_path):
     chain._apipass = apipass
     text = chain.complete("sys", "песня маме", model=chain.MODEL_PRO)
     assert text == "Куплет от ApiPass"
-    assert kie.calls == ["gemini-3-pro", "gemini-3.1-pro", "gpt-5-2"]
+    assert kie.calls == ["gpt-5-2", "gemini-3-pro", "gemini-3.1-pro"]
     assert apipass.calls == ["gemini-3-pro-preview"]
     assert spare.calls == []
 
@@ -272,7 +302,7 @@ def test_dead_kie_uses_grok(monkeypatch, tmp_path):
     text = chain.complete("sys", "песня маме", model=chain.MODEL_PRO)
     assert text == "Припев про маму и май"
     assert claude.calls == []
-    assert kie.calls == ["gemini-3-pro", "gemini-3.1-pro", "gpt-5-2"]
+    assert kie.calls == ["gpt-5-2", "gemini-3-pro", "gemini-3.1-pro"]
     assert spare.calls == ["grok-4.7"]
     alert = llm_signal.current_alert()
     assert alert is not None

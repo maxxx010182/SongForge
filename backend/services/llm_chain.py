@@ -1,15 +1,14 @@
 """Очередь текстовых моделей.
 
-Песня: Gemini 3 Pro, затем Gemini 3.1 Pro, затем GPT 5.2.
-Если все три промолчали — один чат ApiPass, тем же ключом, что запас музыки.
-Адрес чата другой: не задания Suno. Короткий разбор и помощник ApiPass не зовут.
-Сонет не вызываем. Следующую модель зовём, когда предыдущая закончилась
-без текста: и на ошибку, и если ответ так и не пришёл. Пока запрос ещё
-идёт, вторую не стартуем. Карточка звучания и помощник передают
-reserve=True: тогда идут следующие модели того же списка. Свою пометку
-карточка ставит сама, только если не ответила ни одна. Название, стиль
-и перевод артиста остаются на первой модели. Эти короткие шаги ApiPass
-не зовут. Прямой Gemini с этого сервера не вызываем.
+Песня: GPT-6.2 Sol, затем GPT 5.2, затем Gemini. Gemini сейчас молчит,
+поэтому она в конце, а не впереди. Если все промолчали — один чат ApiPass,
+тем же ключом, что запас музыки. Адрес чата другой: не задания Suno.
+Короткий разбор и помощник ApiPass не зовут. Сонет не вызываем.
+Следующую модель зовём, когда предыдущая закончилась без текста.
+Пока запрос ещё идёт, вторую не стартуем. Карточка звучания и помощник
+передают reserve=True: тогда идут следующие модели того же списка.
+Название, стиль и перевод артиста остаются на первой модели.
+Прямой Gemini с этого сервера не вызываем.
 """
 
 from __future__ import annotations
@@ -23,6 +22,7 @@ import requests
 from backend.logger import log
 from backend.services.kie_claude_client import KieClaudeClient
 from backend.services.kie_client import KieClient
+from backend.services.kie_responses_client import KieResponsesClient
 from backend.services.llm_signal import record_all_failed, record_backup_used, record_recovery
 from backend.services.openai_chat_client import OpenaiChatClient
 from backend.settings import (
@@ -37,6 +37,7 @@ from backend.settings import (
     KIE_API_KEY,
     KIE_CLAUDE_MODELS,
     KIE_MODELS,
+    KIE_RESPONSES_MODELS,
     XAI_API_KEY,
     XAI_MODELS,
 )
@@ -49,6 +50,27 @@ _SHORT_TIMEOUT = 20
 USER_LYRICS_FAIL_MESSAGE = (
     "Не получилось написать текст песни. Попытка не списана. Нажмите ещё раз."
 )
+
+
+def _text_model_names(*, pro: bool) -> list[str]:
+    """Sol и GPT впереди. Gemini в конце: сейчас она молчит."""
+    raw = [
+        *KIE_RESPONSES_MODELS,
+        *(KIE_CLAUDE_MODELS if pro else []),
+        *KIE_MODELS,
+    ]
+    seen: list[str] = []
+    head: list[str] = []
+    tail: list[str] = []
+    for name in raw:
+        if not name or name in seen:
+            continue
+        seen.append(name)
+        if "gemini" in name.lower():
+            tail.append(name)
+        else:
+            head.append(name)
+    return head + tail
 
 # Таймаут не закрывает модель: она могла дописать ответ уже после нашего обрыва.
 _DEAD_FOR = {
@@ -79,6 +101,7 @@ class LlmChain:
     MODEL_PRO: str = "yandexgpt"
     MODEL_LITE: str = "yandexgpt-lite"
     _kie: KieClient = field(default_factory=KieClient)
+    _responses: KieResponsesClient = field(default_factory=KieResponsesClient)
     _claude: KieClaudeClient = field(default_factory=KieClaudeClient)
     _apipass: OpenaiChatClient | None = None
     _steps_backup: list[_Step] = field(default_factory=list)
@@ -161,15 +184,11 @@ class LlmChain:
         steps: list[_Step] = []
         pro = self._is_pro(requested_model)
         if KIE_API_KEY:
-            seen: list[str] = []
-            if pro:
-                names = [*KIE_CLAUDE_MODELS, *KIE_MODELS]
-            elif reserve:
-                # Карточка звучания и помощник: первая модель, затем следующие.
-                names = [*KIE_MODELS]
-            else:
+            names = _text_model_names(pro=pro)
+            if not pro and not reserve:
                 # Название, стиль, перевод: один ответ первой модели.
-                names = KIE_MODELS[:1]
+                names = names[:1]
+            seen: list[str] = []
             for name in names:
                 if not name or name in seen:
                     continue
@@ -177,6 +196,17 @@ class LlmChain:
                 if name in KIE_CLAUDE_MODELS and pro:
                     steps.append(
                         _Step(provider="Kie", model=name, kind="claude", client=self._claude)
+                    )
+                    continue
+                if name in KIE_RESPONSES_MODELS:
+                    steps.append(
+                        _Step(
+                            provider="Kie",
+                            model=name,
+                            kind="kie",
+                            client=self._responses,
+                            kie_model=name,
+                        )
                     )
                     continue
                 steps.append(
