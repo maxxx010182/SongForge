@@ -534,6 +534,37 @@ class MessengerService:
         updated = self.get_by_max(contact["max_user_id"])
         return updated or contact
 
+    def attach_site_user(self, contact: dict, *, user_id: str, name: str = "") -> dict:
+        """Вход с сайта. Аккаунт есть, анкета и письма не стартуют."""
+        if contact.get("user_id"):
+            return contact
+        now = utc_now()
+        with get_connection() as conn:
+            conn.execute(
+                """
+                UPDATE messenger_contacts
+                SET user_id = ?, messages_ok = 1,
+                    last_channel = 'max', updated_at = ?
+                WHERE id = ?
+                  AND (user_id IS NULL OR TRIM(user_id) = '')
+                """,
+                (user_id, now, contact["id"]),
+            )
+            self._add_consent(
+                conn,
+                contact_id=contact["id"],
+                kind="legal",
+                details={"name": name, "from": "site"},
+            )
+            self._add_consent(
+                conn,
+                contact_id=contact["id"],
+                kind="messages",
+                details={"name": name, "from": "site"},
+            )
+        updated = self.get_by_max(contact["max_user_id"])
+        return updated or contact
+
     def resume_messages(self, contact: dict) -> dict:
         now = utc_now()
         with get_connection() as conn:

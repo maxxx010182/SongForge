@@ -138,6 +138,9 @@ ACCEPT_WORDS = {
 }
 NUDGE_LATER_TEXT = "Сейчас некогда? Ок, давай в другой раз — напомню позднее."
 NUDGE_SNOOZE_OK = "Ок, напомню позднее."
+SITE_ENTRY = "site"
+SITE_SONG = "site:song"
+SITE_CHOICE_TEXT = "Можно сразу открыть студию или собрать новую песню."
 
 
 def _callback_btn(text: str, payload: str, *, intent: str | None = None) -> dict:
@@ -596,7 +599,11 @@ class MaxBot:
             max_user_id=user_id, chat_id=chat_id, name=name
         )
         if update_type == "bot_started":
-            self._on_started(contact, name=name)
+            self._on_started(
+                contact,
+                name=name,
+                payload=str(update.get("payload") or ""),
+            )
             return
         if update_type == "message_callback":
             self._on_callback(update, contact, name=name)
@@ -688,7 +695,7 @@ class MaxBot:
         if contact:
             self.messenger.mark_blocked(contact)
 
-    def _on_started(self, contact: dict, *, name: str) -> None:
+    def _on_started(self, contact: dict, *, name: str, payload: str = "") -> None:
         if contact.get("blocked_at"):
             contact = self.messenger.get_or_create_by_max(
                 max_user_id=contact["max_user_id"],
@@ -700,8 +707,50 @@ class MaxBot:
             else:
                 self._send_gate(contact)
                 return
+        if (payload or "").strip() == SITE_ENTRY:
+            self._send_site_choice(contact, name=name)
+            return
         contact = self.messenger.reset_song(contact)
         self._send_gate(contact)
+
+    def _send_site_choice(self, contact: dict, *, name: str) -> None:
+        if not contact.get("user_id"):
+            try:
+                user = self.auth.ensure_max_user(
+                    max_user_id=str(contact["max_user_id"]),
+                    name=name,
+                )
+                contact = self.messenger.attach_site_user(
+                    contact, user_id=user["id"], name=name
+                )
+            except Exception:
+                log.exception("MAX site entry failed")
+                self._send(
+                    contact,
+                    "Не получилось открыть студию. Нажми «Войти через Макс» на сайте ещё раз.",
+                )
+                return
+        if not contact.get("user_id"):
+            self._send(
+                contact,
+                "Не получилось открыть студию. Нажми «Войти через Макс» на сайте ещё раз.",
+            )
+            return
+        url = self.messenger.studio_url(contact)
+        legal = studio_legal_html(
+            terms_url=self.messenger.studio_url(contact, next_path="/legal/terms"),
+            privacy_url=self.messenger.studio_url(contact, next_path="/legal/privacy"),
+            offer_url=self.messenger.studio_url(contact, next_path="/legal/offer"),
+        )
+        self._send(
+            contact,
+            SITE_CHOICE_TEXT + "\n\n" + legal,
+            [
+                _studio_buttons(url)[0],
+                [_callback_btn("Собрать песню", SITE_SONG)],
+            ],
+            format=STUDIO_FORMAT,
+        )
 
     def _send_legal(self, contact: dict, payload: str) -> None:
         parts = payload.split(":")
@@ -917,6 +966,10 @@ class MaxBot:
             return
         if payload == "resume":
             contact = self.messenger.resume_messages(contact)
+            contact = self.messenger.reset_song(contact)
+            self._send_gate(contact)
+            return
+        if payload == SITE_SONG:
             contact = self.messenger.reset_song(contact)
             self._send_gate(contact)
             return

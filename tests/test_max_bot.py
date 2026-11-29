@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlparse
 
 from fastapi.testclient import TestClient
 
@@ -811,6 +813,118 @@ def test_bot_started_resets_old_brief_and_sends_cover():
         assert api.sent[0]["image_url"] or api.sent[0]["image_payload"]
     finally:
         _cleanup(max_user_id)
+
+
+def _started(bot: MaxBot, max_user_id: str, payload: str | None = None) -> None:
+    update = {
+        "update_type": "bot_started",
+        "chat_id": int(max_user_id),
+        "user": {"user_id": int(max_user_id), "name": f"tmax_{max_user_id}"},
+    }
+    if payload is not None:
+        update["payload"] = payload
+    bot.handle_update(update)
+
+
+def _flat_buttons(message: dict) -> list[dict]:
+    return [btn for row in message.get("buttons") or [] for btn in row]
+
+
+def test_site_entry_keeps_brief_and_offers_two_buttons():
+    bot, api, max_user_id = _bot()
+    try:
+        _cb(bot, max_user_id, "accept")
+        _text(bot, max_user_id, "бабушке")
+        contact = MessengerService().get_by_max(max_user_id)
+        assert contact["brief_whom"] == "бабушке"
+        stage = contact["funnel_stage"]
+        nudge = contact.get("next_nudge_at")
+        assert stage != "gate"
+        assert nudge
+        api.sent.clear()
+        _started(bot, max_user_id, "site")
+        contact = MessengerService().get_by_max(max_user_id)
+        assert contact["brief_whom"] == "бабушке"
+        assert contact["funnel_stage"] == stage
+        assert contact.get("next_nudge_at") == nudge
+        message = api.sent[-1]
+        blob = (message["text"] + " " + " ".join(btn.get("text") or "" for btn in _flat_buttons(message))).lower()
+        assert "собрать" in blob
+        assert "соглашаетесь" in message["text"].lower()
+        link = next(btn for btn in _flat_buttons(message) if btn.get("type") == "link")
+        assert link["text"] == "Вперёд и с песней!"
+        assert "/api/auth/max" in link["url"]
+        song = next(btn for btn in _flat_buttons(message) if btn.get("payload") == "site:song")
+        assert "собрать" in (song.get("text") or "").lower()
+        api.sent.clear()
+        _cb(bot, max_user_id, "site:song")
+        contact = MessengerService().get_by_max(max_user_id)
+        assert (contact.get("brief_whom") or "") == ""
+        assert contact["funnel_stage"] == "gate"
+        gate = api.sent[-1]
+        labels = [btn.get("text") or "" for btn in _flat_buttons(gate)]
+        assert any("услышать" in label.lower() for label in labels)
+    finally:
+        _cleanup(max_user_id)
+
+
+def test_site_entry_creates_user_without_survey():
+    bot, api, max_user_id = _bot()
+    try:
+        _started(bot, max_user_id, "site")
+        contact = MessengerService().get_by_max(max_user_id)
+        assert contact["user_id"]
+        assert contact["funnel_stage"] == "gate"
+        assert not contact.get("next_nudge_at")
+        assert int(contact.get("messages_ok") or 0) == 1
+        assert (contact.get("brief_whom") or "") == ""
+        with get_connection() as conn:
+            kinds = {
+                row["kind"]
+                for row in conn.execute(
+                    "SELECT kind FROM messenger_consents WHERE contact_id = ?",
+                    (contact["id"],),
+                ).fetchall()
+            }
+        assert {"legal", "messages"} <= kinds
+        blob = " ".join(item["text"] for item in api.sent).lower()
+        assert "для кого" not in blob
+        link = next(btn for btn in _flat_buttons(api.sent[-1]) if btn.get("type") == "link")
+        token = parse_qs(urlparse(link["url"]).query)["m"][0]
+        opened = MessengerService().verify_login_token(token)
+        assert opened and opened["user_id"] == contact["user_id"]
+    finally:
+        _cleanup(max_user_id)
+
+
+def test_other_start_payload_still_resets_brief():
+    bot, api, max_user_id = _bot()
+    try:
+        _cb(bot, max_user_id, "accept")
+        _text(bot, max_user_id, "бабушке")
+        api.sent.clear()
+        _started(bot, max_user_id, "promo")
+        contact = MessengerService().get_by_max(max_user_id)
+        assert (contact.get("brief_whom") or "") == ""
+        assert contact["funnel_stage"] == "gate"
+        labels = [btn.get("text") or "" for btn in _flat_buttons(api.sent[-1])]
+        assert any("услышать" in label.lower() for label in labels)
+        assert not any(btn.get("payload") == "site:song" for btn in _flat_buttons(api.sent[-1]))
+    finally:
+        _cleanup(max_user_id)
+
+
+def test_site_max_button_waits_for_consent():
+    page = Path("index.html").read_text(encoding="utf-8")
+    assert 'id="authMaxBtn"' in page
+    assert "https://max.ru/id720401732483_bot?start=site" in page
+    start = page.index("function startMaxAuth()")
+    body = page[start:start + 280]
+    assert "isAuthConsentGiven()" in body
+    state = page.index("function updateAuthButtonsState()")
+    assert "authMaxBtn" in page[state:state + 700]
+    providers = page.index("function applyAuthProvidersUI()")
+    assert "hasMax" in page[providers:providers + 700]
 
 
 def test_price_question_does_not_become_whom():
