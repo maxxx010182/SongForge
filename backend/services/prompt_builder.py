@@ -12,8 +12,11 @@ from backend.services.lyrics_craft_prompt import (
 from backend.services.provided_song import (
     extract_provided_song,
     OWN_LYRICS_MIN_CHARS,
+    clean_sung_title,
     keep_own_lyrics,
     own_sung_length,
+    prepare_lyrics_for_suno,
+    scrub_style_notes,
     style_from_analysis,
     title_from_own,
     title_from_provided,
@@ -280,6 +283,14 @@ class PromptBuilder:
         elif plan.instrumental:
             payload.lyrics = ""
 
+        if not plan.instrumental:
+            payload.lyrics = prepare_lyrics_for_suno(payload.lyrics)
+        payload.style = compact_suno_style(scrub_style_notes(payload.style))
+        payload.title = sanitize_suno_title(
+            clean_sung_title(payload.title),
+            analyst_idea,
+        )
+
         plan.duration_sec = duration_from_lyrics(
             payload.lyrics,
             requested_sec=parsed.duration_sec,
@@ -374,11 +385,12 @@ class PromptBuilder:
         provided = "" if plan.instrumental else extract_provided_song(idea)
         if provided:
             log.info("Lyrics taken from the pasted song (len=%s)", len(provided))
-            return provided
+            return prepare_lyrics_for_suno(provided)
         try:
             lyrics, source = self._generate_lyrics_with_source(idea, plan)
         except LlmUnavailable as exc:
             raise ValueError(USER_LYRICS_FAIL_MESSAGE) from exc
+        lyrics = prepare_lyrics_for_suno(lyrics)
         log.info(
             "Lyrics generated via %s (len=%s, lazy=%s)",
             source,

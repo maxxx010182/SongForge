@@ -14,7 +14,7 @@ _SECTION = re.compile(
     r"(?P<pre>pre-?chorus|предприпев|пре-припев)|"
     r"(?P<verse>куплет|verse)|"
     r"(?P<chorus>припев|chorus)|"
-    r"(?P<bridge>бридж|bridge)|"
+    r"(?P<bridge>бридж|bridge|переход)|"
     r"(?P<outro>аутро|outro)|"
     r"(?P<intro>интро|intro)"
     r")(?:\s+(?P<num>\d+))?\b",
@@ -231,3 +231,103 @@ def _is_advice(line: str) -> bool:
 
 def _is_meta(line: str) -> bool:
     return bool(_META.match(_bare_start(line)))
+
+
+_STRESS_MARKS = ("\u0301", "\u0341")
+_ENGLISH_SECTION = re.compile(
+    r"^(?:final\s+chorus|pre-?chorus|verse|chorus|bridge|outro|intro)\b",
+    re.IGNORECASE,
+)
+# Строка-пометка. «Ты мой прежний вариант» не подходит: нет начала-ярлыка.
+_NOTE_LINE = re.compile(
+    r"^(?:ваш\s+)?(?:прежний|предыдущий|старый)\s+вариант\b"
+    r"|^(?:жанр|настроение|текст песни|стиль песни|звучание)\s*:"
+    r"|^совет\s*(?::|для\b)",
+    re.IGNORECASE,
+)
+# Приписка в конце строки. Двоеточие отделяет пометку от живой строки.
+_NOTE_TAIL = re.compile(
+    r"(?:ваш\s+)?(?:прежний|предыдущий|старый)\s+вариант\s*:",
+    re.IGNORECASE,
+)
+_STYLE_NOTE = re.compile(
+    r"(?:ваш\s+)?(?:прежний|предыдущий|старый)\s+вариант\s*:\s*",
+    re.IGNORECASE,
+)
+
+
+def strip_sung_stress(text: str) -> str:
+    """Знаки ударения модель ставит сама. В песне и в названии их не поём."""
+    cleaned = text or ""
+    for mark in _STRESS_MARKS:
+        cleaned = cleaned.replace(mark, "")
+    return cleaned
+
+
+def _unwrap_note(line: str) -> str:
+    text = _bare_start(line)
+    if len(text) >= 2 and text.startswith("[") and text.endswith("]"):
+        return text[1:-1].strip()
+    return text
+
+
+def _is_sung_note(line: str) -> bool:
+    return bool(_NOTE_LINE.match(_unwrap_note(line)))
+
+
+def _without_sung_note(line: str) -> str:
+    """Убрать пометку. Живую строку до неё оставить."""
+    if _is_sung_note(line):
+        return ""
+    match = _NOTE_TAIL.search(line)
+    if not match or match.start() == 0:
+        return line
+    return line[: match.start()].rstrip(" \t,")
+
+
+def _translate_russian_section(line: str, verse_n: int) -> tuple[str, int]:
+    kind = _section_kind(line)
+    if not kind:
+        return line, verse_n
+    label = _label_text(line)
+    if _ENGLISH_SECTION.match(label):
+        return line, verse_n
+    match = _SECTION.match(label)
+    if not match or match.end() != len(label.strip()):
+        return line, verse_n
+    name, number = kind
+    return _suno_section(name, number, verse_n)
+
+
+def prepare_lyrics_for_suno(lyrics: str) -> str:
+    """Последняя чистка перед SunoAPI. Чужую пометку не поём."""
+    text = strip_sung_stress(lyrics or "").replace("\r\n", "\n")
+    if not text.strip():
+        return ""
+    out: list[str] = []
+    verse_n = 0
+    for raw in text.splitlines():
+        line = _without_sung_note(raw)
+        if not line.strip():
+            if out and out[-1] != "":
+                out.append("")
+            continue
+        line, verse_n = _translate_russian_section(line, verse_n)
+        out.append(line)
+    return "\n".join(out).strip()
+
+
+def clean_sung_title(title: str) -> str:
+    text = strip_sung_stress(title or "").strip()
+    return _without_sung_note(text).strip()
+
+
+def scrub_style_notes(style: str) -> str:
+    """Подпись «прежний вариант» из стиля убрать, слова звучания оставить."""
+    text = _STYLE_NOTE.sub("", strip_sung_stress(style or ""))
+    parts: list[str] = []
+    for raw in text.split(","):
+        piece = raw.strip()
+        if piece:
+            parts.append(piece)
+    return ", ".join(parts)

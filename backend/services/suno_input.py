@@ -5,6 +5,11 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from backend.models import ProductionPlan
+from backend.services.provided_song import (
+    clean_sung_title,
+    prepare_lyrics_for_suno,
+    scrub_style_notes,
+)
 from backend.utils.suno_payload import (
     clamp_suno_prompt,
     compact_suno_style,
@@ -34,11 +39,12 @@ def build_suno_custom_payload(
     title: str,
     plan: ProductionPlan,
 ) -> dict[str, Any]:
-    prompt = "" if plan.instrumental else clamp_suno_prompt(clean_text(lyrics))
-    safe_style = compact_suno_style(style)
+    sung = prepare_lyrics_for_suno(lyrics)
+    prompt = "" if plan.instrumental else clamp_suno_prompt(clean_text(sung))
+    safe_style = compact_suno_style(scrub_style_notes(style))
     safe_title = sanitize_suno_title(
-        title,
-        idea=plan.optimized_idea or (lyrics[:300] if lyrics else title),
+        clean_sung_title(title),
+        idea=clean_sung_title(plan.optimized_idea or (lyrics[:300] if lyrics else title)),
     )
     safe_negative = sanitize_negative_tags(
         plan.negative_tags, safe_style, plan.genre
