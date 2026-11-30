@@ -166,7 +166,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.180", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.181", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -1072,6 +1072,27 @@ async def admin_list_generations(
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     return admin_service.list_generations(status=status, limit=limit)
+
+
+@app.get("/api/admin/attempts")
+async def admin_list_attempts(
+    limit: int = 80,
+    admin_user: dict = Depends(require_admin_user),
+):
+    """Короткий след попыток. Только admin. Без текста песни и без ключей."""
+    try:
+        admin_service.assert_permission(admin_user["admin_role"], "generations:read")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    _rate_or_429(
+        f"admin-attempts:{admin_user.get('id') or 'admin'}",
+        limit=60,
+        window_sec=60,
+        detail="Слишком часто. Подождите минуту.",
+    )
+    from backend.services.attempt_log import list_attempts
+
+    return await run_in_threadpool(lambda: list_attempts(limit))
 
 
 @app.get("/api/admin/payments")

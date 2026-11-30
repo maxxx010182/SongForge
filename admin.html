@@ -99,7 +99,10 @@ pre{font-size:.72rem;overflow:auto;max-height:200px;background:#09090b;padding:1
     <p class="muted" style="font-size:.8rem">Обновление каждые 60 сек. Зависшие — статус generating дольше 10 минут.</p>
     </div>
     <div id="panelGen" class="panel sec">
-      <h2>Генерации</h2>
+      <h2>Попытки</h2>
+      <p class="muted" style="font-size:.8rem;margin-bottom:12px">Каждое нажатие, которое пишет текст или запускает песню, даже если текст не собрался. Здесь короткий рассказ и фраза ответа. Полный текст песни и ключи сюда не пишутся. Старые нажатия до этого обновления не появятся.</p>
+      <div style="overflow-x:auto"><table><thead><tr><th>Дата</th><th>Кто</th><th>Шаг</th><th>Рассказ</th><th>Что вышло</th></tr></thead><tbody id="attemptBody"></tbody></table></div>
+      <h2 style="margin-top:28px">Генерации</h2>
       <p class="muted" style="font-size:.8rem;margin-bottom:12px">Черновик — текст сохранён, музыка не запускалась. «Списана» — за эту песню взяли ноту. «Выкуплена» — песня открыта целиком.</p>
       <div class="row">
         <select id="genFilter"><option value="">Все</option><option value="planned">Черновик</option><option value="generating">В работе</option><option value="success">Готово</option><option value="error">Ошибка</option></select>
@@ -249,7 +252,22 @@ async function loadPays(){
     body.innerHTML='<tr><td colspan="6" class="muted">'+esc(e.message||'ошибка')+'</td></tr>';
   }
 }
+async function loadAttempts(){
+  var body=document.getElementById('attemptBody');
+  if(!body)return;
+  try{
+    var rows=await api('/api/admin/attempts?limit=80');
+    body.innerHTML=rows.map(function(a){
+      var who=a.who?esc(a.who):'<span class="muted">нет пользователя</span>';
+      var came=(esc(a.outcome||'')+(a.detail?' · '+esc(a.detail):''))||'<span class="muted">—</span>';
+      return '<tr><td class="muted">'+esc((a.created_at||'').slice(0,16))+'</td><td>'+who+'</td><td>'+esc(a.step||'')+'</td><td>'+esc(a.brief||'')+'</td><td>'+came+'</td></tr>';
+    }).join('')||'<tr><td colspan="5" class="muted">Пока попыток нет</td></tr>';
+  }catch(e){
+    body.innerHTML='<tr><td colspan="5" class="muted">'+esc(e.message||'ошибка')+'</td></tr>';
+  }
+}
 async function loadGen(){
+  loadAttempts();
   var st=document.getElementById('genFilter').value;
   var q=st?'?status='+encodeURIComponent(st)+'&limit=80':'?limit=80';
   var rows=await api('/api/admin/generations'+q);

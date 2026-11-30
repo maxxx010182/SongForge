@@ -100,6 +100,12 @@ class MusicProviderService:
             except Exception as exc:
                 last_error = exc
                 log.warning("Music provider %s failed: %s", provider, exc)
+                try:
+                    from backend.services.attempt_log import note
+
+                    note(step="музыка", outcome="ошибка", detail=f"{provider}: {exc}")
+                except Exception:
+                    log.warning("attempt note was not saved")
                 continue
 
         if last_error:

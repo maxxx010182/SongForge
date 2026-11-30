@@ -384,6 +384,26 @@ def init_db() -> None:
         )
         conn.execute(
             """
+            CREATE TABLE IF NOT EXISTS attempt_notes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                user_id TEXT NOT NULL DEFAULT '',
+                guest_id TEXT NOT NULL DEFAULT '',
+                step TEXT NOT NULL,
+                outcome TEXT NOT NULL,
+                brief TEXT NOT NULL DEFAULT '',
+                detail TEXT NOT NULL DEFAULT ''
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_attempt_notes_created
+            ON attempt_notes(created_at)
+            """
+        )
+        conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS helper_chats (
                 id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL DEFAULT '',

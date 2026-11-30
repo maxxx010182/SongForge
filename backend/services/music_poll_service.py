@@ -15,6 +15,22 @@ from backend.services.storage_service import StorageService
 from backend import settings as sf_settings
 
 
+def _note_music(production: dict, *, outcome: str, detail: str) -> None:
+    try:
+        from backend.services.attempt_log import note
+
+        note(
+            step="музыка",
+            outcome=outcome,
+            detail=detail,
+            user_id=production.get("user_id") or "",
+            guest_id=production.get("guest_id") or "",
+            brief=production.get("title") or "песня",
+        )
+    except Exception:
+        log.warning("attempt note was not saved")
+
+
 def _plan_uses_own_voice(plan_json: str) -> bool:
     if "own_voice_id" not in (plan_json or ""):
         return False
@@ -115,9 +131,19 @@ class MusicPollService:
             self._queue.remove_poll(task_id=task_id)
             if active_task != task_id:
                 self._queue.remove_poll(task_id=active_task)
+            _note_music(
+                production,
+                outcome="готова",
+                detail="",
+            )
             return "success"
 
         if state in {"fail", "failed"}:
+            _note_music(
+                production,
+                outcome="отказала",
+                detail=status.get("fail_msg", "") or "Не удалось создать трек",
+            )
             if self._handoff_to_apipass(production, active_task):
                 return "pending"
             self._history.update_task_result(
@@ -209,4 +235,5 @@ class MusicPollService:
             failed_task_id,
             new_id,
         )
+        _note_music(production, outcome="запущена", detail="apipass")
         return True

@@ -52,6 +52,15 @@ USER_LYRICS_FAIL_MESSAGE = (
 )
 
 
+def _note_model(model: str, *, ok: bool, detail: str = "") -> None:
+    try:
+        from backend.services.attempt_log import note_model
+
+        note_model(model, ok=ok, detail=detail)
+    except Exception:
+        log.warning("attempt note was not saved")
+
+
 def _text_model_names(*, pro: bool) -> list[str]:
     """Sol и GPT впереди. Gemini в конце: сейчас она молчит."""
     raw = [
@@ -154,6 +163,7 @@ class LlmChain:
                     kind,
                     exc,
                 )
+                _note_model(step.model, ok=False, detail=str(exc))
                 if kind == "timeout":
                     log.warning(
                         "LLM %s/%s no text after %ss; asking the next model",
@@ -163,6 +173,8 @@ class LlmChain:
                     )
                 continue
             self._after_success(step, errors, steps)
+            if pro:
+                _note_model(step.model, ok=True)
             return text
         if not errors:
             first = live[0]
