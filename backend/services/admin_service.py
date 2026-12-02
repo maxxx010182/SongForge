@@ -29,6 +29,7 @@ PERMISSIONS: dict[str, frozenset[str]] = {
     "payments:write": frozenset({"super_admin", "admin", "finance"}),
     "moderation:write": frozenset({"super_admin", "admin", "moderator"}),
     "showcase:write": frozenset({"super_admin", "admin"}),
+    "broadcast:write": frozenset({"super_admin", "admin"}),
     "admins:manage": frozenset({"super_admin"}),
     "system:read": frozenset({"super_admin", "admin"}),
     "system:write": frozenset({"super_admin"}),

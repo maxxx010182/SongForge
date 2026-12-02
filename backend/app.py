@@ -166,7 +166,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.182", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.183", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -1138,6 +1138,179 @@ async def admin_chain_steps(
     if rows is None:
         raise HTTPException(status_code=404, detail="Цепочка не найдена")
     return rows
+
+
+def _need_broadcast(admin_user: dict) -> None:
+    try:
+        admin_service.assert_permission(admin_user["admin_role"], "broadcast:write")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+@app.get("/api/admin/broadcasts/audience")
+async def admin_broadcast_audience(admin_user: dict = Depends(require_admin_user)):
+    """Сколько людей сейчас могут получить пост. Без текста."""
+    _need_broadcast(admin_user)
+    _rate_or_429(
+        f"admin-broadcast:{admin_user.get('id') or 'admin'}",
+        limit=60,
+        window_sec=60,
+        detail="Слишком часто. Подождите минуту.",
+    )
+    from backend.services.broadcast_service import audience_count
+
+    count = await run_in_threadpool(audience_count)
+    return {"count": count}
+
+
+@app.get("/api/admin/broadcasts")
+async def admin_list_broadcasts(admin_user: dict = Depends(require_admin_user)):
+    _need_broadcast(admin_user)
+    _rate_or_429(
+        f"admin-broadcast:{admin_user.get('id') or 'admin'}",
+        limit=60,
+        window_sec=60,
+        detail="Слишком часто. Подождите минуту.",
+    )
+    from backend.services.broadcast_service import list_posts
+
+    return await run_in_threadpool(list_posts)
+
+
+@app.post("/api/admin/broadcasts")
+async def admin_create_broadcast(
+    request: Request,
+    text: str = Form(""),
+    image: UploadFile | None = File(None),
+    admin_user: dict = Depends(require_admin_user),
+):
+    """Черновик. Сам никому не отправляется."""
+    _need_broadcast(admin_user)
+    _rate_or_429(
+        f"admin-broadcast-draft:{admin_user.get('id') or 'admin'}",
+        limit=10,
+        window_sec=60,
+        detail="Слишком часто. Подождите минуту.",
+    )
+    raw = b""
+    if image is not None and (image.filename or ""):
+        raw = await image.read(5 * 1024 * 1024 + 1)
+        if len(raw) > 5 * 1024 * 1024:
+            raise HTTPException(status_code=400, detail="Картинка больше 5 МБ")
+    from backend.services.broadcast_service import BroadcastError, create_draft
+
+    try:
+        row = await run_in_threadpool(
+            lambda: create_draft(
+                text=text,
+                image=raw or None,
+                admin_id=str(admin_user.get("admin_id") or ""),
+            )
+        )
+    except BroadcastError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    admin_service.log_action(
+        admin_id=str(admin_user.get("admin_id") or ""),
+        action="broadcast.draft",
+        target_type="broadcast",
+        target_id=row["id"],
+        details={"audience": row["audience"], "has_image": row["has_image"]},
+        ip=_client_ip(request),
+    )
+    return row
+
+
+@app.get("/api/admin/broadcasts/{broadcast_id}/image")
+async def admin_broadcast_image(
+    broadcast_id: str,
+    admin_user: dict = Depends(require_admin_user),
+):
+    _need_broadcast(admin_user)
+    _rate_or_429(
+        f"admin-broadcast:{admin_user.get('id') or 'admin'}",
+        limit=60,
+        window_sec=60,
+        detail="Слишком часто. Подождите минуту.",
+    )
+    from backend.services.broadcast_service import BroadcastError, image_file
+
+    try:
+        path = await run_in_threadpool(lambda: image_file(broadcast_id))
+    except BroadcastError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    if path is None:
+        raise HTTPException(status_code=404, detail="Картинки нет")
+    return FileResponse(path, media_type="image/jpeg")
+
+
+@app.post("/api/admin/broadcasts/{broadcast_id}/send")
+async def admin_send_broadcast(
+    broadcast_id: str,
+    request: Request,
+    admin_user: dict = Depends(require_admin_user),
+):
+    """Ставит пост в очередь. Число confirm должно совпасть с живым списком."""
+    _need_broadcast(admin_user)
+    _rate_or_429(
+        f"admin-broadcast-send:{admin_user.get('id') or 'admin'}",
+        limit=20,
+        window_sec=3600,
+        detail="Слишком часто. Подождите и отправьте ещё раз.",
+    )
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = None
+    confirm = payload.get("confirm") if isinstance(payload, dict) else None
+    if type(confirm) is not int:
+        raise HTTPException(status_code=400, detail="Нужно число получателей")
+    from backend.services.broadcast_service import BroadcastError, queue_send
+
+    try:
+        row = await run_in_threadpool(
+            lambda: queue_send(broadcast_id=broadcast_id, confirm=confirm)
+        )
+    except BroadcastError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    admin_service.log_action(
+        admin_id=str(admin_user.get("admin_id") or ""),
+        action="broadcast.send",
+        target_type="broadcast",
+        target_id=row["id"],
+        details={"audience": row["audience"]},
+        ip=_client_ip(request),
+    )
+    return row
+
+
+@app.post("/api/admin/broadcasts/{broadcast_id}/cancel")
+async def admin_cancel_broadcast(
+    broadcast_id: str,
+    request: Request,
+    admin_user: dict = Depends(require_admin_user),
+):
+    _need_broadcast(admin_user)
+    _rate_or_429(
+        f"admin-broadcast:{admin_user.get('id') or 'admin'}",
+        limit=20,
+        window_sec=60,
+        detail="Слишком часто. Подождите минуту.",
+    )
+    from backend.services.broadcast_service import BroadcastError, cancel
+
+    try:
+        row = await run_in_threadpool(lambda: cancel(broadcast_id=broadcast_id))
+    except BroadcastError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    admin_service.log_action(
+        admin_id=str(admin_user.get("admin_id") or ""),
+        action="broadcast.stop",
+        target_type="broadcast",
+        target_id=row["id"],
+        details={"sent": row["sent"]},
+        ip=_client_ip(request),
+    )
+    return row
 
 
 @app.get("/api/admin/payments")

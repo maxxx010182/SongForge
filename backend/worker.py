@@ -42,6 +42,12 @@ def run_forever() -> None:
             except Exception:
                 log.exception("MAX nudge pass failed")
             try:
+                from backend.services.broadcast_service import drain_broadcasts
+
+                drain_broadcasts()
+            except Exception:
+                log.exception("MAX broadcast pass failed")
+            try:
                 from backend.services.owner_alert import watch_stuck
                 from backend.services.owner_events import watch_backup
 

@@ -27,6 +27,32 @@ STEP_IMAGE_FILES = {
 MAX_API_BASE = "https://platform-api2.max.ru"
 _CERTS_DIR = ROOT_DIR / "backend" / "certs"
 _VERIFY_CACHE: str | bool | None = None
+_CLOSED_MARKS = (
+    "chat.denied",
+    "chat.not.found",
+    "dialog.removed",
+    "dialog.not.found",
+    "user.blocked",
+    "bot.blocked",
+)
+
+
+def outcome_kind(status: int, data: dict | None) -> str:
+    """ok, closed или fail. Текст письма сюда не входит."""
+    if status < 400:
+        return "ok"
+    blob = json.dumps(data or {}, ensure_ascii=False).lower()
+    if status == 403 or any(mark in blob for mark in _CLOSED_MARKS):
+        return "closed"
+    return "fail"
+
+
+def _json_dict(resp: requests.Response) -> dict | None:
+    try:
+        data = resp.json()
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else {}
 
 
 def _tls_verify() -> str | bool:
@@ -66,7 +92,7 @@ class MaxApi:
             "Content-Type": "application/json",
         }
 
-    def _request(
+    def _call(
         self,
         method: str,
         path: str,
@@ -74,7 +100,8 @@ class MaxApi:
         params: dict | None = None,
         json_body: dict | None = None,
         timeout: int = 20,
-    ) -> dict | None:
+        quiet: bool = False,
+    ) -> tuple[int, dict | None] | None:
         if not self.token:
             return None
         url = f"{MAX_API_BASE}{path}"
@@ -92,22 +119,52 @@ class MaxApi:
             log.exception("MAX API %s %s failed", method, path)
             return None
         if resp.status_code >= 400:
-            log.warning(
-                "MAX API %s %s -> %s %s",
-                method,
-                path,
-                resp.status_code,
-                (resp.text or "")[:300],
-            )
-            return None
+            if quiet:
+                log.warning(
+                    "MAX API %s %s -> %s",
+                    method,
+                    path,
+                    resp.status_code,
+                )
+            else:
+                log.warning(
+                    "MAX API %s %s -> %s %s",
+                    method,
+                    path,
+                    resp.status_code,
+                    (resp.text or "")[:300],
+                )
+            return resp.status_code, _json_dict(resp)
         if not resp.content:
-            return {}
-        try:
-            data = resp.json()
-        except ValueError:
+            return resp.status_code, {}
+        data = _json_dict(resp)
+        if data is None:
             log.warning("MAX API %s %s: not JSON", method, path)
+            return resp.status_code, None
+        return resp.status_code, data
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict | None = None,
+        json_body: dict | None = None,
+        timeout: int = 20,
+    ) -> dict | None:
+        packed = self._call(
+            method,
+            path,
+            params=params,
+            json_body=json_body,
+            timeout=timeout,
+        )
+        if packed is None:
             return None
-        return data if isinstance(data, dict) else {}
+        status, data = packed
+        if status >= 400 or data is None:
+            return None
+        return data
 
     def me(self) -> dict | None:
         return self._request("GET", "/me")
@@ -222,6 +279,37 @@ class MaxApi:
             params={"user_id": int(user_id)},
             json_body=body,
         )
+
+    def post_outcome(
+        self,
+        *,
+        user_id: int | str,
+        text: str,
+        image_payload: dict | None = None,
+    ) -> str:
+        """ok, closed или fail. Текст в журнал не добавляет."""
+        try:
+            uid = int(user_id)
+        except (TypeError, ValueError):
+            return "fail"
+        body: dict = {"text": text}
+        if image_payload:
+            body["attachments"] = [
+                {"type": "image", "payload": image_payload}
+            ]
+        packed = self._call(
+            "POST",
+            "/messages",
+            params={"user_id": uid},
+            json_body=body,
+            quiet=True,
+        )
+        if packed is None:
+            return "fail"
+        status, data = packed
+        if status < 400 and data is None:
+            return "fail"
+        return outcome_kind(status, data)
 
     def edit_message(
         self,
