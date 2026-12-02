@@ -1,9 +1,9 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.183. Site is still 2.11.181 until block 135. Do not open /otkrytka. Do not reboot. Do not run the backup script. Block 134 was not run. Do not run it. Block 133 is done. Do not run it again. Block 132 is done. Do not run it again. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, or 131.
+Version: 2.11.183. Site is 2.11.183. Do not open /otkrytka. Do not reboot. Do not run the backup script. Block 135 is done. Do not run it again. Block 134 was folded into 135. Do not run it. Block 133 is done. Do not run it again. Block 132 is done. Do not run it again. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, or 131.
 
 === 135) CHAIN AND A MAILING SCREEN ===
-# Mailing screen plus the song chain. Prints "Готово! v2.11.183" and health. Paste the whole print. Do not send a mailing from the server.
-curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/update-now.sh?$(date +%s)" | bash
+# DONE 02.12.2026. Owner pasted "Готово! v2.11.183". Outside health is 2.11.183, generating 0. Do not run again. Do not send a mailing from the server.
+# curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/update-now.sh?$(date +%s)" | bash
 
 === 134) SONG CHAIN IN ADMIN ===
 # NOT RUN. Folded into block 135. Do not run. The print would not be v2.11.182.
