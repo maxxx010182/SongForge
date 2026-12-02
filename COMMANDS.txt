@@ -1,5 +1,9 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.181. Site is 2.11.181. Block 132 is done. Do not run it again. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, or 131.
+Version: 2.11.181. Site is 2.11.181. Block 132 is done. Do not run it again. Do not open /otkrytka. Do not reboot. Do not run the backup script. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, or 131.
+
+=== 133) BACKUP MARK, READ ONLY ===
+# Paste the whole print. Does not copy the database and does not change the site.
+curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/check-backup-mark.py?$(date +%s)" -o /tmp/check-backup-mark.py && python3 /tmp/check-backup-mark.py
 
 === 132) UPDATE WHEN THE OWNER SAYS ===
 # DONE 30.11.2026. Owner pasted "Готово! v2.11.181". Outside health is 2.11.181, generating 0. Do not run again.
