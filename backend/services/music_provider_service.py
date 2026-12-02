@@ -106,6 +106,16 @@ class MusicProviderService:
                     note(step="музыка", outcome="ошибка", detail=f"{provider}: {exc}")
                 except Exception:
                     log.warning("attempt note was not saved")
+                try:
+                    from backend.services.chain_log import music_body, note_music_current
+
+                    note_music_current(
+                        provider=provider,
+                        outcome="ошибка",
+                        body=music_body(title, style, lyrics, error=str(exc)),
+                    )
+                except Exception:
+                    log.warning("chain note was not saved")
                 continue
 
         if last_error:

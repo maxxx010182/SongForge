@@ -90,12 +90,15 @@ class AiPromptComposer:
         )
 
         try:
-            raw = self._yandex.complete(
-                system,
-                user_text,
-                max_tokens=1200,
-                temperature=0.55,
-            )
+            from backend.services.chain_log import mark
+
+            with mark("стиль"):
+                raw = self._yandex.complete(
+                    system,
+                    user_text,
+                    max_tokens=1200,
+                    temperature=0.55,
+                )
             data = extract_json(raw)
             payload = SunoPromptPayload.model_validate(data)
             return self._normalize(

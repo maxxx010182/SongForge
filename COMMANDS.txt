@@ -1,5 +1,9 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.181. Site is 2.11.181. Block 133 is done. Do not run it again. Do not run the backup script. Block 132 is done. Do not run it again. Do not open /otkrytka. Do not reboot. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, or 131.
+Version: 2.11.182. Site is still 2.11.181 until block 134. Do not open /otkrytka. Do not reboot. Do not run the backup script. Block 133 is done. Do not run it again. Block 132 is done. Do not run it again. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, or 131.
+
+=== 134) SONG CHAIN IN ADMIN ===
+# Owner said yes. Prints "Готово! v2.11.182" and health. Paste the whole print.
+curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/update-now.sh?$(date +%s)" | bash
 
 === 133) BACKUP MARK, READ ONLY ===
 # DONE 02.12.2026. Mark ok at 02.12 06:15 MSK, age 2.6h. On 01.12 the cloud copy was check-failed. Do not run again.

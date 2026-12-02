@@ -417,15 +417,18 @@ class PromptBuilder:
             source = f"{model_name}" + (f"-{suffix}" if suffix else "")
             extra_hint = CLASSIC_LYRICS_RETRY_HINT if suffix else ""
             try:
-                lyrics = clean_text(
-                    self._yandex.complete(
-                        CLASSIC_LYRICS_SYSTEM,
-                        user_text + extra_hint,
-                        max_tokens=3200,
-                        temperature=temperature,
-                        model=model,
+                from backend.services.chain_log import mark
+
+                with mark("текст"):
+                    lyrics = clean_text(
+                        self._yandex.complete(
+                            CLASSIC_LYRICS_SYSTEM,
+                            user_text + extra_hint,
+                            max_tokens=3200,
+                            temperature=temperature,
+                            model=model,
+                        )
                     )
-                )
                 lyrics = scrub_idea_echo_from_lyrics(lyrics, idea)
                 lang_code, _, _ = resolve_lyrics_language(idea)
                 wrong_lang = lang_code == "ru" and lyrics_look_english(lyrics)

@@ -166,7 +166,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.181", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.182", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -1093,6 +1093,51 @@ async def admin_list_attempts(
     from backend.services.attempt_log import list_attempts
 
     return await run_in_threadpool(lambda: list_attempts(limit))
+
+
+@app.get("/api/admin/chains")
+async def admin_list_chains(
+    limit: int = 40,
+    admin_user: dict = Depends(require_admin_user),
+):
+    """Список цепочек без полного текста. Только admin."""
+    try:
+        admin_service.assert_permission(admin_user["admin_role"], "generations:read")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    _rate_or_429(
+        f"admin-chains:{admin_user.get('id') or 'admin'}",
+        limit=60,
+        window_sec=60,
+        detail="Слишком часто. Подождите минуту.",
+    )
+    from backend.services.chain_log import list_chains
+
+    return await run_in_threadpool(lambda: list_chains(limit))
+
+
+@app.get("/api/admin/chains/{chain_id}")
+async def admin_chain_steps(
+    chain_id: str,
+    admin_user: dict = Depends(require_admin_user),
+):
+    """Текст одной цепочки. Только admin."""
+    try:
+        admin_service.assert_permission(admin_user["admin_role"], "generations:read")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    _rate_or_429(
+        f"admin-chain:{admin_user.get('id') or 'admin'}",
+        limit=60,
+        window_sec=60,
+        detail="Слишком часто. Подождите минуту.",
+    )
+    from backend.services.chain_log import chain_steps
+
+    rows = await run_in_threadpool(lambda: chain_steps(chain_id))
+    if rows is None:
+        raise HTTPException(status_code=404, detail="Цепочка не найдена")
+    return rows
 
 
 @app.get("/api/admin/payments")

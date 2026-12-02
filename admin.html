@@ -99,7 +99,11 @@ pre{font-size:.72rem;overflow:auto;max-height:200px;background:#09090b;padding:1
     <p class="muted" style="font-size:.8rem">Обновление каждые 60 сек. Зависшие — статус generating дольше 10 минут.</p>
     </div>
     <div id="panelGen" class="panel sec">
-      <h2>Попытки</h2>
+      <h2>Цепочка</h2>
+      <p class="muted" style="font-size:.8rem;margin-bottom:12px">Одна песня: что человек написал, что ушло в модель и что вернулось, затем музыка. В списке одна строка. Текст целиком открывается кнопкой. Ключи сюда не пишутся. Время по Гринвичу, на три часа раньше Москвы. Песни до этого обновления не появятся. Записи держим 14 дней.</p>
+      <div style="overflow-x:auto"><table><thead><tr><th>Дата</th><th>Кто</th><th>Песня</th><th>Где сейчас</th><th></th></tr></thead><tbody id="chainBody"></tbody></table></div>
+      <div id="chainDetail" style="margin-top:12px"></div>
+      <h2 style="margin-top:28px">Попытки</h2>
       <p class="muted" style="font-size:.8rem;margin-bottom:12px">Каждое нажатие, которое пишет текст или запускает песню, даже если текст не собрался. Здесь короткий рассказ и фраза ответа. Полный текст песни и ключи сюда не пишутся. Старые нажатия до этого обновления не появятся.</p>
       <div style="overflow-x:auto"><table><thead><tr><th>Дата</th><th>Кто</th><th>Шаг</th><th>Рассказ</th><th>Что вышло</th></tr></thead><tbody id="attemptBody"></tbody></table></div>
       <h2 style="margin-top:28px">Генерации</h2>
@@ -252,6 +256,38 @@ async function loadPays(){
     body.innerHTML='<tr><td colspan="6" class="muted">'+esc(e.message||'ошибка')+'</td></tr>';
   }
 }
+async function loadChains(){
+  var body=document.getElementById('chainBody');
+  var detail=document.getElementById('chainDetail');
+  if(!body)return;
+  try{
+    var rows=await api('/api/admin/chains?limit=40');
+    body.innerHTML=rows.map(function(c){
+      var who=c.who?esc(c.who):'<span class="muted">нет пользователя</span>';
+      return '<tr><td class="muted">'+esc((c.created_at||'').slice(0,16))+'</td><td>'+who+'</td><td>'+esc(c.line||'')+'</td><td>'+esc(c.where||'')+'</td><td><button class="btn chain-open" type="button" data-chain="'+esc(c.chain_id)+'">Открыть</button></td></tr>';
+    }).join('')||'<tr><td colspan="5" class="muted">Пока пусто. Песни до этого обновления сюда не попадут.</td></tr>';
+    body.querySelectorAll('.chain-open').forEach(function(btn){
+      btn.onclick=function(){openChain(btn.getAttribute('data-chain'));};
+    });
+  }catch(e){
+    body.innerHTML='<tr><td colspan="5" class="muted">'+esc(e.message||'ошибка')+'</td></tr>';
+  }
+  if(detail)detail.innerHTML='';
+}
+async function openChain(id){
+  var box=document.getElementById('chainDetail');
+  if(!box||!id)return;
+  box.innerHTML='<p class="muted">Открываю…</p>';
+  try{
+    var steps=await api('/api/admin/chains/'+encodeURIComponent(id));
+    box.innerHTML=steps.map(function(s){
+      var head=esc(s.step||'')+' · '+esc(s.outcome||'')+(s.model?' · '+esc(s.model):'');
+      return '<div style="margin:0 0 14px"><div class="muted">'+esc((s.created_at||'').slice(0,16))+' · '+head+'</div><pre style="white-space:pre-wrap;max-height:320px;overflow:auto;font-size:.78rem;line-height:1.45;margin:6px 0 0">'+esc(s.body||'')+'</pre></div>';
+    }).join('')||'<p class="muted">Пусто</p>';
+  }catch(e){
+    box.innerHTML='<p class="muted">'+esc(e.message||'ошибка')+'</p>';
+  }
+}
 async function loadAttempts(){
   var body=document.getElementById('attemptBody');
   if(!body)return;
@@ -267,6 +303,7 @@ async function loadAttempts(){
   }
 }
 async function loadGen(){
+  loadChains();
   loadAttempts();
   var st=document.getElementById('genFilter').value;
   var q=st?'?status='+encodeURIComponent(st)+'&limit=80':'?limit=80';

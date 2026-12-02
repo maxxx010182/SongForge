@@ -54,44 +54,61 @@ class AiProducer:
                 return saved
 
         from backend.services.attempt_log import bound_attempt, note, story_brief
+        from backend.services.chain_log import bind, note_step, opened, person, saved_body
 
         with bound_attempt(
             user_id=getattr(self, "_current_user_id", None),
             guest_id=getattr(self, "_current_guest_id", None),
             brief=story_brief(idea, own),
         ):
-            plan, payload = self._builder.build(
-                idea,
-                genre=genre,
-                mood=mood,
-                artist_ref=artist_ref,
-                instrumental=instrumental,
-                vocal_hint=vocal_hint,
-                backing_vocal=backing_vocal,
-                style_mode=style_mode,
-                custom_description=custom_description,
-                lyrics_engine=lyrics_engine,
-                own_lyrics=own,
-            )
-            plan.optimized_idea = idea
-
-            title = payload.title
-            lyrics = payload.lyrics
-            style = payload.style
-
-            production_id = str(uuid.uuid4())
-            self._history.save_production(
-                production_id=production_id,
-                idea=idea,
-                optimized_idea=idea,
-                plan=plan,
-                title=title,
-                lyrics=lyrics,
-                style=style,
+            with opened(
                 user_id=getattr(self, "_current_user_id", None),
                 guest_id=getattr(self, "_current_guest_id", None),
-            )
-            note(step="текст", outcome="сохранён", detail=title or "")
+            ):
+                person(idea, own)
+                try:
+                    plan, payload = self._builder.build(
+                        idea,
+                        genre=genre,
+                        mood=mood,
+                        artist_ref=artist_ref,
+                        instrumental=instrumental,
+                        vocal_hint=vocal_hint,
+                        backing_vocal=backing_vocal,
+                        style_mode=style_mode,
+                        custom_description=custom_description,
+                        lyrics_engine=lyrics_engine,
+                        own_lyrics=own,
+                    )
+                except Exception as exc:
+                    note_step(step="сбой", outcome="ошибка", body=str(exc))
+                    raise
+                plan.optimized_idea = idea
+
+                title = payload.title
+                lyrics = payload.lyrics
+                style = payload.style
+
+                production_id = str(uuid.uuid4())
+                self._history.save_production(
+                    production_id=production_id,
+                    idea=idea,
+                    optimized_idea=idea,
+                    plan=plan,
+                    title=title,
+                    lyrics=lyrics,
+                    style=style,
+                    user_id=getattr(self, "_current_user_id", None),
+                    guest_id=getattr(self, "_current_guest_id", None),
+                )
+                bind(production_id)
+                note_step(
+                    step="сохранено",
+                    outcome="лежит",
+                    body=saved_body(title, style, lyrics),
+                    line=title or "без названия",
+                )
+                note(step="текст", outcome="сохранён", detail=title or "")
 
         if not plan.instrumental:
             log.info(
@@ -282,24 +299,41 @@ class AiProducer:
         plan.own_voice_id = ""
 
         from backend.services.attempt_log import bound_attempt, note
+        from backend.services.chain_log import during_music, music_body, note_music
 
+        actor_user = getattr(self, "_current_user_id", None)
+        actor_guest = getattr(self, "_current_guest_id", None)
         with bound_attempt(
-            user_id=getattr(self, "_current_user_id", None),
-            guest_id=getattr(self, "_current_guest_id", None),
+            user_id=actor_user,
+            guest_id=actor_guest,
             brief=title or idea or "песня",
             announce=False,
         ):
-            task_ref = self._music.create_task(
-                lyrics=lyrics,
-                style=style,
-                title=title,
-                plan=plan,
-            )
-            note(
-                step="музыка",
-                outcome="запущена",
-                detail=task_ref.provider or "",
-            )
+            with during_music(production_id, actor_user, actor_guest):
+                task_ref = self._music.create_task(
+                    lyrics=lyrics,
+                    style=style,
+                    title=title,
+                    plan=plan,
+                )
+                note_music(
+                    production_id=production_id,
+                    user_id=actor_user,
+                    guest_id=actor_guest,
+                    provider=task_ref.provider or "",
+                    outcome="запущена",
+                    body=music_body(
+                        title,
+                        style,
+                        lyrics,
+                        task_id=task_ref.task_id,
+                    ),
+                )
+                note(
+                    step="музыка",
+                    outcome="запущена",
+                    detail=task_ref.provider or "",
+                )
         self._history.attach_task(
             production_id=production_id,
             task_id=task_ref.task_id,

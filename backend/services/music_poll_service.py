@@ -15,6 +15,22 @@ from backend.services.storage_service import StorageService
 from backend import settings as sf_settings
 
 
+def _chain_music(production: dict, *, provider: str, outcome: str, body: str) -> None:
+    try:
+        from backend.services.chain_log import note_music
+
+        note_music(
+            production_id=production.get("id") or "",
+            user_id=production.get("user_id") or "",
+            guest_id=production.get("guest_id") or "",
+            provider=provider,
+            outcome=outcome,
+            body=body,
+        )
+    except Exception:
+        log.warning("chain note was not saved")
+
+
 def _note_music(production: dict, *, outcome: str, detail: str) -> None:
     try:
         from backend.services.attempt_log import note
@@ -136,6 +152,12 @@ class MusicPollService:
                 outcome="готова",
                 detail="",
             )
+            _chain_music(
+                production,
+                provider=provider,
+                outcome="готова",
+                body="Песня спета.",
+            )
             return "success"
 
         if state in {"fail", "failed"}:
@@ -143,6 +165,12 @@ class MusicPollService:
                 production,
                 outcome="отказала",
                 detail=status.get("fail_msg", "") or "Не удалось создать трек",
+            )
+            _chain_music(
+                production,
+                provider=provider,
+                outcome="отказала",
+                body=status.get("fail_msg", "") or "Не удалось создать трек",
             )
             if self._handoff_to_apipass(production, active_task):
                 return "pending"
@@ -211,10 +239,16 @@ class MusicPollService:
                 title=title,
                 plan=plan,
             )
-        except Exception:
+        except Exception as exc:
             log.exception(
                 "ApiPass reserve failed after sunoapi task %s",
                 failed_task_id,
+            )
+            _chain_music(
+                production,
+                provider="apipass",
+                outcome="ошибка",
+                body=str(exc),
             )
             return False
 
@@ -236,4 +270,10 @@ class MusicPollService:
             new_id,
         )
         _note_music(production, outcome="запущена", detail="apipass")
+        _chain_music(
+            production,
+            provider="apipass",
+            outcome="запущена",
+            body=f"Запасная ApiPass. Номер: {new_id}",
+        )
         return True

@@ -404,6 +404,41 @@ def init_db() -> None:
         )
         conn.execute(
             """
+            CREATE TABLE IF NOT EXISTS request_chain (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                chain_id TEXT NOT NULL,
+                production_id TEXT NOT NULL DEFAULT '',
+                user_id TEXT NOT NULL DEFAULT '',
+                guest_id TEXT NOT NULL DEFAULT '',
+                step TEXT NOT NULL,
+                model TEXT NOT NULL DEFAULT '',
+                outcome TEXT NOT NULL DEFAULT '',
+                line TEXT NOT NULL DEFAULT '',
+                body TEXT NOT NULL DEFAULT ''
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_request_chain_created
+            ON request_chain(created_at)
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_request_chain_chain
+            ON request_chain(chain_id)
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_request_chain_production
+            ON request_chain(production_id)
+            """
+        )
+        conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS helper_chats (
                 id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL DEFAULT '',

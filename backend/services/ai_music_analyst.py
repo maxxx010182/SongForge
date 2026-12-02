@@ -128,13 +128,16 @@ class AiMusicAnalyst:
             user_text += "\n\n" + "\n".join(hints)
 
         try:
-            raw = self._yandex.complete(
-                self.SYSTEM,
-                user_text,
-                max_tokens=700,
-                temperature=0.45,
-                reserve=True,
-            )
+            from backend.services.chain_log import mark
+
+            with mark("карточка"):
+                raw = self._yandex.complete(
+                    self.SYSTEM,
+                    user_text,
+                    max_tokens=700,
+                    temperature=0.45,
+                    reserve=True,
+                )
             data = extract_json(raw)
             analysis = MusicAnalysis.model_validate(data)
             analysis.instrumental = instrumental

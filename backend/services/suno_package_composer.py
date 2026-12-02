@@ -83,13 +83,16 @@ class SunoPackageComposer:
             if suffix:
                 extra_hint = UNIFIED_SCREENPLAY_RETRY_HINT + retry_hint
             try:
-                raw = self._yandex.complete(
-                    UNIFIED_PACKAGE_SYSTEM,
-                    user_text + extra_hint,
-                    model=model,
-                    max_tokens=3500,
-                    temperature=temperature,
-                )
+                from backend.services.chain_log import mark
+
+                with mark("текст"):
+                    raw = self._yandex.complete(
+                        UNIFIED_PACKAGE_SYSTEM,
+                        user_text + extra_hint,
+                        model=model,
+                        max_tokens=3500,
+                        temperature=temperature,
+                    )
                 result = self._parse_response(
                     raw,
                     idea=idea,

@@ -45,6 +45,15 @@ def clip(text: str, limit: int) -> str:
     return flat
 
 
+def keep_lines(text: str, limit: int) -> str:
+    """Текст шага с переносами. Ключ вырезается, обрезка по длине."""
+    raw = (text or "").replace("\r\n", "\n").replace("\r", "\n")
+    raw = _SECRET.sub("…", raw)
+    if len(raw) > limit:
+        return raw[:limit] + "…"
+    return raw
+
+
 def story_brief(idea: str, own_lyrics: str = "") -> str:
     story = clip(idea, 120)
     own = (own_lyrics or "").strip()

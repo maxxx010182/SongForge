@@ -52,6 +52,20 @@ USER_LYRICS_FAIL_MESSAGE = (
 )
 
 
+def _chain_model(model: str, outgoing: str, incoming: str, *, ok: bool) -> None:
+    try:
+        from backend.services.chain_log import record_model
+
+        record_model(
+            model=model,
+            outgoing=outgoing,
+            incoming=incoming,
+            ok=ok,
+        )
+    except Exception:
+        log.warning("chain note was not saved")
+
+
 def _note_model(model: str, *, ok: bool, detail: str = "") -> None:
     try:
         from backend.services.attempt_log import note_model
@@ -164,6 +178,7 @@ class LlmChain:
                     exc,
                 )
                 _note_model(step.model, ok=False, detail=str(exc))
+                _chain_model(step.model, user_text, str(exc), ok=False)
                 if kind == "timeout":
                     log.warning(
                         "LLM %s/%s no text after %ss; asking the next model",
@@ -175,6 +190,7 @@ class LlmChain:
             self._after_success(step, errors, steps)
             if pro:
                 _note_model(step.model, ok=True)
+            _chain_model(step.model, user_text, text, ok=True)
             return text
         if not errors:
             first = live[0]
