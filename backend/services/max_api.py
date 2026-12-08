@@ -286,6 +286,7 @@ class MaxApi:
         user_id: int | str,
         text: str,
         image_payload: dict | None = None,
+        buttons: list[list[dict]] | None = None,
     ) -> str:
         """ok, closed или fail. Текст в журнал не добавляет."""
         try:
@@ -293,10 +294,15 @@ class MaxApi:
         except (TypeError, ValueError):
             return "fail"
         body: dict = {"text": text}
+        attachments: list[dict] = []
         if image_payload:
-            body["attachments"] = [
-                {"type": "image", "payload": image_payload}
-            ]
+            attachments.append({"type": "image", "payload": image_payload})
+        if buttons:
+            attachments.append(
+                {"type": "inline_keyboard", "payload": {"buttons": buttons}}
+            )
+        if attachments:
+            body["attachments"] = attachments
         packed = self._call(
             "POST",
             "/messages",

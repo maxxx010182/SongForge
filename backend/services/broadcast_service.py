@@ -55,6 +55,21 @@ LIMIT 1
 """
 
 
+def _broadcast_buttons(contact_id: str, messenger) -> list[list[dict]]:
+    """Две обязательные кнопки под каждым постом рассылки."""
+    studio_fn = getattr(messenger, "studio_url", None)
+    if callable(studio_fn):
+        studio_url = studio_fn({"id": contact_id})
+    else:
+        from backend.settings import SITE_URL
+
+        studio_url = (SITE_URL or "https://sozdaipesnu.ru").rstrip("/")
+    return [
+        [{"type": "link", "text": "🎙 Перейти в студию", "url": studio_url}],
+        [{"type": "callback", "text": "🎵 Собрать песню по шагам", "payload": "nudge:start_over"}],
+    ]
+
+
 class BroadcastError(Exception):
     def __init__(self, message: str, status: int = 400) -> None:
         super().__init__(message)
@@ -438,11 +453,13 @@ def _send_one(
             )
             return 0
         contact_id = person["id"]
+    buttons = _broadcast_buttons(contact_id, messenger)
     try:
         kind = api.post_outcome(
             user_id=uid,
             text=text,
             image_payload=payload,
+            buttons=buttons,
         )
     except Exception:
         log.exception("MAX broadcast send failed")

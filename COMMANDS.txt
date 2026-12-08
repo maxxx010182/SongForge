@@ -1,5 +1,9 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.185. Site is still 2.11.184 until block 137. Do not open /otkrytka. Do not reboot. Do not run the backup script. Block 135 is done. Do not run it again. Block 134 was folded into 135. Do not run it. Block 133 is done. Do not run it again. Block 132 is done. Do not run it again. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, or 131.
+Version: 2.11.186. Site is still 2.11.185 until block 138. Do not open /otkrytka. Do not reboot. Do not run the backup script. Block 137 is done. Do not run it again. Block 135 is done. Do not run it again. Block 134 was folded into 135. Do not run it. Block 133 is done. Do not run it again. Block 132 is done. Do not run it again. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, or 131.
+
+=== 138) MAX BROADCAST ACTION BUTTONS ===
+# Every MAX broadcast post automatically attaches two buttons: link to studio and callback for step-by-step song creation. Prints "Готово! v2.11.186" and health.
+curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/update-now.sh?$(date +%s)" | bash
 
 === 137) PRIORITY VOCAL IN STYLE UP TO 700 CHARS ===
 # Vocal/duet/Russian tags prioritized first in Suno style, limit raised from 200 to 700 chars. Prints "Готово! v2.11.185" and health.

@@ -166,7 +166,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.185", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.186", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -2265,6 +2265,16 @@ async def auth_max(
 ):
     token = (m or "").strip()
     contact = messenger_service.verify_login_token(token) if token else None
+    if contact and not contact.get("user_id") and contact.get("messages_ok") and contact.get("max_user_id"):
+        user = auth_service.ensure_max_user(
+            max_user_id=str(contact["max_user_id"]),
+            name=str(contact.get("name") or ""),
+        )
+        contact = messenger_service.accept(
+            contact,
+            user_id=user["id"],
+            name=str(contact.get("name") or ""),
+        )
     if not contact or not contact.get("user_id"):
         return RedirectResponse(f"{SITE_URL}/?auth_error=max")
     user = auth_service.get_user_by_id(contact["user_id"])

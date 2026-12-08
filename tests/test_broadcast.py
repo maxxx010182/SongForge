@@ -93,15 +93,20 @@ class _Api:
         self.uploads += 1
         return self.upload
 
-    def post_outcome(self, *, user_id, text, image_payload=None):
-        self.sent.append((str(user_id), text, image_payload))
+    def post_outcome(self, *, user_id, text, image_payload=None, buttons=None):
+        self.sent.append((str(user_id), text, image_payload, buttons))
         return self.kind
 
 
 class _Messenger:
-    def __init__(self, connect):
+    def __init__(self, connect, *, with_studio_url: bool = True):
         self.connect = connect
         self.blocked: list[str] = []
+        if not with_studio_url:
+            self.studio_url = None
+
+    def studio_url(self, contact: dict) -> str:
+        return f"https://sozdaipesnu.ru/api/auth/max?m=tok-{contact['id']}"
 
     def mark_blocked(self, contact):
         self.blocked.append(contact["id"])
@@ -348,3 +353,78 @@ def test_support_route_is_refused():
         assert isinstance(posts.json(), list)
     finally:
         app.dependency_overrides.clear()
+
+
+def test_broadcast_attaches_studio_and_step_by_step_buttons(monkeypatch, tmp_path: Path):
+    connect = _use_db(monkeypatch, tmp_path / "mail.db")
+    contact_id = _add(connect, mid="555")
+    draft = create_draft(text="новый релиз", image=None, admin_id="admin")
+    queue_send(broadcast_id=draft["id"], confirm=1)
+    api = _Api()
+    assert drain_broadcasts(api=api, messenger=_Messenger(connect), pause=0) == 1
+    assert len(api.sent) == 1
+    buttons = api.sent[0][3]
+    assert buttons == [
+        [
+            {
+                "type": "link",
+                "text": "🎙 Перейти в студию",
+                "url": f"https://sozdaipesnu.ru/api/auth/max?m=tok-{contact_id}",
+            }
+        ],
+        [
+            {
+                "type": "callback",
+                "text": "🎵 Собрать песню по шагам",
+                "payload": "nudge:start_over",
+            }
+        ],
+    ]
+
+    from backend.settings import SITE_URL
+
+    second = create_draft(text="резервная ссылка", image=None, admin_id="admin")
+    queue_send(broadcast_id=second["id"], confirm=1)
+    api2 = _Api()
+    assert drain_broadcasts(api=api2, messenger=_Messenger(connect, with_studio_url=False), pause=0) == 1
+    assert api2.sent[0][3][0][0]["url"] == (SITE_URL or "https://sozdaipesnu.ru").rstrip("/")
+    assert api2.sent[0][3][1][0]["payload"] == "nudge:start_over"
+
+
+def test_max_api_post_outcome_encodes_image_and_inline_keyboard(monkeypatch):
+    from backend.services.max_api import MaxApi
+
+    captured: dict = {}
+
+    def fake_call(self, method, path, *, params=None, json_body=None, quiet=False):
+        captured["method"] = method
+        captured["path"] = path
+        captured["params"] = params
+        captured["json_body"] = json_body
+        captured["quiet"] = quiet
+        return (200, {"message": {"body": {"mid": "1"}}})
+
+    monkeypatch.setattr(MaxApi, "_call", fake_call)
+    api = MaxApi(token="secret-token")
+    buttons = [
+        [{"type": "link", "text": "🎙 Перейти в студию", "url": "https://sozdaipesnu.ru/api/auth/max?m=1"}],
+        [{"type": "callback", "text": "🎵 Собрать песню по шагам", "payload": "nudge:start_over"}],
+    ]
+    kind = api.post_outcome(
+        user_id="42",
+        text="Привет",
+        image_payload={"token": "img-tok"},
+        buttons=buttons,
+    )
+    assert kind == "ok"
+    assert captured["method"] == "POST"
+    assert captured["path"] == "/messages"
+    assert captured["params"] == {"user_id": 42}
+    assert captured["quiet"] is True
+    assert captured["json_body"] == {
+        "text": "Привет",
+        "attachments": [
+            {"type": "image", "payload": {"token": "img-tok"}},
+            {"type": "inline_keyboard", "payload": {"buttons": buttons}},
+        ],
+    }
