@@ -11,8 +11,8 @@ from backend.utils.text import (
     truncate,
 )
 
-# Suno V6: prompt до 5000; style в доке до 1000 — держим компактным (200).
-SUNO_STYLE_MAX_LEN = 200
+# Suno V6: prompt до 5000; style в API (V4.5–V6) до 1000 — держим до 700 с приоритетом вокала и жанра в начале.
+SUNO_STYLE_MAX_LEN = 700
 SUNO_TITLE_MAX_LEN = 80
 SUNO_PROMPT_MAX_LEN = 5000
 SUNO_NEGATIVE_MAX_LEN = 500
@@ -95,7 +95,7 @@ def compact_suno_style(style: str, max_len: int = SUNO_STYLE_MAX_LEN) -> str:
     text = clean_text(style).strip()
     if not text:
         return "modern commercial production, sung in Russian, native Russian vocals"
-    if len(text) <= max_len:
+    if "," not in text and len(text) <= max_len:
         return text
 
     parts = [p.strip() for p in text.split(",") if p.strip()]

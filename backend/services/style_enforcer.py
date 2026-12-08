@@ -227,6 +227,49 @@ def _prepend_genre_head(base: str, plan: ProductionPlan) -> str:
     return base
 
 
+def _vocal_tags(
+    plan: ProductionPlan,
+    *,
+    backing_vocal: bool,
+    backing_vocal_gender: str,
+) -> list[str]:
+    """Теги вокала и бэк-вокала в порядке приоритета (сразу после жанра)."""
+    if plan.instrumental:
+        return ["instrumental, no vocals"]
+    tags: list[str] = []
+    rap = is_rap_genre(plan.genre, plan.subgenre)
+    if plan.vocal == "duet":
+        if rap:
+            tags.append(
+                "male and female duet vocals, dual lead vocals, "
+                "male rap verses with female sung hook"
+            )
+        else:
+            tags.append(
+                "male and female duet vocals, dual lead vocals, "
+                "alternating male and female verses"
+            )
+    elif plan.vocal == "male":
+        if rap:
+            tags.append("male lead vocals, deep male rap delivery")
+        else:
+            tags.append("male lead vocals")
+    elif plan.vocal == "female":
+        tags.append("female lead vocals")
+
+    if backing_vocal:
+        if backing_vocal_gender == "f":
+            tags.append(
+                "female backing vocals, layered female harmonies, "
+                "female chorus stacks on hooks"
+            )
+        elif backing_vocal_gender == "m":
+            tags.append("male backing vocals, layered male harmonies, chorus stacks")
+        else:
+            tags.append("layered backing vocals, rich vocal harmonies, chorus vocal stacks")
+    return tags
+
+
 def enforce_style(
     style: str,
     plan: ProductionPlan,
@@ -235,37 +278,59 @@ def enforce_style(
     backing_vocal: bool = False,
     backing_vocal_gender: str = "",
 ) -> str:
-    """База — AI style; жанр/вокал/референс выравниваем универсально."""
+    """Сборка style по приоритету: язык → жанр → вокал/дуэт → референс → детали (до 700 знаков)."""
+    from backend.utils.suno_payload import SUNO_STYLE_MAX_LEN, compact_suno_style
+
     base = clean_text(style).strip()
+    key = _genre_key(plan)
+    strip = str(_GENRE_PROFILES.get(key, {}).get("strip") or "")
+    if strip and base:
+        base = _strip_conflicting_tags(base, strip)
 
+    # 1. Язык пения (или инструментал) + 2. Жанровое ядро
+    genre_core = _prepend_genre_head("", plan)
+    if plan.instrumental:
+        ordered = genre_core
+    else:
+        ordered = ensure_russian_vocal_style(genre_core)
+
+    # 3. Вокал, дуэт и бэк-вокал — сразу после жанра, чтобы никогда не обрезались
+    for vocal_tag in _vocal_tags(
+        plan,
+        backing_vocal=backing_vocal,
+        backing_vocal_gender=backing_vocal_gender,
+    ):
+        ordered = _append_unique(ordered, vocal_tag)
+
+    # 4. Референс артиста (звучание)
     if reference and reference.has_content and reference.style_tags:
-        if not _contains(base, reference.style_tags):
-            base = (
-                f"{reference.style_tags}, {base}"
-                if base
-                else reference.style_tags
-            )
+        ref_tags = (
+            _strip_conflicting_tags(reference.style_tags, strip)
+            if strip
+            else reference.style_tags
+        )
+        ordered = _append_unique(ordered, ref_tags)
 
-    if len(base) < _MIN_STYLE_LEN:
-        fallback = _plan_style_fallback(plan)
-        base = f"{fallback}, {base}" if base else fallback
-
-    base = _prepend_genre_head(base, plan)
+    # 5. Теги от AI + настроение, BPM, энергия, инструменты, продакшн, атмосфера
+    if base:
+        ordered = _append_unique(ordered, base)
+    if len(ordered) < _MIN_STYLE_LEN:
+        ordered = _append_unique(ordered, _plan_style_fallback(plan))
 
     if plan.mood:
-        base = _append_unique(base, f"{plan.mood} mood")
+        ordered = _append_unique(ordered, f"{plan.mood} mood")
     if plan.bpm:
-        base = _append_unique(base, f"{plan.bpm} BPM")
+        ordered = _append_unique(ordered, f"{plan.bpm} BPM")
     if plan.energy:
-        base = _append_unique(base, f"{plan.energy} energy")
+        ordered = _append_unique(ordered, f"{plan.energy} energy")
 
     instruments = ", ".join(plan.instruments) if plan.instruments else ""
     if instruments:
-        base = _append_unique(base, instruments)
+        ordered = _append_unique(ordered, instruments)
     if plan.production_style:
-        base = _append_unique(base, plan.production_style)
+        ordered = _append_unique(ordered, plan.production_style)
     if plan.atmosphere:
-        base = _append_unique(base, plan.atmosphere)
+        ordered = _append_unique(ordered, plan.atmosphere)
 
     atmosphere = (plan.atmosphere or "").lower()
     ideaish = f"{plan.atmosphere} {plan.production_style}".lower()
@@ -273,56 +338,11 @@ def enforce_style(
         t in atmosphere or t in ideaish
         for t in ("stadium", "live", "concert", "crowd", "arena", "стадион")
     ):
-        base = _append_unique(
-            base, "live energy, concert atmosphere, wide stereo"
+        ordered = _append_unique(
+            ordered, "live energy, concert atmosphere, wide stereo"
         )
 
-    # Вокал — без принудительного «rap delivery» вне hip-hop
-    rap = is_rap_genre(plan.genre, plan.subgenre)
-    if plan.vocal == "duet":
-        if rap:
-            base = _append_unique(
-                base,
-                "male and female duet vocals, dual lead vocals, "
-                "male rap verses with female sung hook",
-            )
-        else:
-            base = _append_unique(
-                base,
-                "male and female duet vocals, dual lead vocals, "
-                "alternating male and female verses",
-            )
-    elif plan.vocal == "male":
-        if rap:
-            base = _append_unique(base, "male lead vocals, deep male rap delivery")
-        else:
-            base = _append_unique(base, "male lead vocals")
-    elif plan.vocal == "female":
-        base = _append_unique(base, "female lead vocals")
-
-    if backing_vocal:
-        if backing_vocal_gender == "f":
-            base = _append_unique(
-                base,
-                "female backing vocals, layered female harmonies, "
-                "female chorus stacks on hooks",
-            )
-        elif backing_vocal_gender == "m":
-            base = _append_unique(
-                base,
-                "male backing vocals, layered male harmonies, chorus stacks",
-            )
-        else:
-            base = _append_unique(
-                base,
-                "layered backing vocals, rich vocal harmonies, chorus vocal stacks",
-            )
-
-    if plan.instrumental:
-        base = _append_unique(base, "instrumental, no vocals")
-    else:
-        base = ensure_russian_vocal_style(base)
-
-    from backend.utils.suno_payload import compact_suno_style
-
-    return compact_suno_style(base or "modern commercial production")
+    return compact_suno_style(
+        ordered or "modern commercial production",
+        max_len=SUNO_STYLE_MAX_LEN,
+    )

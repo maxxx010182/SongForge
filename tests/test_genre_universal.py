@@ -87,3 +87,46 @@ def test_enforce_style_rock_not_forced_rap_delivery():
     out = enforce_style("Modern Pop, soft synth", plan).lower()
     assert "rock" in out
     assert "rap delivery" not in out
+
+
+def test_enforce_style_prioritizes_vocal_and_russian_before_long_reference():
+    from backend.services.reference_translator import ReferenceTranslation
+    from backend.utils.suno_payload import SUNO_STYLE_MAX_LEN
+
+    assert SUNO_STYLE_MAX_LEN == 700
+    long_ref = ReferenceTranslation(
+        source="Ненси",
+        genre="Russian Pop",
+        subgenre="Romantic Chanson",
+        style_tags=(
+            "Russian pop, romantic chanson, late 1990s and early 2000s sound, "
+            "melodic electric guitar, acoustic guitar strumming, warm synthesizer pads, "
+            "melodic keyboard hooks, nostalgic atmosphere, catchy chorus, "
+            "warm analog-style production, mid-tempo groove, heartfelt storytelling"
+        ),
+    )
+    plan = ProductionPlan(
+        genre="Ballad",
+        subgenre="Russian Pop Chanson",
+        mood="Romantic",
+        bpm=100,
+        energy="medium",
+        instruments=["Melodic Electric Guitar", "Expressive Piano", "Strings"],
+        atmosphere="Nostalgic late 1990s romantic atmosphere",
+        production_style="Warm analog-style production",
+        vocal="duet",
+        vocal_description="Male and female duet",
+    )
+    out = enforce_style(
+        "Russian pop ballad, intimate vocals",
+        plan,
+        reference=long_ref,
+        backing_vocal=True,
+    )
+    low = out.lower()
+    assert len(out) <= 700
+    assert "sung in russian" in low
+    assert "male and female duet vocals" in low
+    assert "layered backing vocals" in low
+    assert "100 bpm" in low
+    assert low.index("male and female duet vocals") < low.index("late 1990s")

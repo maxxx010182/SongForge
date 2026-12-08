@@ -16,7 +16,6 @@ def test_unified_prompt_mentions_suno_screenplay_and_limits():
     blob = UNIFIED_PACKAGE_SYSTEM.lower()
     assert "suno studio" in blob or "suno screenplay" in blob or "screenplay" in blob
     assert "delivery" in blob
-    assert "200" in UNIFIED_PACKAGE_SYSTEM
     assert "2000" in UNIFIED_PACKAGE_SYSTEM or "4 мин" in UNIFIED_PACKAGE_SYSTEM
     assert "style_prompt" in UNIFIED_PACKAGE_SYSTEM
     assert "lyrics" in UNIFIED_PACKAGE_SYSTEM

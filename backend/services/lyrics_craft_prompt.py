@@ -229,7 +229,7 @@ UNIFIED_PACKAGE_SYSTEM = (
     '- "lyrics": полный Suno screenplay; цель 2000–4500 символов (~4 мин); '
     "delivery-теги; строки на языке запроса; припев дословно одинаков; "
     "НЕ пересказ брифа.\n"
-    '- "style_prompt": одна строка на английском, СТРОГО до 200 символов; '
+    '- "style_prompt": одна строка на английском, СТРОГО до 700 символов; '
     "6–10 тегов; СНАЧАЛА точный genre/subgenre из анализа "
     "(не подменяй на Modern Pop, если жанр другой: Jazz, Rock, Hip-Hop, Ballad, "
     "Electronic, Metal, R&B, Folk, Chanson…); "
