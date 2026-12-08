@@ -37,6 +37,7 @@ from backend.settings import (
     KIE_API_KEY,
     KIE_CLAUDE_MODELS,
     KIE_MODELS,
+    KIE_RESPONSES_FIRST,
     KIE_RESPONSES_MODELS,
     XAI_API_KEY,
     XAI_MODELS,
@@ -76,12 +77,19 @@ def _note_model(model: str, *, ok: bool, detail: str = "") -> None:
 
 
 def _text_model_names(*, pro: bool) -> list[str]:
-    """Sol и GPT впереди. Gemini в конце: сейчас она молчит."""
-    raw = [
-        *KIE_RESPONSES_MODELS,
-        *(KIE_CLAUDE_MODELS if pro else []),
-        *KIE_MODELS,
-    ]
+    """GPT-5.2 впереди, GPT-6.2 Sol запасом (или первой при KIE_RESPONSES_FIRST=true), Gemini в конце."""
+    if KIE_RESPONSES_FIRST:
+        raw = [
+            *KIE_RESPONSES_MODELS,
+            *(KIE_CLAUDE_MODELS if pro else []),
+            *KIE_MODELS,
+        ]
+    else:
+        raw = [
+            *(KIE_CLAUDE_MODELS if pro else []),
+            *KIE_MODELS,
+            *KIE_RESPONSES_MODELS,
+        ]
     seen: list[str] = []
     head: list[str] = []
     tail: list[str] = []

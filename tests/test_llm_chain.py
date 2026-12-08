@@ -65,6 +65,7 @@ def _chain(monkeypatch, tmp_path, kie, spare, claude=None):
     monkeypatch.setattr(llm_chain, "APIPASS_CHAT_BASE", "https://api.apipass.dev/v1")
     monkeypatch.setattr(llm_chain, "KIE_CLAUDE_MODELS", [])
     monkeypatch.setattr(llm_chain, "KIE_RESPONSES_MODELS", [])
+    monkeypatch.setattr(llm_chain, "KIE_RESPONSES_FIRST", False)
     monkeypatch.setattr(llm_chain, "KIE_MODELS", ["gemini-3-pro", "gemini-3.1-pro", "gpt-5-2"])
     clear_dead_models()
     chain = LlmChain()
@@ -88,7 +89,7 @@ def test_song_starts_with_gpt_5_2_when_sol_is_off(monkeypatch, tmp_path):
     assert spare.calls == []
 
 
-def test_song_asks_gpt_6_2_sol_first(monkeypatch, tmp_path):
+def test_song_asks_gpt_5_2_before_sol_by_default(monkeypatch, tmp_path):
     kie = _Kie(fail=False)
     spare = _Spare()
     claude = _Claude(fail=False)
@@ -98,23 +99,39 @@ def test_song_asks_gpt_6_2_sol_first(monkeypatch, tmp_path):
     chain._responses = sol
     text = chain.complete("sys", "песня маме", model=chain.MODEL_PRO)
     assert text.startswith("Текст от Kie")
-    assert sol.calls == ["gpt-6-2-sol"]
-    assert kie.calls == []
+    assert kie.calls == ["gpt-5-2"]
+    assert sol.calls == []
     assert claude.calls == []
 
 
-def test_sol_error_asks_gpt_5_2_before_gemini(monkeypatch, tmp_path):
-    kie = _Kie(fail=False)
+def test_gpt_5_2_error_asks_gpt_6_2_sol_before_gemini(monkeypatch, tmp_path):
+    kie = _Kie(fail=True)
     spare = _Spare()
     claude = _Claude(fail=False)
-    sol = _Kie(fail=True)
+    sol = _Kie(fail=False)
     chain = _chain(monkeypatch, tmp_path, kie, spare, claude)
     monkeypatch.setattr(llm_chain, "KIE_RESPONSES_MODELS", ["gpt-6-2-sol"])
     chain._responses = sol
     text = chain.complete("sys", "песня маме", model=chain.MODEL_PRO)
     assert text.startswith("Текст от Kie")
-    assert sol.calls == ["gpt-6-2-sol"]
     assert kie.calls == ["gpt-5-2"]
+    assert sol.calls == ["gpt-6-2-sol"]
+
+
+def test_sol_first_flag_asks_gpt_6_2_sol_first(monkeypatch, tmp_path):
+    kie = _Kie(fail=False)
+    spare = _Spare()
+    claude = _Claude(fail=False)
+    sol = _Kie(fail=False)
+    chain = _chain(monkeypatch, tmp_path, kie, spare, claude)
+    monkeypatch.setattr(llm_chain, "KIE_RESPONSES_MODELS", ["gpt-6-2-sol"])
+    monkeypatch.setattr(llm_chain, "KIE_RESPONSES_FIRST", True)
+    chain._responses = sol
+    text = chain.complete("sys", "песня маме", model=chain.MODEL_PRO)
+    assert text.startswith("Текст от Kie")
+    assert sol.calls == ["gpt-6-2-sol"]
+    assert kie.calls == []
+    assert claude.calls == []
 
 
 def test_slow_first_model_asks_the_next(monkeypatch, tmp_path):

@@ -118,9 +118,12 @@ class SunoPackageComposer:
                         len(result.lyrics),
                     )
                     result.source = f"{label}-kept"
-                    # Второй полный запрос — ещё одна песня и ещё списание.
-                    # Уже оплаченный текст показываем, даже если он короче нормы.
-                    return result
+                    if kept is None or len(result.lyrics) > len(kept.lyrics):
+                        kept = result
+                    if not suffix:
+                        # Даём ровно 1 попытку дотянуть короткий текст до полной ~4-минутной формы.
+                        continue
+                    return kept
                 result.source = label
                 return result
             except LlmUnavailable:

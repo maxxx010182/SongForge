@@ -122,3 +122,33 @@ def test_wish_stays_in_style_when_the_model_is_silent():
     assert "Шур юр, урам тулли" in suno["prompt"]
     assert "чувашская песня о родной земле" in suno["style"].lower()
     assert "Куплет" not in suno["prompt"]
+
+
+def test_own_lyrics_multiline_brief_keeps_genre_tags_and_collapses_newlines():
+    class See:
+        MODEL_PRO = "yandexgpt"
+        MODEL_LITE = "yandexgpt-lite"
+
+        def complete(self, *_args, **_kwargs):
+            return (
+                '{"genre":"Rap","subgenre":"Melodic Trap Rap","mood":"Romantic",'
+                '"bpm":90,"energy":"medium","instruments":["808 bass","trap drums"],'
+                '"atmosphere":"playful","vocal":"male",'
+                '"vocal_description":"male rap vocal","production_style":"modern",'
+                '"commercial_intent":"commercial","structure":"verse-chorus"}'
+            )
+
+    brief = "Песня угарная.\nЖанр рэп.\nНастроение: романтично.\nмужской голос."
+    plan, payload = PromptBuilder(See()).build(
+        brief,
+        genre="Реп",
+        mood="romantic",
+        vocal_hint="male",
+        lyrics_engine="unified",
+        own_lyrics=_OWN,
+    )
+    assert "\n" not in payload.style
+    assert "russian hip-hop" in payload.style.lower()
+    assert "sung in russian" in payload.style.lower()
+    assert payload.style.lower().index("russian hip-hop") < payload.style.lower().index("песня угарная")
+    assert plan.genre == "Hip-Hop"

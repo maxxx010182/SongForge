@@ -29,10 +29,15 @@ def _csv_env(name: str, default: str) -> list[str]:
     return seen
 
 
-# Песня: сначала GPT-6.2 Sol другим адресом. Затем модели из KIE_MODELS,
-# причём Gemini уходит в конец очереди в llm_chain. Сонет не ставим.
+# Песня: сначала быстрая GPT-5.2, запас — GPT-6.2 Sol, затем Gemini (в конце очереди).
+# Для A/B-теста Sol первой без правки кода: KIE_RESPONSES_FIRST=true в .env.
 KIE_CLAUDE_MODELS = _csv_env("KIE_CLAUDE_MODELS", "")
 KIE_RESPONSES_MODELS = _csv_env("KIE_RESPONSES_MODELS", "gpt-6-2-sol")
+KIE_RESPONSES_FIRST = os.getenv("KIE_RESPONSES_FIRST", "false").lower() in {
+    "1",
+    "true",
+    "yes",
+}
 KIE_MODELS = _csv_env("KIE_MODELS", "gemini-3-pro,gemini-3.1-pro,gpt-5-2")
 
 # Запасные ключи. Пустой ключ = провайдер выключен, сайт остаётся на Kie.

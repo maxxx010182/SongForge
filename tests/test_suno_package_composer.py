@@ -130,7 +130,53 @@ def test_reject_stage_direction_title():
     assert "[" not in result.title
 
 
-def test_keeps_paid_short_lyrics_without_a_second_call():
+def test_retries_once_on_short_lyrics_and_returns_full():
+    class RetryExpands:
+        MODEL_PRO = "yandexgpt"
+        MODEL_LITE = "yandexgpt-lite"
+
+        def __init__(self):
+            self.calls = 0
+
+        def complete(self, *_args, **_kwargs):
+            self.calls += 1
+            lyrics = (
+                (
+                    "[Verse 1]\n"
+                    "Город спит под тихим снегом\n"
+                    "Фонари рисуют путь домой\n"
+                    "[Chorus]\n"
+                    "Мы поём, пока не стихнет ночь\n"
+                    "И снег хранит наш разговор\n"
+                )
+                if self.calls == 1
+                else (
+                    _full_lyrics()
+                    + "\n\n[Verse 3 - expansion]\n"
+                    + ("Снег ложится тихо на крыши домов\n" * 10)
+                )
+            )
+            return json.dumps(
+                {
+                    "title": "Снег",
+                    "lyrics": lyrics,
+                    "style_prompt": (
+                        "Russian pop ballad, soft female vocals, "
+                        "sung in Russian, native Russian vocals"
+                    ),
+                },
+                ensure_ascii=False,
+            )
+
+    client = RetryExpands()
+    result = SunoPackageComposer(client).compose("песня про снег", _sample_analysis())
+    assert result is not None
+    assert client.calls == 2
+    assert len(result.lyrics) >= 1400
+    assert not result.source.endswith("-kept")
+
+
+def test_keeps_longer_short_lyrics_after_one_retry():
     class Flaky:
         MODEL_PRO = "yandexgpt"
         MODEL_LITE = "yandexgpt-lite"
@@ -164,4 +210,4 @@ def test_keeps_paid_short_lyrics_without_a_second_call():
     assert result is not None
     assert "Город спит" in result.lyrics
     assert result.source.endswith("-kept")
-    assert flaky.calls == 1
+    assert flaky.calls == 2

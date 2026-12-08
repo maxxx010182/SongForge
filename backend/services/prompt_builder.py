@@ -28,6 +28,7 @@ from backend.services.style_enforcer import enforce_style
 from backend.services.llm_factory import LlmClient
 from backend.logger import log
 from backend.utils.suno_payload import (
+    SUNO_STYLE_MAX_LEN,
     compact_suno_style,
     duration_from_lyrics,
     sanitize_negative_tags,
@@ -49,19 +50,26 @@ from backend.utils.text import (
 
 
 def _style_keeps_brief(style: str, *bits: str) -> str:
-    """Фраза человека остаётся в начале стиля, даже если модель молчит."""
-    text = style or ""
+    """Короткая суть брифа остаётся в конце стиля, не вытесняя жанр и язык вокала."""
+    text = compact_suno_style(style) if (style or "").strip() else ""
     front: list[str] = []
     lowered = text.lower()
     for bit in bits:
-        piece = truncate(clean_text(bit), 80)
+        collapsed = " ".join(clean_text(bit).split())
+        piece = truncate(collapsed, 65)
         if piece and piece.lower() not in lowered:
             front.append(piece)
-            lowered = f"{piece.lower()}, {lowered}"
+            lowered = f"{lowered}, {piece.lower()}"
     if not front:
         return text
-    merged = ", ".join(front + ([text] if text.strip() else []))
-    return compact_suno_style(merged)
+    suffix = ", ".join(front)
+    if not text:
+        return compact_suno_style(suffix)
+    budget = SUNO_STYLE_MAX_LEN - len(suffix) - 2
+    if budget >= 60:
+        head = compact_suno_style(text, max_len=budget)
+        return compact_suno_style(f"{head}, {suffix}")
+    return compact_suno_style(f"{text}, {suffix}")
 
 
 class PromptBuilder:
