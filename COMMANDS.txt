@@ -1,5 +1,9 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.186. Site is still 2.11.185 until block 138. Do not open /otkrytka. Do not reboot. Do not run the backup script. Block 137 is done. Do not run it again. Block 135 is done. Do not run it again. Block 134 was folded into 135. Do not run it. Block 133 is done. Do not run it again. Block 132 is done. Do not run it again. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, or 131.
+Version: 2.11.187. Site is still 2.11.186 until block 139. Do not open /otkrytka. Do not reboot. Do not run the backup script. Block 138 is done. Do not run it again. Block 137 is done. Do not run it again. Block 135 is done. Do not run it again. Block 134 was folded into 135. Do not run it. Block 133 is done. Do not run it again. Block 132 is done. Do not run it again. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, or 131.
+
+=== 139) BROADCAST IMAGE UPLOAD SIZE FIX (CLIENT COMPRESSION + NGINX 10M) ===
+# Compresses broadcast images on client before upload, clarifies 413 errors, and sets nginx client_max_body_size 10m for sozdaipesnu.ru. Prints "Готово! v2.11.187" and health.
+curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/update-now.sh?$(date +%s)" | bash
 
 === 138) MAX BROADCAST ACTION BUTTONS ===
 # Every MAX broadcast post automatically attaches two buttons: link to studio and callback for step-by-step song creation. Prints "Готово! v2.11.186" and health.

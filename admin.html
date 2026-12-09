@@ -180,7 +180,7 @@ pre{font-size:.72rem;overflow:auto;max-height:200px;background:#09090b;padding:1
 var me=null;var fetchOpts={credentials:'include'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(m){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];});}
 function has(p){return me&&me.permissions&&me.permissions.indexOf(p)>=0;}
-async function api(path,opts){opts=opts||{};var r=await fetch(path,Object.assign({credentials:'include'},opts));var d=await r.json().catch(function(){return{};});if(!r.ok)throw new Error(d.detail||r.statusText);return d;}
+async function api(path,opts){opts=opts||{};var r=await fetch(path,Object.assign({credentials:'include'},opts));var d=await r.json().catch(function(){return{};});if(!r.ok)throw new Error(d.detail||(r.status===413?'Картинка слишком большая для сервера. Уменьшите файл и попробуйте снова.':r.statusText));return d;}
 function showGate(msg){document.getElementById('gate').classList.remove('hidden');document.getElementById('app').classList.add('hidden');if(msg)document.getElementById('gateMsg').textContent=msg;}
 function renderStats(d){
   var h='<div class="card"><div class="n">'+d.users_total+'</div><div class="l">Пользователей</div></div>';
@@ -657,15 +657,49 @@ async function loadMailList(){
     if(slot)mailImage(r.id,slot);
   });
 }
+async function shrinkMailImage(file){
+  if(!file||file.size<=700*1024||!/^image\/(jpeg|png|webp)$/i.test(file.type||''))return file;
+  try{
+    var url=URL.createObjectURL(file);
+    var img=await new Promise(function(res,rej){
+      var i=new Image();
+      i.onload=function(){res(i);};
+      i.onerror=rej;
+      i.src=url;
+    });
+    URL.revokeObjectURL(url);
+    var w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+    if(!w||!h)return file;
+    var maxSide=1600,scale=Math.min(1,maxSide/Math.max(w,h));
+    var cw=Math.max(8,Math.round(w*scale)),ch=Math.max(8,Math.round(h*scale));
+    var canvas=document.createElement('canvas');
+    canvas.width=cw;canvas.height=ch;
+    var ctx=canvas.getContext('2d');
+    ctx.fillStyle='#ffffff';ctx.fillRect(0,0,cw,ch);
+    ctx.drawImage(img,0,0,cw,ch);
+    var blob=await new Promise(function(res){canvas.toBlob(res,'image/jpeg',0.86);});
+    if(blob&&blob.size>0&&blob.size<file.size){
+      return new File([blob],(file.name||'image').replace(/\.[^.]+$/,'')+'.jpg',{type:'image/jpeg'});
+    }
+  }catch(_){}
+  return file;
+}
 async function saveMail(){
-  var fd=new FormData();
-  fd.append('text',document.getElementById('mailText').value);
-  var file=document.getElementById('mailFile').files[0];
-  if(file)fd.append('image',file);
-  await api('/api/admin/broadcasts',{method:'POST',body:fd});
-  document.getElementById('mailFile').value='';
-  await loadMailCount();
-  await loadMailList();
+  var btn=document.getElementById('mailSave');
+  var prev=btn?btn.textContent:'';
+  if(btn){btn.disabled=true;btn.textContent='Сохраняю…';}
+  try{
+    var fd=new FormData();
+    fd.append('text',document.getElementById('mailText').value);
+    var file=document.getElementById('mailFile').files[0];
+    if(file){file=await shrinkMailImage(file);fd.append('image',file,file.name||'image');}
+    await api('/api/admin/broadcasts',{method:'POST',body:fd});
+    document.getElementById('mailFile').value='';
+    await loadMailCount();
+    await loadMailList();
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent=prev;}
+  }
 }
 async function sendMail(id){
   var live=await api('/api/admin/broadcasts/audience');

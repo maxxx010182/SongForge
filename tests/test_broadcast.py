@@ -428,3 +428,13 @@ def test_max_api_post_outcome_encodes_image_and_inline_keyboard(monkeypatch):
             {"type": "inline_keyboard", "payload": {"buttons": buttons}},
         ],
     }
+
+
+def test_broadcast_upload_compression_and_nginx_limit_present():
+    root = Path(__file__).resolve().parents[1]
+    html = (root / "admin.html").read_text(encoding="utf-8")
+    assert "shrinkMailImage" in html
+    assert "r.status===413" in html
+    deploy = (root / "scripts" / "deploy-vps.sh").read_text(encoding="utf-8")
+    assert "ensure_upload_limit" in deploy
+    assert "client_max_body_size 10m" in deploy

@@ -1,13 +1,13 @@
 #!/bin/bash
 # SongForge — обновление на VPS (без git)
-# deploy-script-version: 26
+# deploy-script-version: 27
 # Запуск: bash scripts/deploy-vps.sh
 
 set -e
 trap '' HUP
 
 DIR="${HOME}/SongForge"
-EXPECTED_VERSION="2.11.186"
+EXPECTED_VERSION="2.11.187"
 ARCHIVE_URL="https://codeload.github.com/maxxx010182/SongForge/tar.gz/main"
 
 strip_crlf() {
@@ -62,7 +62,7 @@ ensure_venv() {
   fi
 }
 
-echo "=== SongForge deploy (deploy-script-version: 26) ==="
+echo "=== SongForge deploy (deploy-script-version: 27) ==="
 mkdir -p "$DIR"
 cd "$DIR" || { echo "Папка $DIR не найдена!"; exit 1; }
 
@@ -168,6 +168,63 @@ PY
   fi
 }
 
+ensure_upload_limit() {
+  local files conf bak rc changed=0
+  files=$(grep -lE '(^|[[:space:]])(www\.)?sozdaipesnu\.ru([[:space:];]|$)' /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf 2>/dev/null || true)
+  [ -n "$files" ] || return 0
+  for conf in $files; do
+    [ -f "$conf" ] || continue
+    grep -q "songforge-upload-limit" "$conf" && continue
+    bak="$conf.sf-bak"
+    cp "$conf" "$bak"
+    rc=0
+    python3 - "$conf" <<'PY' || rc=$?
+import re
+import sys
+
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+existing = re.search(r"client_max_body_size\s+(\d+)\s*([kKmMgG]?)\s*;", text)
+if existing:
+    num = int(existing.group(1))
+    unit = existing.group(2).lower()
+    size_mb = num / 1024 if unit == "k" else num * 1024 if unit == "g" else num if unit == "m" else num / (1024 * 1024)
+    if size_mb >= 10:
+        sys.exit(10)
+    updated = re.sub(
+        r"client_max_body_size\s+\d+\s*[kKmMgG]?\s*;",
+        "client_max_body_size 10m; # songforge-upload-limit",
+        text,
+    )
+else:
+    pattern = re.compile(r"^([ \t]*server_name\b[^;]*(?<!\.)(?:www\.)?sozdaipesnu\.ru\b[^;]*;)", re.MULTILINE)
+    updated, count = pattern.subn(r"\1\n    client_max_body_size 10m; # songforge-upload-limit", text)
+    if count == 0:
+        sys.exit(2)
+open(path, "w", encoding="utf-8").write(updated)
+PY
+    if [ "$rc" -eq 10 ]; then
+      rm -f "$bak"
+      continue
+    fi
+    if [ "$rc" -ne 0 ]; then
+      mv "$bak" "$conf"
+      continue
+    fi
+    if nginx -t >/dev/null 2>&1; then
+      rm -f "$bak"
+      changed=1
+    else
+      mv "$bak" "$conf"
+      echo "  nginx: лимит загрузки не применился, вернул как было"
+    fi
+  done
+  if [ "$changed" -eq 1 ]; then
+    systemctl reload nginx >/dev/null 2>&1 || nginx -s reload >/dev/null 2>&1 || true
+    echo "  nginx: лимит загрузки увеличен до 10m"
+  fi
+}
+
 echo "[2/7] Зависимости..."
 ensure_venv
 ./venv/bin/pip install -q -r requirements.txt 2>/dev/null || ./venv/bin/pip install -r requirements.txt
@@ -270,6 +327,7 @@ if ! echo "$HEALTH" | grep -q "\"version\":\"$EXPECTED_VERSION\""; then
 fi
 
 publish_landing
+ensure_upload_limit
 
 echo ""
 echo "=== Готово! v$EXPECTED_VERSION — http://195.19.20.245:8000/ ==="
