@@ -950,7 +950,7 @@
         <div>
             <div class="text-xs text-zinc-400 mb-4 flex items-center gap-2"><i class="fa-solid fa-headphones"></i>Сейчас играет</div>
             <div id="nowPlaying" class="now-playing">
-                <img id="playerCover" src="/SongForgeLogo.png" alt="" class="np-cover" onerror="this.onerror=null;this.src='/SongForgeLogo.png'">
+                <img id="playerCover" src="/assets/logo-256.png" alt="" class="np-cover" onerror="this.onerror=null;this.src='/assets/logo-256.png'">
                 <div class="np-shade" aria-hidden="true"></div>
                 <div class="np-row np-front">
                     <div class="np-stage">
@@ -1026,7 +1026,7 @@
 <!-- Липкий мини-плеер (виден при воспроизведении на любой странице) -->
 <div id="miniPlayerBar" class="mini-player hidden fixed left-0 right-0 z-[55]" aria-label="Сейчас играет">
     <div class="mini-player-seek-wrap"><input type="range" id="miniPlayerSeek" class="mini-player-seek" min="0" max="100" value="0" step="1" aria-label="Позиция трека"></div>
-    <img id="miniPlayerCover" src="/SongForgeLogo.png" alt="" class="mini-player-cover" onerror="this.onerror=null;this.src='/SongForgeLogo.png'">
+    <img id="miniPlayerCover" src="/assets/logo-256.png" alt="" class="mini-player-cover" onerror="this.onerror=null;this.src='/assets/logo-256.png'">
     <div class="mini-player-meta">
         <div id="miniPlayerTitle" class="mini-player-title">—</div>
         <div id="miniPlayerAuthor" class="mini-player-author">СоздайСвоюПесню</div>
@@ -1656,7 +1656,7 @@ function resetStaleGeneratingUI(){var block=document.getElementById('generatingB
 
 async function generateLyrics(idea){var res=await fetch('/api/generate-lyrics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:idea,genre:selectedGenre,mood:selectedMood,vocal:selectedVocal})});if(res.status===403){var err=await res.json().catch(function(){return{};});handleGuestLimitError((err&&err.detail)||'',{noThrow:true});throw new Error('forbidden');}if(!res.ok){var err2=await res.json().catch(function(){return{};});throw new Error((err2&&err2.detail)||'Не удалось сгенерировать текст');}var d=await res.json();return d.lyrics||'Текст не получен.';}
 
-var POLL_INTERVAL_MS=3000;var POLL_MAX_ATTEMPTS=160;var POLL_GRACE_ATTEMPTS=30;var PREVIEW_LIMIT_SEC=90;var COVER_MARK='/SongForgeLogo.png';var COVER_ONERROR=' onerror="this.onerror=null;this.src=\'/SongForgeLogo.png\'"';var PLAYER_COVER_DEFAULT=COVER_MARK;
+var POLL_INTERVAL_MS=3000;var POLL_MAX_ATTEMPTS=160;var POLL_GRACE_ATTEMPTS=30;var PREVIEW_LIMIT_SEC=90;var COVER_MARK='/assets/logo-256.png';var COVER_ONERROR=' onerror="this.onerror=null;this.src=\'/assets/logo-256.png\'"';var PLAYER_COVER_DEFAULT=COVER_MARK;
 function coverSrc(url){var s=(url&&String(url).trim())||'';if(!s||s.indexOf('musicfile.removeai.ai')!==-1)return COVER_MARK;return s;}
 
 // Лимит перегенерации текста (4 раза за одну попытку создания песни)

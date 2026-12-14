@@ -120,6 +120,7 @@ def test_legal_pages_have_canonical():
         assert response.text.count("<h1") == 1
         assert "14 (четырнадцати) дней" in response.text
         assert "48 (сорока восьми) часов" not in response.text
+        assert "законного представителя" not in response.text
         assert "cdn.tailwindcss.com" not in response.text
         assert "fonts.googleapis.com" not in response.text
         assert "14 декабря 2026 г." in response.text
@@ -145,6 +146,8 @@ def test_local_fonts_and_consent_markers():
     assert 'id="supportConsentCheckbox"' in idx
     assert "Зиверт" not in idx
     assert "Басты" not in idx
+    assert 'id="playerCover" src="/assets/logo-256.png"' in idx
+    assert 'id="miniPlayerCover" src="/assets/logo-256.png"' in idx
 
     from backend.database.db import get_connection
     from backend.services.auth_service import LEGAL_CONSENT_VERSION, AuthService

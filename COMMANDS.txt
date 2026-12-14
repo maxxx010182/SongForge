@@ -1,5 +1,9 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.188. Site is still 2.11.187 until block 140. Do not open /otkrytka. Do not reboot. Do not run the backup script. Block 139 is done. Do not run it again. Block 138 is done. Do not run it again. Block 137 is done. Do not run it again. Block 135 is done. Do not run it again. Block 134 was folded into 135. Do not run it. Block 133 is done. Do not run it again. Block 132 is done. Do not run it again. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, or 131.
+Version: 2.11.189. Site is still 2.11.188 until block 141. Do not open /otkrytka. Do not reboot. Do not run the backup script. Block 140 is done. Do not run it again. Block 139 is done. Do not run it again. Block 138 is done. Do not run it again. Block 137 is done. Do not run it again. Block 135 is done. Do not run it again. Block 134 was folded into 135. Do not run it. Block 133 is done. Do not run it again. Block 132 is done. Do not run it again. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, or 131.
+
+=== 141) STRICT 18+ LEGAL ALIGNMENT & FASTER PLAYER COVER (256PX) ===
+# Unifies strict 18+ across all legal docs, adds /legal/consent link to podarok landing, and swaps 1.18MB SongForgeLogo.png cover default for 18KB logo-256.png. Prints "Готово! v2.11.189" and health.
+curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/update-now.sh?$(date +%s)" | bash
 
 === 140) LEGAL DOCS, SEPARATE CONSENTS, DB CONSENT LOG & LOCAL FONTS/FA ===
 # Synced legal docs (/legal/terms, /privacy, /offer, /consent), split auth checkboxes + DB consent logging, support/payment legal notices, neutral artist_ref hint, and local Font Awesome + Google Fonts in assets. Prints "Готово! v2.11.188" and health.
