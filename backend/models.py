@@ -237,6 +237,7 @@ class EmailAuthRequest(BaseModel):
 class EmailVerifyRequest(BaseModel):
     email: str
     code: str
+    consent_accepted: bool = False
 
 
 class TelegramAuthRequest(BaseModel):
@@ -247,6 +248,7 @@ class TelegramAuthRequest(BaseModel):
     photo_url: str = ""
     auth_date: int = 0
     hash: str = ""
+    consent_accepted: bool = False
 
 
 class AuthProvidersResponse(BaseModel):

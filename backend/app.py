@@ -166,7 +166,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.187", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.188", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -463,7 +463,7 @@ async def robots_txt():
 @app.get("/sitemap.xml")
 async def sitemap_xml():
     base = SITE_URL.rstrip("/")
-    pages = ["/", "/legal/offer", "/legal/privacy", "/legal/terms"]
+    pages = ["/", "/legal/offer", "/legal/privacy", "/legal/terms", "/legal/consent"]
     body = '<?xml version="1.0" encoding="UTF-8"?>\n'
     body += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     for path in pages:
@@ -525,6 +525,13 @@ async def legal_offer():
     from backend.legal_pages import render_legal_page
 
     return HTMLResponse(render_legal_page("offer"))
+
+
+@app.get("/legal/consent", response_class=HTMLResponse)
+async def legal_consent():
+    from backend.legal_pages import render_legal_page
+
+    return HTMLResponse(render_legal_page("consent"))
 
 
 @app.api_route("/otkrytka", methods=["GET", "HEAD"])
@@ -2120,7 +2127,9 @@ async def auth_email_verify(
         detail="Слишком много попыток для этого email. Запросите новый код через 15 минут.",
     )
     try:
-        user, token = auth_service.verify_email_code(req.email, req.code)
+        user, token = auth_service.verify_email_code(
+            req.email, req.code, consent_accepted=req.consent_accepted
+        )
         return _complete_login(
             response=response, guest_id=guest_id, user=user, token=token
         )
@@ -2144,7 +2153,9 @@ async def auth_telegram(
             payload=req.model_dump(exclude_none=True),
             bot_token=TELEGRAM_BOT_TOKEN,
         )
-        user, token = auth_service.login_telegram(**verified)
+        user, token = auth_service.login_telegram(
+            **verified, consent_accepted=req.consent_accepted
+        )
         return _complete_login(
             response=response, guest_id=guest_id, user=user, token=token
         )
@@ -2153,7 +2164,7 @@ async def auth_telegram(
 
 
 @app.get("/api/auth/vk/start")
-async def vk_auth_start(response: Response):
+async def vk_auth_start(response: Response, consent: int = 0):
     if not _vk_auth_ready():
         raise HTTPException(status_code=503, detail="Вход через VK временно недоступен")
     state = vk_auth_service.new_state()
@@ -2181,6 +2192,16 @@ async def vk_auth_start(response: Response):
         path="/",
         secure=SITE_URL.lower().startswith("https://"),
     )
+    if consent == 1:
+        redirect.set_cookie(
+            "vk_consent",
+            "1",
+            httponly=True,
+            samesite="lax",
+            max_age=600,
+            path="/",
+            secure=SITE_URL.lower().startswith("https://"),
+        )
     return redirect
 
 
@@ -2219,7 +2240,8 @@ async def vk_auth_callback(
         )
         log.info("VK login: received profile vk_id=%s email_present=%s device_id=%s", 
                  profile.get("vk_id"), bool(profile.get("email")), bool(device_id))
-        user, token = auth_service.login_vk(**profile)
+        vk_consent = request.cookies.get("vk_consent") == "1"
+        user, token = auth_service.login_vk(**profile, consent_accepted=vk_consent)
 
         redirect = RedirectResponse(f"{SITE_URL}/?auth=ok")
         redirect.set_cookie(
@@ -2227,6 +2249,7 @@ async def vk_auth_callback(
         )
         redirect.delete_cookie("vk_oauth_state", path="/")
         redirect.delete_cookie("vk_code_verifier", path="/")
+        redirect.delete_cookie("vk_consent", path="/")
 
         # Link guest data, but do not fail the login if this errors
         try:
@@ -2251,7 +2274,7 @@ def _safe_max_next(next_path: str | None, open_to: str | None) -> str:
     if dest in {"listen", "expert"}:
         return f"/?auth=ok&open={dest}"
     path = (next_path or "").strip()
-    if path in {"/legal/terms", "/legal/privacy", "/legal/offer"}:
+    if path in {"/legal/terms", "/legal/privacy", "/legal/offer", "/legal/consent"}:
         return path
     return "/?auth=ok"
 
@@ -2269,6 +2292,7 @@ async def auth_max(
         user = auth_service.ensure_max_user(
             max_user_id=str(contact["max_user_id"]),
             name=str(contact.get("name") or ""),
+            consent_accepted=True,
         )
         contact = messenger_service.accept(
             contact,
@@ -2280,6 +2304,8 @@ async def auth_max(
     user = auth_service.get_user_by_id(contact["user_id"])
     if not user:
         return RedirectResponse(f"{SITE_URL}/?auth_error=max")
+    if contact.get("messages_ok"):
+        auth_service.record_consent(user["id"])
     session_token = auth_service.create_session(user["id"])
     loc = _safe_max_next(next, open)
     redirect = RedirectResponse(loc)

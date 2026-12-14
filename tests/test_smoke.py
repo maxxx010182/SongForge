@@ -110,6 +110,7 @@ def test_legal_pages_have_canonical():
         "/legal/terms": "Пользовательское соглашение сервиса СоздайСвоюПесню",
         "/legal/privacy": "Политика конфиденциальности сервиса СоздайСвоюПесню",
         "/legal/offer": "Публичная оферта сервиса СоздайСвоюПесню",
+        "/legal/consent": "Согласие на обработку персональных данных сервиса СоздайСвоюПесню",
     }
     for path, description in expected.items():
         response = client.get(path)
@@ -119,12 +120,47 @@ def test_legal_pages_have_canonical():
         assert response.text.count("<h1") == 1
         assert "14 (четырнадцати) дней" in response.text
         assert "48 (сорока восьми) часов" not in response.text
+        assert "cdn.tailwindcss.com" not in response.text
+        assert "fonts.googleapis.com" not in response.text
+        assert "14 декабря 2026 г." in response.text
         if path == "/legal/privacy":
-            assert "26 ноября 2026 г." in response.text
             assert "При записи своего голоса" not in response.text
             assert "Сервис генерации музыки" in response.text
-        else:
-            assert "25 ноября 2026 г." in response.text
+
+
+def test_local_fonts_and_consent_markers():
+    root = Path(__file__).resolve().parents[1]
+    for name in ("index.html", "otkrytka.html"):
+        html = (root / name).read_text(encoding="utf-8")
+        assert "cdnjs.cloudflare.com" not in html
+        assert "fonts.googleapis.com" not in html
+        assert "/assets/vendor/fontawesome/css/all.min.css" in html
+        assert "/assets/vendor/fonts/fonts.css" in html
+    assert client.get("/assets/vendor/fontawesome/css/all.min.css").status_code == 200
+    assert client.get("/assets/vendor/fonts/fonts.css").status_code == 200
+
+    idx = (root / "index.html").read_text(encoding="utf-8")
+    assert 'id="authTermsCheckbox"' in idx
+    assert 'id="authConsentCheckbox"' in idx
+    assert 'id="supportConsentCheckbox"' in idx
+    assert "Зиверт" not in idx
+    assert "Басты" not in idx
+
+    from backend.database.db import get_connection
+    from backend.services.auth_service import LEGAL_CONSENT_VERSION, AuthService
+
+    auth = AuthService()
+    email = "consent-check@example.com"
+    code = auth.request_email_code(email)
+    user, _ = auth.verify_email_code(email, code, consent_accepted=True)
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT consent_at, consent_version FROM users WHERE id = ?",
+            (user["id"],),
+        ).fetchone()
+    assert row is not None
+    assert row["consent_at"]
+    assert row["consent_version"] == LEGAL_CONSENT_VERSION
 
 
 def test_landing_seo_marks():

@@ -602,6 +602,10 @@ def _migrate_users_columns(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE users ADD COLUMN image_credits INTEGER NOT NULL DEFAULT 0"
         )
+    if "consent_at" not in existing:
+        conn.execute("ALTER TABLE users ADD COLUMN consent_at TEXT")
+    if "consent_version" not in existing:
+        conn.execute("ALTER TABLE users ADD COLUMN consent_version TEXT")
 
 
 def _dedupe_real_user_display_names(conn: sqlite3.Connection) -> None:

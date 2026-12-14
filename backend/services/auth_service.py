@@ -9,6 +9,9 @@ from backend.services.profile_service import DEFAULT_THEME
 from backend.settings import SESSION_TTL_DAYS
 
 
+LEGAL_CONSENT_VERSION = "2026-12-14"
+
+
 class AuthService:
     COOKIE_NAME = "sf_session"
 
@@ -75,8 +78,37 @@ class AuthService:
         with get_connection() as conn:
             conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
 
-    def _get_or_create_user_by_email(self, email: str) -> dict:
+    def _apply_consent(
+        self, conn, user_id: str, now: str, version: str = LEGAL_CONSENT_VERSION
+    ) -> None:
+        conn.execute(
+            """
+            UPDATE users
+            SET consent_at = CASE
+                    WHEN consent_at IS NULL OR TRIM(consent_at) = '' OR COALESCE(consent_version, '') != ?
+                    THEN ?
+                    ELSE consent_at
+                END,
+                consent_version = ?
+            WHERE id = ?
+            """,
+            (version, now, version, user_id),
+        )
+
+    def record_consent(
+        self, user_id: str, *, version: str = LEGAL_CONSENT_VERSION
+    ) -> None:
+        if not user_id:
+            return
+        now = utc_now()
+        with get_connection() as conn:
+            self._apply_consent(conn, user_id, now, version)
+
+    def _get_or_create_user_by_email(
+        self, email: str, *, consent_accepted: bool = False
+    ) -> dict:
         email = email.strip().lower()
+        now = utc_now()
         with get_connection() as conn:
             row = conn.execute(
                 f"""
@@ -88,17 +120,29 @@ class AuthService:
                 (email,),
             ).fetchone()
             if row:
+                if consent_accepted:
+                    self._apply_consent(conn, row["id"], now)
                 return dict(row)
 
             user_id = str(uuid.uuid4())
-            now = utc_now()
+            consent_at = now if consent_accepted else None
+            consent_ver = LEGAL_CONSENT_VERSION if consent_accepted else None
             conn.execute(
                 """
                 INSERT INTO users (
-                    id, email, display_name, balance, created_at, nickname_confirmed, theme
-                ) VALUES (?, ?, ?, 0, ?, 0, ?)
+                    id, email, display_name, balance, created_at, nickname_confirmed, theme,
+                    consent_at, consent_version
+                ) VALUES (?, ?, ?, 0, ?, 0, ?, ?, ?)
                 """,
-                (user_id, email, email.split("@")[0], now, DEFAULT_THEME),
+                (
+                    user_id,
+                    email,
+                    email.split("@")[0],
+                    now,
+                    DEFAULT_THEME,
+                    consent_at,
+                    consent_ver,
+                ),
             )
             identity_id = str(uuid.uuid4())
             conn.execute(
@@ -136,7 +180,9 @@ class AuthService:
             )
         return code
 
-    def verify_email_code(self, email: str, code: str) -> tuple[dict, str]:
+    def verify_email_code(
+        self, email: str, code: str, *, consent_accepted: bool = False
+    ) -> tuple[dict, str]:
         email = email.strip().lower()
         code = code.strip()
         now = utc_now()
@@ -151,7 +197,9 @@ class AuthService:
                 raise ValueError("Код истёк — запросите новый")
             conn.execute("DELETE FROM email_auth_codes WHERE email = ?", (email,))
 
-        user = self._get_or_create_user_by_email(email)
+        user = self._get_or_create_user_by_email(
+            email, consent_accepted=consent_accepted
+        )
         token = self.create_session(user["id"])
         return user, token
 
@@ -180,6 +228,7 @@ class AuthService:
         display_name: str,
         metadata: dict | None = None,
         email: str | None = None,
+        consent_accepted: bool = False,
     ) -> dict:
         provider_user_id = str(provider_user_id).strip()
         if not provider_user_id:
@@ -200,18 +249,31 @@ class AuthService:
 
             if identity:
                 user_id = identity["user_id"]
+                if consent_accepted:
+                    self._apply_consent(conn, user_id, now)
             else:
                 user_id = str(uuid.uuid4())
                 display = self._unique_display_name(
                     conn, display, f"{provider}_{provider_user_id}"
                 )
+                consent_at = now if consent_accepted else None
+                consent_ver = LEGAL_CONSENT_VERSION if consent_accepted else None
                 conn.execute(
                     """
                     INSERT INTO users (
-                        id, email, display_name, balance, created_at, nickname_confirmed, theme
-                    ) VALUES (?, ?, ?, 0, ?, 0, ?)
+                        id, email, display_name, balance, created_at, nickname_confirmed, theme,
+                        consent_at, consent_version
+                    ) VALUES (?, ?, ?, 0, ?, 0, ?, ?, ?)
                     """,
-                    (user_id, email, display, now, DEFAULT_THEME),
+                    (
+                        user_id,
+                        email,
+                        display,
+                        now,
+                        DEFAULT_THEME,
+                        consent_at,
+                        consent_ver,
+                    ),
                 )
                 conn.execute(
                     """
@@ -241,6 +303,7 @@ class AuthService:
         display_name: str,
         metadata: dict | None = None,
         email: str | None = None,
+        consent_accepted: bool = False,
     ) -> tuple[dict, str]:
         user = self._get_or_create_oauth_user(
             provider=provider,
@@ -248,6 +311,7 @@ class AuthService:
             display_name=display_name,
             metadata=metadata,
             email=email,
+            consent_accepted=consent_accepted,
         )
         token = self.create_session(user["id"])
         return user, token
@@ -258,6 +322,7 @@ class AuthService:
         max_user_id: str,
         name: str = "",
         username: str = "",
+        consent_accepted: bool = False,
     ) -> dict:
         display = (name or "").strip() or f"max_{max_user_id}"
         return self._get_or_create_oauth_user(
@@ -265,6 +330,7 @@ class AuthService:
             provider_user_id=str(max_user_id),
             display_name=display,
             metadata={"username": username, "name": name},
+            consent_accepted=consent_accepted,
         )
 
     def login_max(
@@ -273,9 +339,13 @@ class AuthService:
         max_user_id: str,
         name: str = "",
         username: str = "",
+        consent_accepted: bool = False,
     ) -> tuple[dict, str]:
         user = self.ensure_max_user(
-            max_user_id=max_user_id, name=name, username=username
+            max_user_id=max_user_id,
+            name=name,
+            username=username,
+            consent_accepted=consent_accepted,
         )
         return user, self.create_session(user["id"])
 
@@ -287,6 +357,7 @@ class AuthService:
         last_name: str = "",
         username: str = "",
         photo_url: str = "",
+        consent_accepted: bool = False,
     ) -> tuple[dict, str]:
         display = first_name or username or f"tg_{telegram_id}"
         if last_name and first_name:
@@ -299,6 +370,7 @@ class AuthService:
                 "username": username,
                 "photo_url": photo_url,
             },
+            consent_accepted=consent_accepted,
         )
 
     def login_vk(
@@ -308,6 +380,7 @@ class AuthService:
         first_name: str = "",
         last_name: str = "",
         email: str | None = None,
+        consent_accepted: bool = False,
     ) -> tuple[dict, str]:
         display = " ".join(p for p in (first_name, last_name) if p).strip() or f"vk_{vk_id}"
         return self._login_oauth_provider(
@@ -316,4 +389,5 @@ class AuthService:
             display_name=display,
             email=email,
             metadata={"first_name": first_name, "last_name": last_name},
+            consent_accepted=consent_accepted,
         )

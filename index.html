@@ -57,9 +57,9 @@
     <link rel="icon" href="/assets/logo_new.png" type="image/png" sizes="any">
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" sizes="180x180">
     <meta name="theme-color" content="#09090b">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="/assets/vendor/fonts/fonts.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap');
         :root{--sf-glass:rgba(18,18,24,0.7);--sf-glass-border:rgba(255,255,255,0.06);--sf-header-border:rgba(39,39,42,0.85);--sf-logo-bg:#0a0a0a;--sf-noise-opacity:0.12;--sf-accent:#eab308;--sf-accent-light:#f59e0b;--sf-accent-on:#09090b;--sf-accent-rgb:234,179,8;--sf-accent-light-rgb:245,158,11}
         html{min-height:100%}
         html[data-theme="classic"]{--sf-glass:rgba(18,18,24,0.7);--sf-glass-border:rgba(255,255,255,0.06);--sf-header-border:rgba(39,39,42,0.85);--sf-logo-bg:#0a0a0a;--sf-noise-opacity:0.1;--sf-accent:#eab308;--sf-accent-light:#f59e0b;--sf-accent-on:#09090b;--sf-accent-rgb:234,179,8;--sf-accent-light-rgb:245,158,11}
@@ -563,7 +563,7 @@
                 <p id="instrumentalLiveNote" class="hidden mt-3 text-base leading-relaxed text-amber-200">Галочка «Инструментал» включена. В песне не будет слов и пения.</p>
                 <div class="mt-4">
                     <label class="block text-xs text-zinc-400 mb-2">🎵 Референс звучания</label>
-                    <input id="artistRef" type="text" class="w-full bg-black/50 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white/90 outline-none focus:border-yellow-400/50 transition" placeholder="В духе Зиверт или Басты — без копирования мелодии">
+                    <input id="artistRef" type="text" class="w-full bg-black/50 border border-zinc-800 rounded-xl px-4 py-2.5 text-sm text-white/90 outline-none focus:border-yellow-400/50 transition" placeholder="Например: в стиле любимого исполнителя или группы — передаём звучание без копирования">
                 </div>
                 <div id="ownLyricsToggleRow" class="mt-4">
                     <label class="flex items-center gap-2 text-xs cursor-pointer py-1">
@@ -574,7 +574,7 @@
                 <div id="ownLyricsBlock" class="hidden mt-3">
                     <label for="ownLyricsInput" class="block text-xs text-zinc-400 mb-2">Свой текст песни</label>
                     <textarea id="ownLyricsInput" rows="8" class="w-full bg-black/50 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-white/90 outline-none focus:border-yellow-400/50 transition" placeholder="Куплет 1&#10;строка песни&#10;&#10;Припев&#10;строка припева"></textarea>
-                    <p id="ownLyricsHint" class="text-xs text-zinc-500 mt-2 leading-relaxed">Слова споём как есть. В верхнем окне напишите, какая это песня: жанр, темп, настроение.</p>
+                    <p id="ownLyricsHint" class="text-xs text-zinc-500 mt-2 leading-relaxed">Слова споём как есть. Используйте только свой текст или текст, на который у вас есть права. В верхнем окне напишите, какая это песня: жанр, темп, настроение.</p>
                 </div>
                 <button id="generateTextBtn" class="mt-4 w-full py-3 rounded-xl bg-yellow-400/10 border border-yellow-400/25 hover:bg-yellow-400/20 text-sm font-semibold text-zinc-100 transition flex items-center justify-center gap-2">
                     <i class="fa-solid fa-pen-to-square"></i> Сгенерировать текст песни
@@ -754,6 +754,7 @@
         <div id="packetsContainer" class="space-y-4"></div>
         <button id="paymentConfirmBtn" class="w-full mt-6 upgrade-btn py-4 rounded-2xl text-lg">💳 Перейти к оплате</button>
         <p id="paymentProviderHint" class="text-center text-zinc-500 text-xs mt-4">Карты РФ • СБП • Треки остаются навсегда</p>
+        <p class="text-center text-zinc-500 text-xs mt-2">Оплачивая заказ, вы принимаете условия <a href="/legal/offer" target="_blank" rel="noopener" class="text-yellow-400 hover:underline">Публичной оферты</a>.</p>
     </div>
 
 <!-- Заглушка, если касса не вернула ссылку на оплату -->
@@ -786,7 +787,7 @@
     <div class="glass-panel p-8">
         <h2 class="font-title text-3xl font-bold text-yellow-400 mb-2">Юридические документы</h2>
         <p class="text-zinc-400 mb-8">Актуальные тексты — на отдельных страницах (для оплаты и регистрации).</p>
-        <div class="grid gap-4 md:grid-cols-3 mb-6">
+        <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
             <a href="/legal/terms" target="_blank" rel="noopener" class="block p-5 rounded-2xl border border-white/10 bg-white/3 hover:border-yellow-400/30 hover:bg-yellow-400/5 transition">
                 <div class="text-base font-semibold text-zinc-100 mb-1">Пользовательское соглашение</div>
                 <p class="text-xs text-zinc-500">Правила использования сервиса</p>
@@ -794,6 +795,10 @@
             <a href="/legal/privacy" target="_blank" rel="noopener" class="block p-5 rounded-2xl border border-white/10 bg-white/3 hover:border-yellow-400/30 hover:bg-yellow-400/5 transition">
                 <div class="text-base font-semibold text-zinc-100 mb-1">Политика конфиденциальности</div>
                 <p class="text-xs text-zinc-500">Обработка персональных данных</p>
+            </a>
+            <a href="/legal/consent" target="_blank" rel="noopener" class="block p-5 rounded-2xl border border-white/10 bg-white/3 hover:border-yellow-400/30 hover:bg-yellow-400/5 transition">
+                <div class="text-base font-semibold text-zinc-100 mb-1">Согласие на ПД</div>
+                <p class="text-xs text-zinc-500">Текст согласия по 152-ФЗ</p>
             </a>
             <a href="/legal/offer" target="_blank" rel="noopener" class="block p-5 rounded-2xl border border-white/10 bg-white/3 hover:border-yellow-400/30 hover:bg-yellow-400/5 transition">
                 <div class="text-base font-semibold text-zinc-100 mb-1">Публичная оферта</div>
@@ -900,10 +905,13 @@
                     <label class="block text-xs text-zinc-400 mb-2">Описание</label>
                     <textarea id="supportMessage" rows="4" placeholder="Опишите ситуацию подробно: что делали, что произошло, какой результат ожидали..." class="w-full bg-black/50 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-yellow-400/50 transition resize-none"></textarea>
                 </div>
+                <label class="flex items-start gap-2.5 cursor-pointer text-xs text-zinc-400">
+                    <input type="checkbox" id="supportConsentCheckbox" class="mt-0.5 w-4 h-4 accent-yellow-400 flex-shrink-0">
+                    <span>Даю <a href="/legal/consent" target="_blank" rel="noopener" class="text-yellow-400 hover:underline" onclick="event.stopPropagation()">согласие на обработку данных</a> для ответа на обращение в соответствии с <a href="/legal/privacy" target="_blank" rel="noopener" class="text-yellow-400 hover:underline" onclick="event.stopPropagation()">Политикой конфиденциальности</a>.</span>
+                </label>
                 <button id="supportSendBtn" class="w-full upgrade-btn py-3 rounded-xl flex items-center justify-center gap-2">
                     <i class="fa-solid fa-paper-plane"></i> Отправить обращение
                 </button>
-                <p class="text-center text-xs text-zinc-600">Нажимая кнопку, вы соглашаетесь с <a href="/legal/privacy" target="_blank" rel="noopener" class="text-yellow-400 hover:underline">Политикой конфиденциальности</a>, <a href="/legal/terms" target="_blank" rel="noopener" class="text-yellow-400 hover:underline">Пользовательским соглашением</a> и <a href="/legal/offer" target="_blank" rel="noopener" class="text-yellow-400 hover:underline">Публичной офертой</a></p>
             </div>
             <div id="supportSuccess" class="hidden mt-4 p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-center">
                 <div class="text-2xl mb-2">✅</div>
@@ -1199,9 +1207,13 @@
         <button id="authModalClose" type="button" class="absolute top-4 right-4 text-zinc-500 hover:text-white text-2xl leading-none">&times;</button>
         <div id="authModalTitle" class="text-xl font-bold mb-1">Вход в аккаунт</div>
         <p id="authModalSubtitle" class="text-sm text-zinc-500 mb-4">После входа — превью генераций, история, фонотека и баланс нот на сервере.</p>
+        <label class="flex items-start gap-3 cursor-pointer mb-2.5 p-3 rounded-xl border border-white/10 bg-white/3">
+            <input type="checkbox" id="authTermsCheckbox" class="mt-0.5 w-4 h-4 accent-yellow-400 flex-shrink-0">
+            <span class="text-xs text-zinc-400 leading-relaxed">Я принимаю <a href="/legal/terms" target="_blank" rel="noopener" class="text-yellow-400 hover:underline" onclick="event.stopPropagation()">Пользовательское соглашение</a> и <a href="/legal/offer" target="_blank" rel="noopener" class="text-yellow-400 hover:underline" onclick="event.stopPropagation()">Публичную оферту</a> и подтверждаю возраст 18+.</span>
+        </label>
         <label class="flex items-start gap-3 cursor-pointer mb-4 p-3 rounded-xl border border-white/10 bg-white/3">
             <input type="checkbox" id="authConsentCheckbox" class="mt-0.5 w-4 h-4 accent-yellow-400 flex-shrink-0">
-            <span class="text-xs text-zinc-400 leading-relaxed">Я принимаю <a href="/legal/terms" target="_blank" rel="noopener" class="text-yellow-400 hover:underline" onclick="event.stopPropagation()">Пользовательское соглашение</a> и <a href="/legal/privacy" target="_blank" rel="noopener" class="text-yellow-400 hover:underline" onclick="event.stopPropagation()">Политику конфиденциальности</a> и даю <a href="/legal/privacy" target="_blank" rel="noopener" class="text-yellow-400 hover:underline" onclick="event.stopPropagation()">согласие на обработку персональных данных</a>.</span>
+            <span class="text-xs text-zinc-400 leading-relaxed">Я даю <a href="/legal/consent" target="_blank" rel="noopener" class="text-yellow-400 hover:underline" onclick="event.stopPropagation()">согласие на обработку персональных данных</a> в соответствии с <a href="/legal/privacy" target="_blank" rel="noopener" class="text-yellow-400 hover:underline" onclick="event.stopPropagation()">Политикой конфиденциальности</a>.</span>
         </label>
         <div id="authSocialBlock" class="space-y-2 mb-4 hidden">
             <button id="authMaxBtn" type="button" class="auth-social-btn">Войти через Макс</button>
@@ -1236,6 +1248,7 @@
         <button id="buy1CreditBtn" class="w-full upgrade-btn py-3 rounded-2xl mb-3">Купить 1 ноту (149 ₽)</button>
         <button id="buy5CreditsBtn" class="w-full bg-white/10 hover:bg-white/20 py-3 rounded-2xl text-sm transition">Купить 5 нот (599 ₽) <span class="text-emerald-400 text-xs">−20%</span></button>
         <p class="text-[11px] text-zinc-600 mt-4 text-center">После покупки песни навсегда останутся в вашей фонотеке.</p>
+        <p class="text-[11px] text-zinc-500 mt-2 text-center">Оплачивая заказ, вы принимаете условия <a href="/legal/offer" target="_blank" rel="noopener" class="text-yellow-400 hover:underline">Публичной оферты</a>.</p>
     </div>
 </div>
 
@@ -1268,6 +1281,7 @@
         <div class="flex justify-center gap-4 flex-wrap">
             <a href="/legal/terms" target="_blank" rel="noopener" class="hover:text-yellow-400 transition">Соглашение</a>
             <a href="/legal/privacy" target="_blank" rel="noopener" class="hover:text-yellow-400 transition">Конфиденциальность</a>
+            <a href="/legal/consent" target="_blank" rel="noopener" class="hover:text-yellow-400 transition">Согласие на ПД</a>
             <a href="/legal/offer" target="_blank" rel="noopener" class="hover:text-yellow-400 transition">Оферта</a>
             <a href="#" onclick="switchToView('legal');showSection('faq');return false;" class="hover:text-yellow-400 transition">FAQ</a>
             <a href="#" onclick="switchToView('legal');showSection('support');return false;" class="hover:text-yellow-400 transition">Поддержка</a>
@@ -1551,19 +1565,19 @@ async function fetchServerLibrary(){if(!session.loggedIn){session.serverLibrary=
 async function fetchExploreTracks(limit){limit=limit||50;try{var res=await fetch('/api/explore?limit='+limit,fetchOpts);if(res.ok)session.exploreTracks=await res.json();else session.exploreTracks=[];}catch(e){session.exploreTracks=[];}bindPlayerDefaultFromChart();}
 async function fetchAuthProviders(){try{var res=await fetch('/api/auth/providers',fetchOpts);if(res.ok)authProviders=await res.json();}catch(e){}}
 function applyAuthProvidersUI(){var social=document.getElementById('authSocialBlock');var divider=document.getElementById('authSocialDivider');var vkBtn=document.getElementById('authVkBtn');var emailBlock=document.getElementById('authEmailBlock');var hasTg=!!(authProviders.telegram_enabled&&authProviders.telegram_bot_username);var hasVk=!!authProviders.vk_enabled;var hasMax=!!document.getElementById('authMaxBtn');var hasSocial=hasTg||hasVk||hasMax;var hasEmail=authProviders.email_enabled!==false;if(social)social.classList.toggle('hidden',!hasSocial);if(divider)divider.classList.toggle('hidden',!hasSocial||!hasEmail);if(vkBtn)vkBtn.classList.toggle('hidden',!hasVk);if(emailBlock)emailBlock.classList.toggle('hidden',!hasEmail);}
-function isAuthConsentGiven(){var cb=document.getElementById('authConsentCheckbox');return!!(cb&&cb.checked);}
-function updateAuthButtonsState(){var ok=isAuthConsentGiven();var emailBtn=document.getElementById('authEmailSubmitBtn');var vkBtn=document.getElementById('authVkBtn');var maxBtn=document.getElementById('authMaxBtn');if(emailBtn){emailBtn.disabled=!ok;emailBtn.classList.toggle('opacity-50',!ok);emailBtn.classList.toggle('cursor-not-allowed',!ok);}if(vkBtn){vkBtn.disabled=!ok;vkBtn.classList.toggle('opacity-50',!ok);vkBtn.classList.toggle('cursor-not-allowed',!ok);}if(maxBtn){maxBtn.disabled=!ok;maxBtn.classList.toggle('opacity-50',!ok);maxBtn.classList.toggle('cursor-not-allowed',!ok);}var mount=document.getElementById('authTelegramMount');if(!mount)return;if(ok)mountTelegramWidget();else mount.innerHTML='<p class="text-[11px] text-zinc-500 text-center py-2">Отметьте согласие выше</p>';}
+function isAuthConsentGiven(){var t=document.getElementById('authTermsCheckbox'),cb=document.getElementById('authConsentCheckbox');return!!(t&&t.checked&&cb&&cb.checked);}
+function updateAuthButtonsState(){var ok=isAuthConsentGiven();var emailBtn=document.getElementById('authEmailSubmitBtn');var vkBtn=document.getElementById('authVkBtn');var maxBtn=document.getElementById('authMaxBtn');if(emailBtn){emailBtn.disabled=!ok;emailBtn.classList.toggle('opacity-50',!ok);emailBtn.classList.toggle('cursor-not-allowed',!ok);}if(vkBtn){vkBtn.disabled=!ok;vkBtn.classList.toggle('opacity-50',!ok);vkBtn.classList.toggle('cursor-not-allowed',!ok);}if(maxBtn){maxBtn.disabled=!ok;maxBtn.classList.toggle('opacity-50',!ok);maxBtn.classList.toggle('cursor-not-allowed',!ok);}var mount=document.getElementById('authTelegramMount');if(!mount)return;if(ok)mountTelegramWidget();else mount.innerHTML='<p class="text-[11px] text-zinc-500 text-center py-2">Отметьте оба согласия выше</p>';}
 function mountTelegramWidget(){var mount=document.getElementById('authTelegramMount');if(!mount)return;mount.innerHTML='';if(!isAuthConsentGiven())return;if(!authProviders.telegram_enabled||!authProviders.telegram_bot_username)return;var s=document.createElement('script');s.async=true;s.src='https://telegram.org/js/telegram-widget.js?22';s.setAttribute('data-telegram-login',authProviders.telegram_bot_username);s.setAttribute('data-size','large');s.setAttribute('data-radius','12');s.setAttribute('data-onauth','onTelegramAuth(user)');s.setAttribute('data-request-access','write');mount.appendChild(s);}
-async function onTelegramAuth(user){if(!isAuthConsentGiven()){showToast('Отметьте согласие с документами');return;}try{var res=await fetch('/api/auth/telegram',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(user),...fetchOpts});var data=await res.json().catch(function(){return{};});if(!res.ok){alert(data.detail||'Не удалось войти через Telegram');return;}closeAuthModal();await loadData();renderHomeExplore();showToast('Вы вошли в аккаунт');restorePendingStudioState();await resumePendingClaim({autoPurchase:true});}catch(e){alert('Ошибка сети');}}
-function startVkAuth(){if(!isAuthConsentGiven()){showToast('Отметьте согласие с документами');return;}window.location.href='/api/auth/vk/start';}
-function startMaxAuth(){if(!isAuthConsentGiven()){showToast('Отметьте согласие с документами');return;}window.location.href='https://max.ru/id720401732483_bot?start=site';}
+async function onTelegramAuth(user){if(!isAuthConsentGiven()){showToast('Отметьте оба согласия с документами');return;}try{var res=await fetch('/api/auth/telegram',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},user,{consent_accepted:true})),...fetchOpts});var data=await res.json().catch(function(){return{};});if(!res.ok){alert(data.detail||'Не удалось войти через Telegram');return;}closeAuthModal();await loadData();renderHomeExplore();showToast('Вы вошли в аккаунт');restorePendingStudioState();await resumePendingClaim({autoPurchase:true});}catch(e){alert('Ошибка сети');}}
+function startVkAuth(){if(!isAuthConsentGiven()){showToast('Отметьте оба согласия с документами');return;}window.location.href='/api/auth/vk/start?consent=1';}
+function startMaxAuth(){if(!isAuthConsentGiven()){showToast('Отметьте оба согласия с документами');return;}window.location.href='https://max.ru/id720401732483_bot?start=site';}
 function handleAuthRedirect(){var p=new URLSearchParams(window.location.search);if(p.get('auth')==='ok'){pendingMaxOpen=p.get('open')||'';if(window.history&&window.history.replaceState)window.history.replaceState({},'',window.location.pathname);return'ok';}if(p.get('auth_error')==='vk'){if(window.history&&window.history.replaceState)window.history.replaceState({},'',window.location.pathname);showToast('Не удалось войти через VK — попробуйте снова');openAuthModal();return'error';}if(p.get('auth_error')==='max'){if(window.history&&window.history.replaceState)window.history.replaceState({},'',window.location.pathname);showToast('Не удалось войти по ссылке из MAX — напишите боту ещё раз');return'error';}return null;}
 function handleEmailAuthDeepLink(){var p=new URLSearchParams(window.location.search);if(p.get('auth')!=='email')return;var email=(p.get('email')||'').trim();if(window.history&&window.history.replaceState)window.history.replaceState({},'',window.location.pathname);openAuthModalForEmailVerify(email);}
 
 function clearAuthResendTimer(){if(authResendTimer){clearInterval(authResendTimer);authResendTimer=null;}authResendLeft=0;}
 function updateAuthResendBtn(){var btn=document.getElementById('authResendCodeBtn');if(!btn)return;if(authResendLeft>0){btn.disabled=true;btn.textContent='Отправить ещё раз через '+authResendLeft+' с';}else{btn.disabled=false;btn.textContent='Отправить код ещё раз';}}
 function startAuthResendCooldown(){clearAuthResendTimer();authResendLeft=AUTH_RESEND_COOLDOWN_SEC;updateAuthResendBtn();authResendTimer=setInterval(function(){authResendLeft-=1;if(authResendLeft<=0){clearAuthResendTimer();updateAuthResendBtn();}else{updateAuthResendBtn();}},1000);}
-function openAuthModalForEmailVerify(email){openAuthModal();var consent=document.getElementById('authConsentCheckbox');if(consent)consent.checked=true;updateAuthButtonsState();if(email)document.getElementById('authEmailInput').value=email;authEmailStep='verify';document.getElementById('authCodeBlock').classList.remove('hidden');document.getElementById('authEmailSubmitBtn').textContent='Войти';startAuthResendCooldown();var codeInput=document.getElementById('authCodeInput');if(codeInput)setTimeout(function(){codeInput.focus();},150);showToast('Введите код из письма');}
+function openAuthModalForEmailVerify(email){openAuthModal();var terms=document.getElementById('authTermsCheckbox');if(terms)terms.checked=true;var consent=document.getElementById('authConsentCheckbox');if(consent)consent.checked=true;updateAuthButtonsState();if(email)document.getElementById('authEmailInput').value=email;authEmailStep='verify';document.getElementById('authCodeBlock').classList.remove('hidden');document.getElementById('authEmailSubmitBtn').textContent='Войти';startAuthResendCooldown();var codeInput=document.getElementById('authCodeInput');if(codeInput)setTimeout(function(){codeInput.focus();},150);showToast('Введите код из письма');}
 async function loadData(){await fetchAuthProviders();var authRedirect=handleAuthRedirect();await fetchMe();await fetchHistory();await fetchServerLibrary();await fetchExploreTracks();renderLibrary();renderHistory();renderExplore();renderHomeExplore();handleTrackDeepLink();handleEmailAuthDeepLink();var holdStudio=false;if(authRedirect==='ok'){showToast('Вы вошли в аккаунт');if(pendingMaxOpen==='listen'){switchToView('library');if(parkOldDemos()){switchLibraryTab('history');var histBox=document.getElementById('historyTabContent');if(histBox&&histBox.scrollIntoView){try{histBox.scrollIntoView({block:'start'});}catch(err){}}}else{switchLibraryTab('library');var demoBox=document.getElementById('libraryDemos');if(demoBox&&demoBox.scrollIntoView){try{demoBox.scrollIntoView({block:'start'});}catch(err){}}}}else if(pendingMaxOpen==='expert'){holdStudio=true;setStudioMode('expert');switchToView('create');}else restorePendingStudioState();var maxOpen=pendingMaxOpen;pendingMaxOpen='';await resumePendingClaim({autoPurchase:true});}
 restorePendingStudioState();
 if(typeof maxOpen!=='undefined'&&maxOpen==='expert')applyMessengerOwnLyrics(true);
@@ -1574,12 +1588,12 @@ if(typeof maxOpen!=='undefined'&&maxOpen==='expert')applyMessengerOwnLyrics(true
 var authModalDefaultCopy={title:'Вход в аккаунт',subtitle:'После входа — превью генераций, история, фонотека и баланс нот на сервере.'};
 var authModalStudioCopy={title:'Сейчас начнётся магия',subtitle:'Остался один шаг: быстрый вход через Telegram, VK, Макс или email. Подарок новичкам — первая демо-версия твоей идеи.'};
 function setAuthModalCopy(copy){var t=document.getElementById('authModalTitle');var s=document.getElementById('authModalSubtitle');if(t)t.textContent=copy.title;if(s)s.textContent=copy.subtitle;}
-function openAuthModal(context){setAuthModalCopy(context==='studio'?authModalStudioCopy:authModalDefaultCopy);authEmailStep='request';document.getElementById('authCodeBlock').classList.add('hidden');document.getElementById('authEmailSubmitBtn').textContent='Получить код';var hint=document.getElementById('authDevCodeHint');if(hint){hint.textContent='';hint.classList.add('hidden');}document.getElementById('authCodeInput').value='';clearAuthResendTimer();updateAuthResendBtn();var consent=document.getElementById('authConsentCheckbox');if(consent)consent.checked=false;applyAuthProvidersUI();updateAuthButtonsState();document.getElementById('authModal').classList.remove('hidden');}
+function openAuthModal(context){setAuthModalCopy(context==='studio'?authModalStudioCopy:authModalDefaultCopy);authEmailStep='request';document.getElementById('authCodeBlock').classList.add('hidden');document.getElementById('authEmailSubmitBtn').textContent='Получить код';var hint=document.getElementById('authDevCodeHint');if(hint){hint.textContent='';hint.classList.add('hidden');}document.getElementById('authCodeInput').value='';clearAuthResendTimer();updateAuthResendBtn();var terms=document.getElementById('authTermsCheckbox');if(terms)terms.checked=false;var consent=document.getElementById('authConsentCheckbox');if(consent)consent.checked=false;applyAuthProvidersUI();updateAuthButtonsState();document.getElementById('authModal').classList.remove('hidden');}
 function closeAuthModal(){document.getElementById('authModal').classList.add('hidden');clearAuthResendTimer();setAuthModalCopy(authModalDefaultCopy);}
 function apiErrorDetail(data,fallback){if(!data)return fallback||'Произошла ошибка';var d=data.detail!=null?data.detail:data.message;if(typeof d==='string'&&d.trim())return d.trim();if(Array.isArray(d)&&d.length){var msgs=d.map(function(item){if(!item)return'';if(typeof item==='string')return item;return item.msg||item.message||'';}).filter(Boolean);if(msgs.length)return msgs.join(', ');}if(typeof d==='object'&&d!==null){return d.msg||d.message||fallback||'Произошла ошибка';}return fallback||'Произошла ошибка';}
 async function requestAuthEmailCode(opts){opts=opts||{};var email=document.getElementById('authEmailInput').value.trim();if(!email){showToast('Введите email');return false;}if(!isAuthConsentGiven()){showToast('Отметьте согласие с документами');return false;}var resendBtn=document.getElementById('authResendCodeBtn');var mainBtn=document.getElementById('authEmailSubmitBtn');var prevMain=mainBtn?mainBtn.textContent:'';if(opts.resend){if(authResendLeft>0)return false;if(resendBtn){resendBtn.disabled=true;resendBtn.textContent='Отправляем...';}}else if(mainBtn){mainBtn.disabled=true;mainBtn.textContent='Отправляем...';}try{var res=await fetch('/api/auth/email/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email}),...fetchOpts});var data=await res.json().catch(function(){return{};});if(!res.ok){showToast(apiErrorDetail(data,'Не удалось отправить код'));return false;}authEmailStep='verify';document.getElementById('authCodeBlock').classList.remove('hidden');if(mainBtn)mainBtn.textContent='Войти';var hint=document.getElementById('authDevCodeHint');if(data.dev_code&&hint){hint.textContent='Ваш код: '+data.dev_code+' (на почту пока не приходит)';hint.classList.remove('hidden');}else if(hint&&!data.dev_code){hint.textContent='';hint.classList.add('hidden');}startAuthResendCooldown();showToast(data.message||(opts.resend?'Новый код отправлен':'Код отправлен на email'));return true;}catch(e){showToast('Ошибка сети — попробуйте снова');return false;}finally{if(mainBtn){mainBtn.disabled=false;if(authEmailStep==='request')mainBtn.textContent=prevMain||'Получить код';else mainBtn.textContent='Войти';updateAuthButtonsState();}if(opts.resend&&authResendLeft<=0)updateAuthResendBtn();}}
 async function resendAuthEmailCode(){if(authEmailStep!=='verify')return;if(authResendLeft>0)return;await requestAuthEmailCode({resend:true});}
-async function submitAuthEmail(){if(!isAuthConsentGiven()){showToast('Отметьте согласие с документами');return;}var email=document.getElementById('authEmailInput').value.trim();if(!email){showToast('Введите email');return;}if(authEmailStep==='request'){await requestAuthEmailCode();return;}var code=document.getElementById('authCodeInput').value.trim();if(!code){showToast('Введите код из письма');return;}var vres=await fetch('/api/auth/email/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email,code:code}),...fetchOpts});var vdata=await vres.json().catch(function(){return{};});if(!vres.ok){showToast(apiErrorDetail(vdata,'Неверный код'));return;}closeAuthModal();await loadData();renderHomeExplore();showToast('Вы вошли в аккаунт');await resumePendingClaim({autoPurchase:true});}
+async function submitAuthEmail(){if(!isAuthConsentGiven()){showToast('Отметьте оба согласия с документами');return;}var email=document.getElementById('authEmailInput').value.trim();if(!email){showToast('Введите email');return;}if(authEmailStep==='request'){await requestAuthEmailCode();return;}var code=document.getElementById('authCodeInput').value.trim();if(!code){showToast('Введите код из письма');return;}var vres=await fetch('/api/auth/email/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email,code:code,consent_accepted:isAuthConsentGiven()}),...fetchOpts});var vdata=await vres.json().catch(function(){return{};});if(!vres.ok){showToast(apiErrorDetail(vdata,'Неверный код'));return;}closeAuthModal();await loadData();renderHomeExplore();showToast('Вы вошли в аккаунт');await resumePendingClaim({autoPurchase:true});}
 async function logoutUser(){await fetch('/api/auth/logout',{method:'POST',...fetchOpts});session.loggedIn=false;session.user=null;user.balance=0;try{var raw=localStorage.getItem('создайсвоюпесню_user');if(raw){var d=JSON.parse(raw);d.balance=0;localStorage.setItem('создайсвоюпесню_user',JSON.stringify(d));}}catch(e){}await fetchMe();renderLibrary();renderHistory();updateBalanceUI();showToast('Вы вышли из аккаунта');}
 function switchLibraryTab(tab){libraryTab=tab==='history'?'history':'library';if(libraryTab==='library')libraryPage=0;else historyPage=0;document.getElementById('libTabLibrary').classList.toggle('active',libraryTab==='library');document.getElementById('libTabHistory').classList.toggle('active',libraryTab==='history');document.getElementById('libraryTabContent').classList.toggle('hidden',libraryTab!=='library');document.getElementById('historyTabContent').classList.toggle('hidden',libraryTab!=='history');if(libraryTab==='history'){fetchHistory().then(renderHistory);}else renderLibrary();}
 function switchToView(view){['create','library','explore','profile','payment','legal'].forEach(function(v){var el=document.getElementById(v+'Panel');if(el)el.classList.add('hidden');});var vp=document.getElementById(view+'Panel');if(vp)vp.classList.remove('hidden');var hero=document.getElementById('mainHero');if(hero)hero.classList.toggle('hidden',view!=='create');if(view==='create'){resetStaleGeneratingUI();renderStudioDemos();}else{var studioDemoBox=document.getElementById('studioDemos');if(studioDemoBox)studioDemoBox.classList.add('hidden');}if(view==='library'){if(libraryTab==='history')fetchHistory().then(renderHistory);else renderLibrary();}if(view==='explore')fetchExploreTracks().then(function(){renderExplore();});if(view==='profile')updateBalanceUI();if(view==='payment'){renderPackets();updatePaymentReturnBtn();}try{window.scrollTo(0,0);}catch(e){}document.querySelectorAll('.bottom-nav a').forEach(function(a){a.classList.remove('active-nav');});var al=document.querySelector('.bottom-nav a[data-nav="'+view+'"]');if(al)al.classList.add('active-nav');document.querySelectorAll('.header-nav-link').forEach(function(a){a.classList.remove('active');});var hl=document.querySelector('.header-nav a[data-nav="'+view+'"]');if(hl)hl.classList.add('active');}
@@ -2286,6 +2300,11 @@ document.querySelectorAll('.nav-link').forEach(function(link){
 });
 
 document.getElementById('supportSendBtn').addEventListener('click', function(){
+    var sc = document.getElementById('supportConsentCheckbox');
+    if (sc && !sc.checked) {
+        alert('Отметьте согласие на обработку данных');
+        return;
+    }
     var name = document.getElementById('supportName').value.trim();
     var contact = document.getElementById('supportContact').value.trim();
     var topic = document.getElementById('supportTopic').value;
@@ -2336,6 +2355,7 @@ document.getElementById('libTabLibrary').addEventListener('click',function(){swi
 document.getElementById('libTabHistory').addEventListener('click',function(){switchLibraryTab('history');});
 document.getElementById('openAuthBtn').addEventListener('click',openAuthModal);
 document.getElementById('authModalClose').addEventListener('click',closeAuthModal);
+document.getElementById('authTermsCheckbox').addEventListener('change',updateAuthButtonsState);
 document.getElementById('authConsentCheckbox').addEventListener('change',updateAuthButtonsState);
 document.getElementById('authVkBtn').addEventListener('click',startVkAuth);
 document.getElementById('authMaxBtn').addEventListener('click',startMaxAuth);

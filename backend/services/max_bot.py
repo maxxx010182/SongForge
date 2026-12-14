@@ -772,6 +772,7 @@ class MaxBot:
                 user = self.auth.ensure_max_user(
                     max_user_id=str(contact["max_user_id"]),
                     name=name,
+                    consent_accepted=bool(contact.get("messages_ok")),
                 )
                 contact = self.messenger.attach_site_user(
                     contact, user_id=user["id"], name=name
@@ -1211,6 +1212,7 @@ class MaxBot:
             user = self.auth.ensure_max_user(
                 max_user_id=str(contact["max_user_id"]),
                 name=name,
+                consent_accepted=True,
             )
             contact = self.messenger.accept(contact, user_id=user["id"], name=name)
         except Exception:
