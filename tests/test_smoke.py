@@ -148,6 +148,9 @@ def test_local_fonts_and_consent_markers():
     assert "Басты" not in idx
     assert 'id="playerCover" src="/assets/logo-256.png"' in idx
     assert 'id="miniPlayerCover" src="/assets/logo-256.png"' in idx
+    assert idx.count("https://t.me/create_your_song") >= 2
+    assert idx.count("https://max.ru/channel_sozdaisvoyupesnu") >= 2
+    assert idx.count("https://vk.ru/club236397947") >= 2
 
     from backend.database.db import get_connection
     from backend.services.auth_service import LEGAL_CONSENT_VERSION, AuthService

@@ -1,5 +1,9 @@
 SongForge -- SERVER COMMANDS (copy ONE line at a time)
-Version: 2.11.190. Site is still 2.11.189 until block 142. Do not open /otkrytka. Do not reboot. Do not run the backup script. Block 141 is done. Do not run it again. Block 140 is done. Do not run it again. Block 139 is done. Do not run it again. Block 138 is done. Do not run it again. Block 137 is done. Do not run it again. Block 135 is done. Do not run it again. Block 134 was folded into 135. Do not run it. Block 133 is done. Do not run it again. Block 132 is done. Do not run it again. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, or 131.
+Version: 2.11.191. Site is still 2.11.190 until block 143. Do not open /otkrytka. Do not reboot. Do not run the backup script. Block 142 is done. Do not run it again. Block 141 is done. Do not run it again. Block 140 is done. Do not run it again. Block 139 is done. Do not run it again. Block 138 is done. Do not run it again. Block 137 is done. Do not run it again. Block 135 is done. Do not run it again. Block 134 was folded into 135. Do not run it. Block 133 is done. Do not run it again. Block 132 is done. Do not run it again. Do not run block 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, or 131.
+
+=== 143) COMMUNITY CHANNEL LINKS (TELEGRAM, MAX, VK) ===
+# Adds Telegram, MAX, and VK channel links under the helper button in the right sidebar and in the footer, and updates the referral TG link. Prints "Готово! v2.11.191" and health.
+curl -fsSL "https://raw.githubusercontent.com/maxxx010182/SongForge/main/scripts/update-now.sh?$(date +%s)" | bash
 
 === 142) SUNOAPI V6_1 DEFAULT (APIPASS STAYS ON V6) ===
 # Uses V6_1 by default for sunoapi.org (also supports V6_1_WILD), while fallback ApiPass keeps V6. Prints "Готово! v2.11.190" and health.

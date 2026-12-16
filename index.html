@@ -419,6 +419,12 @@
     <style>
         .demo-rights{display:block;flex:1 0 100%;box-sizing:border-box;margin:4px 0 12px;padding:12px 14px;border-radius:14px;border:1px solid rgba(251,191,36,.55);background:rgba(120,53,15,.72);color:#fff7d6;font-size:16px;line-height:1.45;font-weight:500}
         .demo-rights.hidden{display:none!important}
+        .sf-channels{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+        .sf-channel-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#d4d4d8;font-size:12px;font-weight:500;text-decoration:none;transition:border-color .15s,background-color .15s,color .15s}
+        .sf-channel-link:hover{border-color:rgba(var(--sf-accent-rgb),.45);background:rgba(var(--sf-accent-rgb),.12);color:#fafafa}
+        .sf-channel-link svg,.sf-channel-link i{flex:0 0 auto;color:var(--sf-accent)}
+        .sf-channel-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}
+        .sf-channel-grid .sf-channel-link{padding:0 8px}
     </style>
 </head>
 <body class="text-zinc-200">
@@ -719,7 +725,7 @@
                     <div class="font-semibold text-sm">🎁 Реферальная программа</div>
                     <span class="text-[10px] bg-amber-400/20 text-amber-400 border border-amber-400/30 px-2 py-0.5 rounded-full">Скоро</span>
                 </div>
-                <div class="text-xs text-zinc-500 mb-4 leading-relaxed">Программа находится в разработке и будет запущена в ближайшее время. Следите за новостями в нашем <a href="https://t.me/mma_marketing72" target="_blank" class="text-yellow-400 hover:underline">Telegram-канале</a>.</div>
+                <div class="text-xs text-zinc-500 mb-4 leading-relaxed">Программа находится в разработке и будет запущена в ближайшее время. Следите за новостями в нашем <a href="https://t.me/create_your_song" target="_blank" rel="noopener noreferrer" class="text-yellow-400 hover:underline">Telegram-канале</a>.</div>
                 <div class="text-xs text-zinc-600 italic mb-3">После запуска: приглашай друзей — получай 30% с каждой их оплаты на свой баланс.</div>
                 <div class="grid grid-cols-2 gap-3 mb-4 opacity-40 pointer-events-none">
                     <div class="bg-black/30 rounded-xl p-3 text-center">
@@ -1017,6 +1023,20 @@
         <button id="openChatBtn" class="w-full bg-white/5 border border-white/10 text-zinc-300 py-3 rounded-2xl text-sm hover:bg-white/10 transition flex items-center justify-center gap-2">
             <i class="fa-regular fa-comment text-yellow-400"></i> Спросить помощника
         </button>
+        <div>
+            <div class="sidebar-section-title"><span class="flex items-center gap-2"><i class="fa-solid fa-bullhorn text-yellow-400"></i>Наши каналы</span></div>
+            <div class="sf-channel-grid">
+                <a href="https://t.me/create_your_song" target="_blank" rel="noopener noreferrer" class="sf-channel-link" aria-label="Канал в Telegram" title="Telegram-канал">
+                    <i class="fa-brands fa-telegram text-sm" aria-hidden="true"></i><span>TG</span>
+                </a>
+                <a href="https://max.ru/channel_sozdaisvoyupesnu" target="_blank" rel="noopener noreferrer" class="sf-channel-link" aria-label="Канал в MAX" title="Канал в MAX">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.7 13.7L3 21l4.5-1.2A9 9 0 1 0 12 3Z"></path><path d="M8.5 14.5V9.5l3.5 3.2 3.5-3.2v5"></path></svg><span>MAX</span>
+                </a>
+                <a href="https://vk.ru/club236397947" target="_blank" rel="noopener noreferrer" class="sf-channel-link" aria-label="Группа ВКонтакте" title="Группа ВКонтакте">
+                    <i class="fa-brands fa-vk text-sm" aria-hidden="true"></i><span>ВК</span>
+                </a>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -1276,6 +1296,17 @@
 <!-- FOOTER -->
 <div id="mainFooterWrap" class="max-w-7xl mx-auto px-4 pb-32 lg:pb-8 mt-10">
     <div class="border-t border-zinc-800 pt-6 text-center text-xs text-zinc-600 space-y-2">
+        <div class="sf-channels pb-2">
+            <a href="https://t.me/create_your_song" target="_blank" rel="noopener noreferrer" class="sf-channel-link" aria-label="Канал в Telegram">
+                <i class="fa-brands fa-telegram text-sm" aria-hidden="true"></i><span>Telegram</span>
+            </a>
+            <a href="https://max.ru/channel_sozdaisvoyupesnu" target="_blank" rel="noopener noreferrer" class="sf-channel-link" aria-label="Канал в MAX">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.7 13.7L3 21l4.5-1.2A9 9 0 1 0 12 3Z"></path><path d="M8.5 14.5V9.5l3.5 3.2 3.5-3.2v5"></path></svg><span>MAX</span>
+            </a>
+            <a href="https://vk.ru/club236397947" target="_blank" rel="noopener noreferrer" class="sf-channel-link" aria-label="Группа ВКонтакте">
+                <i class="fa-brands fa-vk text-sm" aria-hidden="true"></i><span>ВКонтакте</span>
+            </a>
+        </div>
         <div>© 2026 СоздайСвоюПесню</div>
         <div>ИП Мошкин М.А. · ИНН 720401732483 · ОГРНИП 326723200024868</div>
         <div class="flex justify-center gap-4 flex-wrap">
