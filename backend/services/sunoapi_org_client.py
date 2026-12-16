@@ -11,7 +11,13 @@ import requests
 from backend.logger import log
 from backend.models import ProductionPlan, TrackVariant
 from backend.services.suno_input import build_suno_custom_payload
-from backend.settings import SITE_URL, SUNOAPI_ORG_API_KEY, SUNOAPI_ORG_BASE
+from backend.settings import (
+    DEFAULT_MODEL_VERSION,
+    SITE_URL,
+    SUNOAPI_MODEL_VERSION,
+    SUNOAPI_ORG_API_KEY,
+    SUNOAPI_ORG_BASE,
+)
 
 _SUCCESS_STATES = {"success"}
 _PENDING_STATES = {
@@ -65,8 +71,17 @@ class SunoApiOrgClient:
 
     @staticmethod
     def _normalize_model(model_version: str) -> str:
-        version = (model_version or "V6").strip().upper().replace(".", "_")
+        version = (
+            (model_version or SUNOAPI_MODEL_VERSION or "V6_1")
+            .strip()
+            .upper()
+            .replace(".", "_")
+            .replace("-", "_")
+            .replace(" ", "_")
+        )
         allowed = {
+            "V6_1",
+            "V6_1_WILD",
             "V6",
             "V6_WILD",
             "V6_MINI",
@@ -79,11 +94,13 @@ class SunoApiOrgClient:
         }
         if version in allowed:
             return version
+        if version.startswith("V6_1"):
+            return "V6_1"
         if version.startswith("V6"):
             return "V6"
         if version.startswith("V5"):
             return "V5_5"
-        return "V6"
+        return "V6_1"
 
     def create_task(
         self,
@@ -101,10 +118,15 @@ class SunoApiOrgClient:
         from backend.utils.suno_payload import clamp_suno_duration
 
         voice_id = ""
+        raw_model = (
+            SUNOAPI_MODEL_VERSION
+            if (not plan.model_version or plan.model_version == DEFAULT_MODEL_VERSION)
+            else plan.model_version
+        )
         payload = {
             **fields,
             "duration": clamp_suno_duration(plan.duration_sec),
-            "model": self._normalize_model(plan.model_version),
+            "model": self._normalize_model(raw_model),
             "callBackUrl": self._callback_url(),
         }
         if voice_id:

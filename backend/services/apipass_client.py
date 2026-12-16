@@ -35,9 +35,12 @@ class ApiPassClient:
         fields = build_suno_custom_payload(
             lyrics=lyrics, style=style, title=title, plan=plan
         )
+        model_version = (plan.model_version or "V6").strip()
+        if model_version.upper().replace(".", "_").startswith("V6_1"):
+            model_version = "V6"
         input_data: dict[str, Any] = {
             **fields,
-            "model_version": plan.model_version,
+            "model_version": model_version,
         }
 
         from backend.utils.suno_payload import clamp_suno_duration
