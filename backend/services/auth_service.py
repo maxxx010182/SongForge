@@ -9,7 +9,7 @@ from backend.services.profile_service import DEFAULT_THEME
 from backend.settings import SESSION_TTL_DAYS
 
 
-LEGAL_CONSENT_VERSION = "2026-12-14"
+LEGAL_CONSENT_VERSION = "2026-12-17"
 
 
 class AuthService:

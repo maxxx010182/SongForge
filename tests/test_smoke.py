@@ -123,7 +123,7 @@ def test_legal_pages_have_canonical():
         assert "законного представителя" not in response.text
         assert "cdn.tailwindcss.com" not in response.text
         assert "fonts.googleapis.com" not in response.text
-        assert "14 декабря 2026 г." in response.text
+        assert "17 декабря 2026 г." in response.text
         if path == "/legal/privacy":
             assert "При записи своего голоса" not in response.text
             assert "Сервис генерации музыки" in response.text
