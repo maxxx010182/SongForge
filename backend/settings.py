@@ -196,4 +196,9 @@ S3_ACCESS_KEY = os.getenv("S3_ACCESS_KEY", "").strip()
 S3_SECRET_KEY = os.getenv("S3_SECRET_KEY", "").strip()
 S3_BUCKET = os.getenv("S3_BUCKET", "").strip()
 S3_REGION = os.getenv("S3_REGION", "ru-1").strip()
+
+# --- СОЮЗ (souz.ai) — генерация обложек/открыток (GPT Image 2.5 / 2.6) ---
+SOUZ_API_KEY = os.getenv("SOUZ_API_KEY", "").strip()
+SOUZ_BASE = os.getenv("SOUZ_BASE", "https://api.souz.ai/v1").strip().rstrip("/")
+BRUSHES_PER_NOTE = int(os.getenv("BRUSHES_PER_NOTE", "20"))
 S3_PUBLIC_BASE = os.getenv("S3_PUBLIC_BASE", "").strip().rstrip("/")
