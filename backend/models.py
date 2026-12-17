@@ -264,6 +264,7 @@ class UserInfo(BaseModel):
     email: str | None = None
     display_name: str = ""
     balance: int = 0
+    brushes: int = 0
     avatar_url: str | None = None
     nickname_confirmed: bool = False
     theme: str = "classic"
@@ -455,6 +456,15 @@ class AdminBalanceAdjustRequest(BaseModel):
 
 class PostcardDrawRequest(BaseModel):
     prompt: str = ""
+
+
+class ExchangeBrushesRequest(BaseModel):
+    notes: int = 1
+
+
+class ApplyCoverRequest(BaseModel):
+    generation_id: str
+    variant: str = "both"
 
 
 class AdminGrantRequest(BaseModel):

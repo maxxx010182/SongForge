@@ -23,7 +23,9 @@ class AuthService:
 
     def _user_by_id_sql(self) -> str:
         return f"""
-            SELECT id, email, display_name, balance, created_at, avatar_url,
+            SELECT id, email, display_name, balance,
+                   COALESCE(brushes, 0) AS brushes,
+                   created_at, avatar_url,
                    COALESCE(nickname_confirmed, 0) AS nickname_confirmed,
                    COALESCE(NULLIF(TRIM(theme), ''), '{DEFAULT_THEME}') AS theme
             FROM users WHERE id = ?
@@ -47,7 +49,9 @@ class AuthService:
         with get_connection() as conn:
             row = conn.execute(
                 f"""
-                SELECT u.id, u.email, u.display_name, u.balance, u.created_at, u.avatar_url,
+                SELECT u.id, u.email, u.display_name, u.balance,
+                       COALESCE(u.brushes, 0) AS brushes,
+                       u.created_at, u.avatar_url,
                        COALESCE(u.nickname_confirmed, 0) AS nickname_confirmed,
                        COALESCE(NULLIF(TRIM(u.theme), ''), '{DEFAULT_THEME}') AS theme
                 FROM sessions s
@@ -112,7 +116,9 @@ class AuthService:
         with get_connection() as conn:
             row = conn.execute(
                 f"""
-                SELECT id, email, display_name, balance, created_at, avatar_url,
+                SELECT id, email, display_name, balance,
+                       COALESCE(brushes, 0) AS brushes,
+                       created_at, avatar_url,
                        COALESCE(nickname_confirmed, 0) AS nickname_confirmed,
                        COALESCE(NULLIF(TRIM(theme), ''), '{DEFAULT_THEME}') AS theme
                 FROM users WHERE email = ?
@@ -157,6 +163,7 @@ class AuthService:
                 "email": email,
                 "display_name": email.split("@")[0],
                 "balance": 0,
+                "brushes": 0,
                 "created_at": now,
                 "nickname_confirmed": 0,
                 "theme": DEFAULT_THEME,

@@ -86,6 +86,8 @@ def image_kind(data: bytes) -> tuple[str, str] | None:
         return "image/png", "png"
     if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "image/webp", "webp"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif", "gif"
     return None
 
 

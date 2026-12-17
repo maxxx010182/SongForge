@@ -46,6 +46,8 @@ from backend.models import (
     PublicTrackResponse,
     StyleRequest,
     AdminBalanceAdjustRequest,
+    ApplyCoverRequest,
+    ExchangeBrushesRequest,
     PostcardDrawRequest,
     AdminDashboardResponse,
     AdminGrantRequest,
@@ -71,6 +73,7 @@ from backend.models import (
 )
 from backend.services.admin_service import AdminService
 from backend.services.image_card_service import ImageCardError, ImageCardService
+from backend.services.studio_image_service import StudioImageError, StudioImageService
 from backend.services.gift_service import GiftService, OCCASION_DEFAULTS
 from backend.services import site_notice as site_notice_service
 from backend.services.demo_claim import UNCLAIMED_HOURS
@@ -150,6 +153,7 @@ audio_access = AudioAccessService()
 payment_service = PaymentService()
 admin_service = AdminService()
 image_cards = ImageCardService()
+studio_images = StudioImageService()
 showcase_admin = ShowcaseAdminService()
 job_queue = JobQueue()
 music_poll_service = MusicPollService()
@@ -166,7 +170,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.193", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.194", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -361,6 +365,7 @@ def _user_info(user: dict) -> UserInfo:
         email=user.get("email"),
         display_name=user.get("display_name") or "",
         balance=int(user.get("balance") or 0),
+        brushes=int(user.get("brushes") or 0),
         avatar_url=user.get("avatar_url"),
         nickname_confirmed=bool(int(user.get("nickname_confirmed") or 0)),
         theme=theme,
@@ -564,6 +569,148 @@ def otkrytka_create(
     try:
         return image_cards.draw(user=user, prompt=req.prompt)
     except ImageCardError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+
+
+def _parse_bool_form(value: str) -> bool:
+    return (value or "").strip().lower() in {"1", "true", "yes", "on", "да"}
+
+
+@app.get("/api/images/config")
+def studio_images_config(
+    generation_id: str = "",
+    user: dict | None = Depends(get_optional_user),
+):
+    data = studio_images.config_for(user)
+    data["free_cover_eligible"] = (
+        studio_images.free_cover_eligible(str(user["id"]), generation_id)
+        if user and generation_id.strip()
+        else False
+    )
+    return data
+
+
+@app.get("/api/images")
+def studio_images_list(user: dict | None = Depends(get_optional_user)):
+    if not user:
+        raise HTTPException(status_code=401, detail="Войдите в аккаунт")
+    return {"items": studio_images.list_images(str(user["id"]))}
+
+
+@app.post("/api/images/exchange")
+def studio_images_exchange(
+    req: ExchangeBrushesRequest,
+    request: Request,
+    user: dict | None = Depends(get_optional_user),
+):
+    if not user:
+        raise HTTPException(status_code=401, detail="Войдите в аккаунт")
+    _rate_or_429(
+        f"brushes-exchange:{user['id']}",
+        limit=12,
+        window_sec=60,
+        detail="Слишком много обменов подряд. Подождите минуту.",
+    )
+    try:
+        return studio_images.exchange_notes_to_brushes(
+            user_id=str(user["id"]), notes=req.notes
+        )
+    except StudioImageError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+
+
+@app.post("/api/images/generate")
+async def studio_images_generate(
+    request: Request,
+    prompt: str = Form(""),
+    kind: str = Form("general"),
+    tier_id: str = Form("standard_1k"),
+    aspect_ratio: str = Form("1:1"),
+    output_format: str = Form("original"),
+    template_id: str = Form(""),
+    card_text: str = Form(""),
+    generation_id: str = Form(""),
+    apply_to_track: str = Form("true"),
+    reference_consent: str = Form("false"),
+    references: list[UploadFile] = File(default=[]),
+    user: dict | None = Depends(get_optional_user),
+):
+    if not user:
+        raise HTTPException(status_code=401, detail="Войдите в аккаунт")
+    _rate_or_429(
+        f"studio-image:{user['id']}",
+        limit=10,
+        window_sec=60,
+        detail="Слишком много запросов на генерацию изображений. Подождите минуту.",
+    )
+    if len(references) > 10:
+        raise HTTPException(status_code=400, detail="Можно приложить не более 10 фото")
+
+    ref_payloads: list[tuple[str, bytes]] = []
+    max_ref = 10 * 1024 * 1024
+    for upload in references:
+        chunk = await upload.read(max_ref + 1)
+        if len(chunk) > max_ref:
+            raise HTTPException(
+                status_code=400,
+                detail="Размер каждого фото-референса — не более 10 МБ",
+            )
+        if chunk:
+            ref_payloads.append((upload.filename or "reference.png", chunk))
+
+    try:
+        return await run_in_threadpool(
+            studio_images.generate,
+            user_id=str(user["id"]),
+            prompt=prompt,
+            kind=kind,
+            tier_id=tier_id,
+            aspect_ratio=aspect_ratio,
+            output_format=output_format,
+            template_id=template_id,
+            card_text=card_text,
+            generation_id=generation_id,
+            apply_to_track=_parse_bool_form(apply_to_track),
+            reference_files=ref_payloads,
+            reference_consent=_parse_bool_form(reference_consent),
+        )
+    except StudioImageError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+
+
+@app.get("/api/images/{image_id}")
+def studio_images_get(
+    image_id: str,
+    user: dict | None = Depends(get_optional_user),
+):
+    if not user:
+        raise HTTPException(status_code=401, detail="Войдите в аккаунт")
+    try:
+        return {
+            "image": studio_images.get_image(
+                user_id=str(user["id"]), image_id=image_id
+            )
+        }
+    except StudioImageError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+
+
+@app.post("/api/images/{image_id}/apply-cover")
+def studio_images_apply_cover(
+    image_id: str,
+    req: ApplyCoverRequest,
+    user: dict | None = Depends(get_optional_user),
+):
+    if not user:
+        raise HTTPException(status_code=401, detail="Войдите в аккаунт")
+    try:
+        return studio_images.apply_cover_to_track(
+            user_id=str(user["id"]),
+            image_id=image_id,
+            generation_id=req.generation_id,
+            variant=req.variant,
+        )
+    except StudioImageError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
 
 

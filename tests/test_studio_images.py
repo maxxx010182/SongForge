@@ -1,0 +1,431 @@
+"""Этап 1: СОЮЗ генерация изображений, валюта «Кисти», бесплатная обложка и 152-ФЗ."""
+
+import uuid
+
+from fastapi.testclient import TestClient
+
+from backend.app import app, studio_images
+from backend.database.db import get_connection, init_db, utc_now
+from backend.services.art_director import ArtDirector
+from backend.services.auth_service import AuthService
+
+PNG_BYTES = b"\x89PNG\r\n\x1a\n" + (b"\x00" * 1200)
+GIF_BYTES = b"GIF89a" + (b"\x00" * 1200)
+JPEG_BYTES = b"\xff\xd8\xff\xe0" + (b"\x11" * 1200)
+
+client = TestClient(app)
+
+
+class FakeSouz:
+    def __init__(self, *, mode="async", final_status="completed"):
+        self.mode = mode
+        self.final_status = final_status
+        self.uploaded = []
+        self.deleted = []
+        self.created_calls = []
+
+    def configured(self):
+        return True
+
+    def upload_reference(self, *, filename, data, content_type):
+        fid = f"file_ref_{len(self.uploaded) + 1}"
+        self.uploaded.append((fid, filename, len(data), content_type))
+        return fid
+
+    def delete_file(self, file_id):
+        self.deleted.append(file_id)
+
+    def create_image_job(self, **kwargs):
+        self.created_calls.append(kwargs)
+        if self.mode == "sync":
+            return {
+                "job_id": "job_sync_1",
+                "status": self.final_status,
+                "url": "https://media.souz.ai/v1/files/res1/out.png",
+                "preview_url": "",
+                "error_code": "",
+                "error_message": "err" if self.final_status == "failed" else "",
+            }
+        return {
+            "job_id": "job_async_1",
+            "status": "waiting",
+            "url": "",
+            "preview_url": "",
+            "error_code": "",
+            "error_message": "",
+        }
+
+    def get_job(self, job_id):
+        return {
+            "job_id": job_id,
+            "status": self.final_status,
+            "url": "https://media.souz.ai/v1/files/res1/out.gif"
+            if self.final_status == "completed"
+            else "",
+            "preview_url": "",
+            "error_code": "generation_failed" if self.final_status == "failed" else "",
+            "error_message": "Не удалось сгенерировать" if self.final_status == "failed" else "",
+        }
+
+
+class FakeDirector:
+    def compose_prompt(self, **kwargs):
+        return f"Enhanced: {kwargs.get('user_prompt', '')} [{kwargs.get('card_text', '')}]"
+
+
+class FakeStorage:
+    def __init__(self):
+        self.saved = []
+
+    def enabled(self):
+        return True
+
+    def upload_bytes(self, *, key, data, content_type):
+        self.saved.append((key, content_type, len(data)))
+        return "https://s3.example.test/" + key
+
+
+def _create_user(*, balance=2, brushes=0):
+    init_db()
+    user_id = f"imgtest-{uuid.uuid4()}"
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO users (id, email, display_name, balance, brushes, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (user_id, f"{user_id}@test.local", user_id[:12], balance, brushes, utc_now()),
+        )
+    token = AuthService().create_session(user_id)
+    return user_id, token
+
+
+def _create_song(*, user_id, purchased=1, status="success"):
+    gen_id = f"gen-{uuid.uuid4()}"
+    lib_id = f"lib-{uuid.uuid4()}"
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO generations (
+                id, created_at, idea, title, lyrics, style, status,
+                image_url_a, image_url_b, user_id, purchased
+            ) VALUES (?, ?, 'про любовь', 'Огни города', '[Verse] Свет', 'pop', ?, 'old_a', 'old_b', ?, ?)
+            """,
+            (gen_id, utc_now(), status, user_id, purchased),
+        )
+        if purchased == 1:
+            conn.execute(
+                """
+                INSERT INTO user_library (
+                    id, user_id, generation_id, title, variant, audio_url, image_url, purchased_at
+                ) VALUES (?, ?, ?, 'Огни города', 'A', 'https://a.mp3', 'old_a', ?)
+                """,
+                (lib_id, user_id, gen_id, utc_now()),
+            )
+    return gen_id, lib_id
+
+
+def _cleanup(user_id):
+    with get_connection() as conn:
+        conn.execute("DELETE FROM studio_images WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM brush_transactions WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM user_library WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM generations WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+
+
+def _balances(user_id):
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT balance, brushes FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+    return int(row["balance"]), int(row["brushes"])
+
+
+def test_config_has_no_4k_and_correct_tiers():
+    resp = client.get("/api/images/config")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["brushes_per_note"] == 20
+    tier_ids = [t["id"] for t in data["tiers"]]
+    assert tier_ids == ["standard_1k", "animated_gif", "hd_2k"]
+    assert all("4K" not in t["resolution"] for t in data["tiers"])
+    assert {t["id"]: t["brushes"] for t in data["tiers"]} == {
+        "standard_1k": 2,
+        "animated_gif": 3,
+        "hd_2k": 4,
+    }
+    assert len(data["templates"]) >= 10
+
+
+def test_exchange_notes_to_brushes_and_me_shows_brushes():
+    user_id, token = _create_user(balance=2, brushes=1)
+    try:
+        guest_resp = client.post("/api/images/exchange", json={"notes": 1})
+        assert guest_resp.status_code == 401
+
+        resp = client.post(
+            "/api/images/exchange",
+            json={"notes": 1},
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["balance"] == 1
+        assert body["brushes"] == 21
+        assert body["brushes_added"] == 20
+
+        me = client.get("/api/me", cookies={AuthService.COOKIE_NAME: token}).json()
+        assert me["user"]["balance"] == 1
+        assert me["user"]["brushes"] == 21
+
+        too_much = client.post(
+            "/api/images/exchange",
+            json={"notes": 5},
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        assert too_much.status_code == 400
+        assert _balances(user_id) == (1, 21)
+    finally:
+        _cleanup(user_id)
+
+
+def test_free_cover_only_for_purchased_track_once_and_updates_library():
+    user_id, token = _create_user(balance=1, brushes=5)
+    purchased_gen, lib_id = _create_song(user_id=user_id, purchased=1)
+    demo_gen, _ = _create_song(user_id=user_id, purchased=0)
+
+    orig_souz, orig_dir, orig_store, orig_dl = (
+        studio_images._souz,
+        studio_images._director,
+        studio_images._storage,
+        studio_images._download_result,
+    )
+    fake_souz = FakeSouz(mode="sync", final_status="completed")
+    fake_store = FakeStorage()
+    studio_images._souz = fake_souz
+    studio_images._director = FakeDirector()
+    studio_images._storage = fake_store
+    studio_images._download_result = lambda url: (PNG_BYTES, "image/png", "png")
+
+    try:
+        # 1. Демо-трек не допускает привязку обложки
+        demo_resp = client.post(
+            "/api/images/generate",
+            data={
+                "kind": "song_cover",
+                "tier_id": "standard_1k",
+                "generation_id": demo_gen,
+                "prompt": "Неоновый город",
+            },
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        assert demo_resp.status_code == 403
+        assert _balances(user_id) == (1, 5)
+
+        # 2. Первая 1K обложка для выкупленного трека — бесплатно (0 кистей)
+        free_resp = client.post(
+            "/api/images/generate",
+            data={
+                "kind": "song_cover",
+                "tier_id": "standard_1k",
+                "generation_id": purchased_gen,
+                "prompt": "Ночной город в неоне",
+            },
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        assert free_resp.status_code == 200
+        b1 = free_resp.json()
+        assert b1["used_free_cover"] is True
+        assert b1["brushes_spent"] == 0
+        assert b1["brushes"] == 5
+        assert b1["image"]["status"] == "ready"
+        new_url = b1["image"]["image_url"]
+        assert new_url.startswith("https://s3.example.test/covers/")
+
+        with get_connection() as conn:
+            gen_row = conn.execute(
+                "SELECT image_url_a, free_cover_used FROM generations WHERE id = ?",
+                (purchased_gen,),
+            ).fetchone()
+            lib_row = conn.execute(
+                "SELECT image_url FROM user_library WHERE id = ?",
+                (lib_id,),
+            ).fetchone()
+        assert gen_row["image_url_a"] == new_url
+        assert gen_row["free_cover_used"] == 1
+        assert lib_row["image_url"] == new_url
+
+        # 3. Вторая обложка на тот же трек — уже за 2 кисти
+        paid_resp = client.post(
+            "/api/images/generate",
+            data={
+                "kind": "song_cover",
+                "tier_id": "standard_1k",
+                "generation_id": purchased_gen,
+                "prompt": "Другой вариант обложки",
+            },
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        assert paid_resp.status_code == 200
+        b2 = paid_resp.json()
+        assert b2["used_free_cover"] is False
+        assert b2["brushes_spent"] == 2
+        assert b2["brushes"] == 3
+    finally:
+        studio_images._souz = orig_souz
+        studio_images._director = orig_dir
+        studio_images._storage = orig_store
+        studio_images._download_result = orig_dl
+        _cleanup(user_id)
+
+
+def test_async_gif_and_reference_152fz_cleanup():
+    user_id, token = _create_user(balance=0, brushes=5)
+    orig_souz, orig_dir, orig_store, orig_dl = (
+        studio_images._souz,
+        studio_images._director,
+        studio_images._storage,
+        studio_images._download_result,
+    )
+    fake_souz = FakeSouz(mode="async", final_status="completed")
+    fake_store = FakeStorage()
+    studio_images._souz = fake_souz
+    studio_images._director = FakeDirector()
+    studio_images._storage = fake_store
+    studio_images._download_result = lambda url: (GIF_BYTES, "image/gif", "gif")
+
+    try:
+        # Без согласия reference_consent загрузка референса запрещена
+        no_consent = client.post(
+            "/api/images/generate",
+            data={
+                "kind": "gift_card",
+                "tier_id": "animated_gif",
+                "aspect_ratio": "3:4",
+                "prompt": "Уютная открытка со свечами",
+                "card_text": "С Днём Рождения!",
+                "reference_consent": "false",
+            },
+            files=[("references", ("me.jpg", JPEG_BYTES, "image/jpeg"))],
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        assert no_consent.status_code == 400
+        assert _balances(user_id) == (0, 5)
+
+        # С согласием: списывает 3 кисти, грузит референс, создаёт задачу, при опросе сохраняет GIF и удаляет файл из СОЮЗ
+        ok_resp = client.post(
+            "/api/images/generate",
+            data={
+                "kind": "gift_card",
+                "tier_id": "animated_gif",
+                "aspect_ratio": "3:4",
+                "prompt": "Уютная открытка со свечами",
+                "card_text": "С Днём Рождения!",
+                "reference_consent": "true",
+            },
+            files=[("references", ("me.jpg", JPEG_BYTES, "image/jpeg"))],
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        assert ok_resp.status_code == 200
+        created = ok_resp.json()
+        assert created["brushes"] == 2
+        assert created["image"]["status"] == "drawing"
+        assert fake_souz.created_calls[0]["model"] == "gpt-image-2.6"
+        assert fake_souz.created_calls[0]["output_format"] == "gif"
+        assert fake_souz.created_calls[0]["references"] == ["file_ref_1"]
+
+        poll = client.get(
+            f"/api/images/{created['image']['id']}",
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        assert poll.status_code == 200
+        settled = poll.json()["image"]
+        assert settled["status"] == "ready"
+        assert settled["image_url"].endswith(".gif")
+        assert fake_souz.deleted == ["file_ref_1"]
+    finally:
+        studio_images._souz = orig_souz
+        studio_images._director = orig_dir
+        studio_images._storage = orig_store
+        studio_images._download_result = orig_dl
+        _cleanup(user_id)
+
+
+def test_failed_job_refunds_brushes_and_free_cover():
+    user_id, token = _create_user(balance=0, brushes=4)
+    purchased_gen, _ = _create_song(user_id=user_id, purchased=1)
+
+    orig_souz, orig_dir = studio_images._souz, studio_images._director
+    fake_souz = FakeSouz(mode="async", final_status="failed")
+    studio_images._souz = fake_souz
+    studio_images._director = FakeDirector()
+
+    try:
+        # 1. Сбой 2K генерации — кисти должны вернуться полностью
+        r1 = client.post(
+            "/api/images/generate",
+            data={"kind": "general", "tier_id": "hd_2k", "prompt": "Космонавт с гитарой"},
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        assert r1.status_code == 200
+        img_id = r1.json()["image"]["id"]
+        assert _balances(user_id) == (0, 0)
+
+        p1 = client.get(
+            f"/api/images/{img_id}",
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        assert p1.json()["image"]["status"] == "failed"
+        assert _balances(user_id) == (0, 4)
+
+        # Повторный опрос не должен начислить лишнее
+        client.get(f"/api/images/{img_id}", cookies={AuthService.COOKIE_NAME: token})
+        assert _balances(user_id) == (0, 4)
+
+        # 2. Сбой бесплатной обложки — флаг free_cover_used должен вернуться в 0
+        r2 = client.post(
+            "/api/images/generate",
+            data={
+                "kind": "song_cover",
+                "tier_id": "standard_1k",
+                "generation_id": purchased_gen,
+                "prompt": "Обложка с морем",
+            },
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        img2_id = r2.json()["image"]["id"]
+        p2 = client.get(
+            f"/api/images/{img2_id}",
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        assert p2.json()["image"]["status"] == "failed"
+        assert studio_images.free_cover_eligible(user_id, purchased_gen) is True
+    finally:
+        studio_images._souz = orig_souz
+        studio_images._director = orig_dir
+        _cleanup(user_id)
+
+
+def test_art_director_fallback_preserves_russian_text_and_safety():
+    director = ArtDirector(llm=object())  # сломанный LLM -> детерминированный fallback
+    prompt = director.compose_prompt(
+        user_prompt="Уютный вечер с гитарой",
+        kind="gift_card",
+        template_id="card_birthday_warm",
+        card_text="С Юбилеем, Папа!",
+        reference_count=2,
+        is_gif=True,
+    )
+    assert "С Юбилеем, Папа!" in prompt
+    assert "reference photo" in prompt
+    assert "looping motion" in prompt
+
+    try:
+        director.compose_prompt(user_prompt="сделай nsfw фото", kind="general")
+        raised = False
+    except ValueError:
+        raised = True
+    assert raised is True

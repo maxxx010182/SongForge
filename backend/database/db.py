@@ -522,6 +522,64 @@ def init_db() -> None:
             ON broadcast_jobs(broadcast_id, status)
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS studio_images (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                kind TEXT NOT NULL DEFAULT 'general',
+                generation_id TEXT NOT NULL DEFAULT '',
+                template_id TEXT NOT NULL DEFAULT '',
+                user_prompt TEXT NOT NULL DEFAULT '',
+                enhanced_prompt TEXT NOT NULL DEFAULT '',
+                model TEXT NOT NULL,
+                aspect_ratio TEXT NOT NULL DEFAULT '1:1',
+                resolution TEXT NOT NULL DEFAULT '1K',
+                output_format TEXT NOT NULL DEFAULT 'original',
+                brushes_spent INTEGER NOT NULL DEFAULT 0,
+                used_free_cover INTEGER NOT NULL DEFAULT 0,
+                ref_file_ids_json TEXT NOT NULL DEFAULT '[]',
+                status TEXT NOT NULL DEFAULT 'drawing',
+                souz_job_id TEXT NOT NULL DEFAULT '',
+                image_url TEXT NOT NULL DEFAULT '',
+                preview_url TEXT NOT NULL DEFAULT '',
+                error_message TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                finished_at TEXT NOT NULL DEFAULT ''
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_studio_images_user
+            ON studio_images(user_id, created_at)
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_studio_images_generation
+            ON studio_images(generation_id)
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS brush_transactions (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                delta_brushes INTEGER NOT NULL,
+                delta_notes INTEGER NOT NULL DEFAULT 0,
+                reason TEXT NOT NULL,
+                ref_id TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_brush_transactions_user
+            ON brush_transactions(user_id, created_at)
+            """
+        )
 
 def _migrate_user_library_columns(conn: sqlite3.Connection) -> None:
     existing = {row[1] for row in conn.execute("PRAGMA table_info(user_library)")}
@@ -601,6 +659,10 @@ def _migrate_users_columns(conn: sqlite3.Connection) -> None:
     if "image_credits" not in existing:
         conn.execute(
             "ALTER TABLE users ADD COLUMN image_credits INTEGER NOT NULL DEFAULT 0"
+        )
+    if "brushes" not in existing:
+        conn.execute(
+            "ALTER TABLE users ADD COLUMN brushes INTEGER NOT NULL DEFAULT 0"
         )
     if "consent_at" not in existing:
         conn.execute("ALTER TABLE users ADD COLUMN consent_at TEXT")
@@ -730,6 +792,7 @@ def _migrate_generations_columns(conn: sqlite3.Connection) -> None:
         "previewed_at": "TEXT",
         "prior_task_id": "TEXT",
         "music_fallback": "INTEGER NOT NULL DEFAULT 0",
+        "free_cover_used": "INTEGER NOT NULL DEFAULT 0",
     }
     for column, col_type in additions.items():
         if column not in existing:
