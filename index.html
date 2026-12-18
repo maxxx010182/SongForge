@@ -145,9 +145,9 @@
         .bottom-nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;padding:.45rem .1rem;min-width:0;text-align:center;color:#a1a1aa;text-decoration:none;transition:all .2s}
         .bottom-nav a span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
         .bottom-nav a.active-nav{color:var(--sf-accent);background:rgba(var(--sf-accent-rgb),0.15);border-radius:2rem}
-        .header-nav{display:none;align-items:center;justify-content:center;gap:1.25rem;font-size:.875rem;font-weight:500}
+        .header-nav{display:none;align-items:center;justify-content:center;gap:.65rem;font-size:.84rem;font-weight:500}
         @media(min-width:768px){.header-nav{display:flex}}
-        .header-nav-link{color:#a1a1aa;transition:all .2s;padding:.4rem .75rem;border-radius:9999px;white-space:nowrap}
+        .header-nav-link{color:#a1a1aa;transition:all .2s;padding:.4rem .65rem;border-radius:9999px;white-space:nowrap}
         .header-nav-link:hover{color:#fafafa}
         .header-nav-link.active{color:var(--sf-accent);background:rgba(var(--sf-accent-rgb),.12);font-weight:600}
         .header-nav-link.active:hover{color:var(--sf-accent)}
@@ -425,6 +425,93 @@
         .sf-channel-link svg,.sf-channel-link i{flex:0 0 auto;color:var(--sf-accent)}
         .sf-channel-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}
         .sf-channel-grid .sf-channel-link{padding:0 8px}
+
+        /* ===== АРТ-СТУДИЯ ===== */
+        .art-hero{position:relative;overflow:hidden;border-radius:1.75rem;padding:1.5rem 1.5rem 1.35rem;border:1px solid rgba(var(--sf-accent-rgb),.28);background:radial-gradient(ellipse at 18% 20%,rgba(var(--sf-accent-rgb),.22),transparent 58%),radial-gradient(ellipse at 85% 80%,rgba(255,255,255,.06),transparent 52%),var(--sf-glass);backdrop-filter:blur(18px);margin-bottom:1.25rem}
+        .art-hero-badge{display:inline-flex;align-items:center;gap:.45rem;padding:.3rem .75rem;border-radius:999px;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:rgba(var(--sf-accent-rgb),.16);color:var(--sf-accent);border:1px solid rgba(var(--sf-accent-rgb),.35)}
+        .art-wallet-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;margin-top:1rem;padding:.75rem 1rem;border-radius:1.15rem;background:rgba(0,0,0,.34);border:1px solid rgba(255,255,255,.08)}
+        .art-wallet-pill{display:inline-flex;align-items:center;gap:.45rem;font-size:.86rem;font-weight:600;color:#f4f4f5}
+        .art-wallet-pill strong{color:var(--sf-accent);font-variant-numeric:tabular-nums}
+        .art-exchange-inline{margin-left:auto;display:inline-flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+        .art-exchange-btn{display:inline-flex;align-items:center;gap:.4rem;min-height:38px;padding:.4rem .85rem;border-radius:.85rem;font-size:.78rem;font-weight:600;background:rgba(var(--sf-accent-rgb),.16);color:var(--sf-accent);border:1px solid rgba(var(--sf-accent-rgb),.38);cursor:pointer;transition:background .15s,transform .15s}
+        .art-exchange-btn:hover{background:rgba(var(--sf-accent-rgb),.28)}
+        .art-exchange-btn:disabled{opacity:.5;cursor:not-allowed}
+
+        /* Доступные вкладки внутри Арт-студии (tablist + underline ::after) */
+        .art-tablist{display:flex;overflow-x:auto;gap:.25rem;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:1.25rem;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+        .art-tablist::-webkit-scrollbar{display:none}
+        .art-tab-btn{position:relative;flex:none;display:inline-flex;align-items:center;gap:.45rem;min-height:44px;padding:.65rem .95rem;border:none;background:transparent;color:#a1a1aa;font-size:.88rem;font-weight:500;cursor:pointer;white-space:nowrap;transition:color .15s}
+        .art-tab-btn:hover{color:#f4f4f5}
+        .art-tab-btn[aria-selected="true"]{color:var(--sf-accent)}
+        .art-tab-btn[aria-selected="true"]::after{content:"";position:absolute;inset:auto .5rem 0;border-block-end:3px solid var(--sf-accent);border-radius:3px 3px 0 0}
+        .art-tab-btn:focus-visible,.art-template-card:focus-visible,.art-aspect-btn:focus-visible,.art-tier-label:focus-within,.art-dropzone:focus-within,.art-mode-btn:focus-visible{outline:2px solid var(--sf-accent);outline-offset:2px}
+
+        /* Карточки шаблонов */
+        .art-templates-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:.65rem;margin-bottom:1.15rem}
+        .art-template-card{text-align:left;padding:.8rem .9rem;border-radius:1rem;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);color:#e4e4e7;cursor:pointer;transition:border-color .15s,background .15s,transform .15s;min-height:76px;display:flex;flex-direction:column;justify-content:space-between;gap:.35rem}
+        .art-template-card:hover{border-color:rgba(var(--sf-accent-rgb),.38);background:rgba(var(--sf-accent-rgb),.07);transform:translateY(-1px)}
+        .art-template-card.is-selected{border-color:var(--sf-accent);background:rgba(var(--sf-accent-rgb),.14);box-shadow:0 0 0 1px rgba(var(--sf-accent-rgb),.22)}
+        .art-template-title{font-size:.84rem;font-weight:600;line-height:1.25}
+        .art-template-sub{font-size:.73rem;color:#a1a1aa;line-height:1.35}
+
+        /* Форма Арт-студии */
+        .art-field{margin-bottom:1.1rem}
+        .art-label{display:block;font-size:.82rem;font-weight:600;color:#d4d4d8;margin-bottom:.38rem}
+        .art-hint{display:block;font-size:.75rem;color:#71717a;margin-top:.32rem;line-height:1.4}
+        .art-control{width:100%;box-sizing:border-box;background:rgba(0,0,0,.48);border:1px solid rgba(255,255,255,.14);border-radius:.95rem;padding:.75rem .95rem;font:inherit;font-size:max(1rem,1em);line-height:1.45;color:#fafafa;outline:none;transition:border-color .15s}
+        .art-control:focus{border-color:var(--sf-accent)}
+        .art-control[aria-invalid="true"]{border-color:#f87171}
+        textarea.art-control{resize:vertical;min-height:96px}
+        .art-mode-toggle{display:inline-flex;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:.2rem;gap:.2rem}
+        .art-mode-btn{min-height:36px;padding:.35rem .9rem;border-radius:999px;border:none;background:transparent;color:#a1a1aa;font-size:.78rem;font-weight:600;cursor:pointer;transition:background .15s,color .15s}
+        .art-mode-btn[aria-pressed="true"]{background:var(--sf-accent);color:var(--sf-accent-on)}
+
+        /* Тиры (radio cards) + Форматы */
+        .art-tiers-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem}
+        @media(max-width:640px){.art-tiers-grid{grid-template-columns:1fr}}
+        .art-tier-label{position:relative;display:flex;flex-direction:column;gap:.28rem;padding:.85rem .9rem;border-radius:1rem;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.11);cursor:pointer;transition:border-color .15s,background .15s}
+        .art-tier-label:hover{border-color:rgba(var(--sf-accent-rgb),.38)}
+        .art-tier-label:has(input:checked){border-color:var(--sf-accent);background:rgba(var(--sf-accent-rgb),.14)}
+        .art-tier-top{display:flex;align-items:center;justify-content:space-between;gap:.4rem;font-size:.86rem;font-weight:700;color:#fafafa}
+        .art-tier-cost{font-size:.76rem;font-weight:700;padding:.15rem .55rem;border-radius:999px;background:rgba(var(--sf-accent-rgb),.18);color:var(--sf-accent);white-space:nowrap}
+        .art-tier-sub{font-size:.74rem;color:#a1a1aa;line-height:1.35}
+        .art-aspect-row{display:flex;flex-wrap:wrap;gap:.45rem}
+        .art-aspect-btn{min-height:40px;padding:.4rem .8rem;border-radius:.8rem;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.11);color:#d4d4d8;font-size:.78rem;font-weight:600;cursor:pointer;transition:all .15s}
+        .art-aspect-btn[aria-pressed="true"]{background:var(--sf-accent);color:var(--sf-accent-on);border-color:var(--sf-accent)}
+
+        /* Dropzone референсов (152-ФЗ) */
+        .art-dropzone{border:1.5px dashed rgba(var(--sf-accent-rgb),.38);border-radius:1.1rem;padding:1rem;background:rgba(0,0,0,.28);text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+        .art-dropzone:hover,.art-dropzone.is-dragover{border-color:var(--sf-accent);background:rgba(var(--sf-accent-rgb),.08)}
+        .art-ref-previews{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:.65rem}
+        .art-ref-thumb{position:relative;width:64px;height:64px;border-radius:.75rem;overflow:hidden;border:1px solid rgba(255,255,255,.16);background:#18181b}
+        .art-ref-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+        .art-ref-remove{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:999px;border:none;background:rgba(0,0,0,.78);color:#fff;font-size:12px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+        .art-consent-box{display:flex;align-items:flex-start;gap:.65rem;margin-top:.7rem;padding:.75rem .9rem;border-radius:.95rem;background:rgba(var(--sf-accent-rgb),.08);border:1px solid rgba(var(--sf-accent-rgb),.26);cursor:pointer}
+        .art-consent-box.is-error{border-color:#f87171;background:rgba(239,68,68,.12)}
+        .art-native-check,.art-native-radio{accent-color:var(--sf-accent);width:1.1rem;height:1.1rem;flex-shrink:0;cursor:pointer}
+        @supports not (accent-color: var(--sf-accent)){
+            .art-native-check{position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;margin:-1px;padding:0;border:0;white-space:nowrap}
+            .art-native-check + span{position:relative;padding-left:1.7rem;display:inline-block}
+            .art-native-check + span::before{content:"";position:absolute;left:0;top:.1rem;width:1.15rem;height:1.15rem;border:2px solid #71717a;border-radius:4px;background:#09090b}
+            .art-native-check:checked + span::before{background:var(--sf-accent);border-color:var(--sf-accent)}
+            .art-native-check:checked + span::after{content:"✓";position:absolute;left:.22rem;top:0;font-size:.85rem;font-weight:700;color:var(--sf-accent-on)}
+            .art-native-check:focus-visible + span::before{outline:2px solid var(--sf-accent);outline-offset:2px}
+        }
+        .art-error-banner{padding:.7rem .95rem;border-radius:.9rem;background:rgba(239,68,68,.14);border:1px solid rgba(248,113,113,.5);color:#fecaca;font-size:.84rem;margin-bottom:1rem}
+        .art-free-badge{display:inline-flex;align-items:center;gap:.35rem;padding:.25rem .65rem;border-radius:999px;font-size:.74rem;font-weight:700;background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(16,185,129,.4)}
+
+        /* Галерея и превью результата */
+        .art-spotlight{border-radius:1.45rem;overflow:hidden;background:rgba(0,0,0,.4);border:1px solid rgba(var(--sf-accent-rgb),.32);margin-top:1.25rem}
+        .art-spotlight-media{position:relative;max-height:460px;background:#09090b;display:flex;align-items:center;justify-content:center}
+        .art-spotlight-media img{max-width:100%;max-height:460px;object-fit:contain;display:block}
+        .art-gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:.85rem}
+        .art-work-card{border-radius:1.15rem;overflow:hidden;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column}
+        .art-work-media{position:relative;aspect-ratio:1/1;background:#121216;overflow:hidden;display:flex;align-items:center;justify-content:center}
+        .art-work-media img{width:100%;height:100%;object-fit:cover;display:block}
+        .art-work-badge{position:absolute;top:.45rem;left:.45rem;padding:.18rem .5rem;border-radius:999px;font-size:.66rem;font-weight:700;background:rgba(0,0,0,.72);color:#fafafa;border:1px solid rgba(255,255,255,.15)}
+        .art-shimmer{width:100%;height:100%;background:linear-gradient(110deg,rgba(255,255,255,.03) 20%,rgba(var(--sf-accent-rgb),.18) 50%,rgba(255,255,255,.03) 80%);background-size:200% 100%;animation:art-shimmer-move 1.6s linear infinite}
+        @keyframes art-shimmer-move{to{background-position:-200% 0}}
+        @media(prefers-reduced-motion:reduce){.art-shimmer{animation:none}}
     </style>
 </head>
 <body class="text-zinc-200">
@@ -440,15 +527,19 @@
     </div>
     <nav class="header-nav justify-self-center order-3 md:order-none">
         <a href="#" data-nav="create" onclick="switchToView('create');return false;" class="header-nav-link active"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Студия</a>
+        <a href="#" data-nav="art" onclick="switchToView('art');return false;" class="header-nav-link"><i class="fa-solid fa-paintbrush mr-1"></i>Арт-студия</a>
         <a href="#" data-nav="library" onclick="switchToView('library');return false;" class="header-nav-link"><i class="fa-solid fa-tower-broadcast mr-1"></i>Фонотека</a>
         <a href="#" data-nav="explore" onclick="switchToView('explore');return false;" class="header-nav-link"><i class="fa-solid fa-trophy mr-1"></i>МузПлощадка</a>
         <a href="#" data-nav="profile" onclick="switchToView('profile');return false;" class="header-nav-link"><i class="fa-regular fa-user mr-1"></i>Профиль</a>
         <a href="#" data-nav="payment" onclick="switchToView('payment');return false;" class="header-nav-link"><i class="fa-regular fa-gem mr-1"></i>Пакеты</a>
     </nav>
-    <div class="flex items-center gap-3 justify-self-end order-2 md:order-none">
-        <div class="bg-white/5 px-4 py-2 rounded-3xl text-sm border border-white/10 cursor-pointer hover:border-yellow-400/30 transition" onclick="switchToView('payment')">
-            <i class="fa-solid fa-music text-yellow-400 mr-2"></i><span id="headerBalance">0 нот</span>
-        </div>
+    <div class="flex items-center gap-2 sm:gap-3 justify-self-end order-2 md:order-none">
+        <button type="button" class="bg-white/5 px-3 sm:px-3.5 py-2 rounded-3xl text-xs sm:text-sm border border-white/10 cursor-pointer hover:border-yellow-400/30 transition" onclick="switchToView('art')" title="Арт-студия: 1 нота = 20 кистей">
+            <i class="fa-solid fa-paintbrush text-yellow-400 mr-1.5"></i><span id="headerBrushes">0 кистей</span>
+        </button>
+        <button type="button" class="bg-white/5 px-3 sm:px-4 py-2 rounded-3xl text-xs sm:text-sm border border-white/10 cursor-pointer hover:border-yellow-400/30 transition" onclick="switchToView('payment')" title="Ноты для генерации песен и обмена на кисти">
+            <i class="fa-solid fa-music text-yellow-400 mr-1.5"></i><span id="headerBalance">0 нот</span>
+        </button>
         <div id="headerAvatar" class="w-8 h-8 bg-zinc-800 rounded-2xl flex items-center justify-center overflow-hidden cursor-pointer hover:ring-2 hover:ring-yellow-400/30 transition" onclick="switchToView('profile');return false;" title="Профиль">
             <i id="headerAvatarIcon" class="fa-regular fa-user text-yellow-300"></i>
             <img id="headerAvatarImg" class="w-full h-full object-cover hidden" alt="">
@@ -677,6 +768,142 @@
         <div id="explorePagination" class="lib-pagination hidden"></div>
     </div>
 
+    <!-- АРТ-СТУДИЯ -->
+    <div id="artPanel" class="hidden">
+        <div class="art-hero">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span class="art-hero-badge"><i class="fa-solid fa-paintbrush"></i> Арт-студия</span>
+                <div class="art-mode-toggle" role="group" aria-label="Режим настройки">
+                    <button type="button" id="artModeSimpleBtn" class="art-mode-btn" aria-pressed="true">Простой</button>
+                    <button type="button" id="artModeAdvancedBtn" class="art-mode-btn" aria-pressed="false">Расширенный</button>
+                </div>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-title font-bold text-white leading-tight">Обложки, открытки и визуальные истории</h2>
+            <p class="text-sm text-zinc-300 mt-1.5 max-w-xl leading-relaxed">Выберите повод или опишите замысел своими словами — AI-арт-директор соберёт свет, композицию и аккуратные надписи на русском.</p>
+            <div class="art-wallet-bar">
+                <span class="art-wallet-pill"><i class="fa-solid fa-paintbrush text-yellow-400"></i> Баланс: <strong id="artBrushesCount">0 кистей</strong></span>
+                <span class="art-wallet-pill text-zinc-400">· <i class="fa-solid fa-music text-yellow-400"></i> <strong id="artNotesCount">0 нот</strong></span>
+                <div class="art-exchange-inline">
+                    <button type="button" id="artExchangeOneBtn" class="art-exchange-btn">
+                        <i class="fa-solid fa-arrows-rotate"></i> Обменять 1 ноту → 20 кистей
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="glass-panel p-5 sm:p-6">
+            <div class="art-tablist" role="tablist" aria-label="Направление Арт-студии">
+                <button type="button" id="artTabCover" role="tab" class="art-tab-btn" aria-selected="true" data-art-kind="song_cover">
+                    <i class="fa-solid fa-compact-disc"></i><span>Обложка к песне</span>
+                </button>
+                <button type="button" id="artTabCard" role="tab" class="art-tab-btn" aria-selected="false" data-art-kind="gift_card">
+                    <i class="fa-solid fa-gift"></i><span>Открытка-подарок</span>
+                </button>
+                <button type="button" id="artTabGeneral" role="tab" class="art-tab-btn" aria-selected="false" data-art-kind="general">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i><span>Свободный холст</span>
+                </button>
+            </div>
+
+            <div id="artErrorSummary" class="art-error-banner hidden" role="alert" aria-live="polite" tabindex="-1"></div>
+
+            <form id="artStudioForm" novalidate>
+                <div id="artSongBindWrap" class="art-field">
+                    <label for="artSongSelect" class="art-label">Выкупленная песня для обложки</label>
+                    <select id="artSongSelect" name="generation_id" class="art-control">
+                        <option value="">Выберите песню из фонотеки</option>
+                    </select>
+                    <div id="artSongFreeStatus" class="mt-2"></div>
+                    <span class="art-hint">Для каждой выкупленной песни 1-я обложка в качестве 1K создаётся бесплатно (для демо-треков обложки закрыты).</span>
+                </div>
+
+                <div class="art-field">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="art-label mb-0">Визуальный шаблон</span>
+                        <button type="button" id="artTemplateClearBtn" class="text-xs text-zinc-400 hover:text-yellow-400 transition hidden">Сбросить шаблон</button>
+                    </div>
+                    <div id="artTemplatesGrid" class="art-templates-grid"></div>
+                </div>
+
+                <div class="art-field">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <label for="artPromptInput" class="art-label mb-0">Опишите идею изображения <span aria-hidden="true">*</span></label>
+                        <button type="button" id="artPromptInspireBtn" class="text-xs text-yellow-400 hover:underline">Подставить пример</button>
+                    </div>
+                    <textarea id="artPromptInput" name="prompt" maxlength="4000" class="art-control" placeholder="Например: уютная зимняя улица в огнях гирлянд, двое держат горячий какао, тёплое киноосвещение" aria-describedby="artPromptHelp"></textarea>
+                    <span id="artPromptHelp" class="art-hint">Достаточно 1–2 предложений. Можно описать сюжет, настроение, цвета или стиль.</span>
+                </div>
+
+                <div class="art-field">
+                    <label for="artCardTextInput" class="art-label">Надпись на изображении (необязательно)</label>
+                    <input id="artCardTextInput" name="card_text" type="text" maxlength="300" class="art-control" placeholder="Например: С Днём Рождения, Мама! или название песни">
+                    <span class="art-hint">Если текст указан, арт-директор попросит модель аккуратно вписать русскую надпись в кадр.</span>
+                </div>
+
+                <div class="art-field">
+                    <label for="artRefsInput" class="art-label">Фото-референсы (до 10 фото, по желанию)</label>
+                    <div id="artDropzone" class="art-dropzone" tabindex="0" role="button" aria-label="Выбрать или перетащить фото-референсы">
+                        <div class="text-sm text-zinc-200 font-medium"><i class="fa-solid fa-images text-yellow-400 mr-2"></i>Прикрепить своё фото (до 10 шт., JPEG / PNG / WEBP)</div>
+                        <div class="text-xs text-zinc-500 mt-1">Нажмите или перетащите сюда. Без доплаты за количество референсов.</div>
+                        <input id="artRefsInput" name="references" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden">
+                    </div>
+                    <div id="artRefPreviews" class="art-ref-previews hidden"></div>
+                    <label id="artRefConsentLabel" for="artRefConsentCheckbox" class="art-consent-box hidden">
+                        <input id="artRefConsentCheckbox" name="reference_consent" type="checkbox" class="art-native-check mt-0.5">
+                        <span class="text-xs text-zinc-300 leading-relaxed">Подтверждаю, что имею право использовать загруженные фото; они применяются только для этой генерации и сразу удаляются после завершения (152-ФЗ).</span>
+                    </label>
+                </div>
+
+                <div id="artAdvancedWrap" class="hidden border-t border-white/10 pt-4 mt-4">
+                    <fieldset class="art-field border-0 p-0 m-0">
+                        <legend class="art-label mb-2">Качество и формат результата</legend>
+                        <div id="artTiersGrid" class="art-tiers-grid"></div>
+                    </fieldset>
+
+                    <div class="art-field">
+                        <span class="art-label">Соотношение сторон</span>
+                        <div id="artAspectRow" class="art-aspect-row" role="group" aria-label="Соотношение сторон"></div>
+                    </div>
+
+                    <div id="artFormatWrap" class="art-field">
+                        <label for="artFormatSelect" class="art-label">Формат файла</label>
+                        <select id="artFormatSelect" name="output_format" class="art-control">
+                            <option value="original">Оригинал (оптимально)</option>
+                            <option value="png">PNG (без потерь)</option>
+                            <option value="jpeg">JPEG (лёгкий)</option>
+                            <option value="webp">WebP (современный)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="pt-2">
+                    <button type="submit" id="artGenerateBtn" class="w-full upgrade-btn py-4 rounded-2xl flex items-center justify-center gap-2 text-base sm:text-lg shadow-2xl shadow-yellow-500/20">
+                        <i class="fa-solid fa-paintbrush"></i>
+                        <span id="artGenerateBtnText">Создать за 2 кисти</span>
+                    </button>
+                    <p id="artFooterHint" class="text-xs text-zinc-500 mt-2.5 text-center">При сбое или отказе генерации Кисти и бесплатная обложка автоматически возвращаются.</p>
+                </div>
+            </form>
+
+            <div id="artGeneratingCard" class="hidden mt-5 rounded-2xl border border-yellow-400/30 bg-black/45 p-5 text-center" role="status" aria-live="polite">
+                <div class="w-16 h-16 mx-auto mb-3 rounded-2xl overflow-hidden border border-white/10"><div class="art-shimmer"></div></div>
+                <div id="artGeneratingTitle" class="font-semibold text-base text-white">Арт-директор и модель работают над кадром…</div>
+                <div id="artGeneratingSub" class="text-xs text-zinc-400 mt-1">Обычно 15–40 секунд. Можете не закрывать вкладку — результат появится здесь автоматически.</div>
+            </div>
+
+            <div id="artSpotlightCard" class="art-spotlight hidden"></div>
+        </div>
+
+        <div class="glass-panel p-5 sm:p-6 mt-6">
+            <div class="flex items-center justify-between gap-2 mb-4">
+                <h3 class="text-lg font-title font-semibold">Мои арт-работы</h3>
+                <button type="button" id="artRefreshGalleryBtn" class="text-xs text-zinc-400 hover:text-yellow-400 transition"><i class="fa-solid fa-arrows-rotate mr-1"></i>Обновить</button>
+            </div>
+            <div id="artGalleryGrid" class="art-gallery-grid">
+                <div class="text-sm text-zinc-500 col-span-full py-6 text-center">Здесь появятся ваши обложки, открытки и иллюстрации.</div>
+            </div>
+        </div>
+    </div>
+
     <!-- ПРОФИЛЬ -->
     <div id="profilePanel" class="hidden">
         <div class="glass-panel p-6 text-center max-w-md mx-auto">
@@ -713,10 +940,22 @@
                 <div id="profileThemeGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
                 <div id="profileThemeMsg" class="text-xs text-zinc-500 min-h-[1rem] mt-2"></div>
             </div>
-            <div class="text-4xl font-bold text-yellow-400" id="profileBalance">0</div>
-            <div class="text-zinc-400 mb-1">нот на балансе</div>
-            <div class="text-xs text-zinc-600 mb-6">1 пробная генерация на аккаунт • дальше 1 нота = 1 песня (2 варианта в фонотеку)</div>
-            <button id="profileTopupBtn" class="w-full bg-yellow-400 text-black py-4 rounded-2xl font-semibold mb-3"><i class="fa-solid fa-music mr-2"></i>Купить ноты</button>
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <div class="bg-black/35 border border-white/10 rounded-2xl p-4">
+                    <div class="text-3xl font-bold text-yellow-400" id="profileBalance">0</div>
+                    <div class="text-xs text-zinc-400 mt-1">нот на балансе</div>
+                </div>
+                <div class="bg-black/35 border border-white/10 rounded-2xl p-4">
+                    <div class="text-3xl font-bold text-yellow-400" id="profileBrushes">0</div>
+                    <div class="text-xs text-zinc-400 mt-1">кистей для арта</div>
+                </div>
+            </div>
+            <div class="text-xs text-zinc-600 mb-4">1 нота = 1 песня (2 варианта) · 1 нота = 20 кистей (10 обложек 1K или открыток)</div>
+            <button id="profileTopupBtn" class="w-full bg-yellow-400 text-black py-4 rounded-2xl font-semibold mb-2.5"><i class="fa-solid fa-music mr-2"></i>Купить ноты</button>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
+                <button type="button" id="profileExchangeBtn" class="w-full bg-white/5 hover:bg-white/10 border border-yellow-400/25 py-3 rounded-2xl text-xs font-semibold text-yellow-400 transition"><i class="fa-solid fa-arrows-rotate mr-1.5"></i>Обменять 1 ноту → 20 кистей</button>
+                <button type="button" onclick="switchToView('art')" class="w-full bg-white/5 hover:bg-white/10 border border-white/10 py-3 rounded-2xl text-xs font-semibold text-zinc-200 transition"><i class="fa-solid fa-paintbrush mr-1.5 text-yellow-400"></i>Открыть Арт-студию</button>
+            </div>
             <button type="button" onclick="switchToView('legal')" class="w-full lg:hidden bg-white/5 hover:bg-white/10 border border-white/10 py-3 rounded-2xl text-sm text-zinc-400 mb-4 transition"><i class="fa-regular fa-file-lines mr-2"></i>Инфо и FAQ</button>
 
             <!-- Реферальная программа -->
@@ -1323,7 +1562,7 @@
 
 <script>
 // ===== ДАННЫЕ ПОЛЬЗОВАТЕЛЯ =====
-var user={balance:0,tracks:[]};
+var user={balance:0,brushes:0,tracks:[]};
 var session={loggedIn:false,user:null,guestRemaining:0,guestLimit:1,history:[],serverLibrary:[],exploreTracks:[],paymentProvider:'stub',messengerBrief:''};
 var fetchOpts={credentials:'include'};
 var libraryTab='library';var LIBRARY_PAGE_SIZE=9;var libraryPage=0;var historyPage=0;var explorePage=0;var pendingMaxOpen='';var studioHeartbeatTimer=null;
@@ -1397,9 +1636,11 @@ function initProfileThemes(){renderThemePicker();updateThemeHint();}
 function saveData(){if(session.loggedIn)return;localStorage.setItem('создайсвоюпесню_user',JSON.stringify({balance:user.balance,tracks:user.tracks}));updateBalanceUI();}
 function loadLocalData(){try{var raw=localStorage.getItem('создайсвоюпесню_user');if(raw){var d=JSON.parse(raw);user.balance=d.balance!=null?d.balance:0;user.tracks=d.tracks||[];}}catch(e){}}
 function getBalance(){return session.loggedIn&&session.user?session.user.balance:0;}
+function getBrushes(){return session.loggedIn&&session.user?Number(session.user.brushes||0):0;}
+function brushesWord(n){var a=Math.abs(Number(n)||0);var m100=a%100,m10=a%10;if(m100>=11&&m100<=14)return a+' кистей';if(m10===1)return a+' кисть';if(m10>=2&&m10<=4)return a+' кисти';return a+' кистей';}
 function updateStudioTrialHints(){var gate=canStartSongGeneration();var trial=session.loggedIn&&session.guestRemaining>0;var paid=session.loggedIn&&session.guestRemaining<=0&&getBalance()>=1;var guest=!session.loggedIn;var prodHint=document.getElementById('producerCreateHint');if(prodHint){if(guest)prodHint.textContent='Остался быстрый вход — и услышишь первую демо-версию своей идеи';else if(trial)prodHint.textContent='⚡ Отрывок 1:30 бесплатно • полная песня около 4 минут • 1 нота';else if(paid)prodHint.textContent='⚡ 1 нота при создании • 2 полных варианта в фонотеке';else prodHint.textContent='';prodHint.classList.toggle('hidden',!guest&&!trial&&!paid);}var badge=document.getElementById('step3TrialBadge');if(badge)badge.classList.toggle('hidden',!trial);var hint=document.getElementById('step3Hint');if(hint){if(guest)hint.textContent='Нажмите «Создать песню» — быстрый вход и первая демо-версия твоей идеи.';else if(trial)hint.textContent='Студия создаст 2 полные песни. Сразу можно послушать отрывок 1:30. Целиком в фонотеку — 1 нота.';else if(paid)hint.textContent='Нота списывается при создании — оба варианта сразу попадут в фонотеку.';else if(gate==='payment')hint.textContent='Купите ноты, чтобы создать новую песню.';else hint.textContent='';hint.classList.toggle('hidden',!guest&&!trial&&!paid&&gate!=='payment');}var footer=document.getElementById('step3FooterHint');if(footer){if(trial)footer.textContent='⚡ Два варианта: отрывок 1:30, полная песня около 4 минут';else if(paid)footer.textContent='⚡ Два варианта — выбери лучший';else footer.textContent='';footer.classList.toggle('hidden',!trial&&!paid);}}
 function updateStudioGenerateButtons(){['createSongBtn','createDemoBtn','generateTextBtn','regenLyricsBtn'].forEach(function(id){var btn=document.getElementById(id);if(!btn)return;btn.disabled=false;btn.classList.remove('opacity-50','cursor-not-allowed');btn.removeAttribute('title');});updateStudioTrialHints();refreshOwnLyricsGuard();}
-function updateBalanceUI(){var b=getBalance(),t=notesWord(b);var hb=document.getElementById('headerBalance');if(hb)hb.textContent=t;var pb=document.getElementById('profileBalance');if(pb)pb.textContent=b;updateModalCreditsBalance();updateProfileAuthUI();updateStudioGenerateButtons();}
+function updateBalanceUI(){var b=getBalance(),br=getBrushes(),t=notesWord(b),bt=brushesWord(br);var hb=document.getElementById('headerBalance');if(hb)hb.textContent=t;var hbr=document.getElementById('headerBrushes');if(hbr)hbr.textContent=bt;var pb=document.getElementById('profileBalance');if(pb)pb.textContent=b;var pbr=document.getElementById('profileBrushes');if(pbr)pbr.textContent=br;if(typeof syncArtWalletUI==='function')syncArtWalletUI();updateModalCreditsBalance();updateProfileAuthUI();updateStudioGenerateButtons();}
 function updateAvatarUI(){var url=session.loggedIn&&session.user?session.user.avatar_url:'';var pImg=document.getElementById('profileAvatarImg');var pFb=document.getElementById('profileAvatarFallback');var hImg=document.getElementById('headerAvatarImg');var hIcon=document.getElementById('headerAvatarIcon');if(url){if(pImg){pImg.src=url;pImg.classList.remove('hidden');}if(pFb)pFb.classList.add('hidden');if(hImg){hImg.src=url;hImg.classList.remove('hidden');}if(hIcon)hIcon.classList.add('hidden');}else{if(pImg){pImg.removeAttribute('src');pImg.classList.add('hidden');}if(pFb)pFb.classList.remove('hidden');if(hImg){hImg.removeAttribute('src');hImg.classList.add('hidden');}if(hIcon)hIcon.classList.remove('hidden');}}
 function updateProfileAuthUI(){var guestBlock=document.getElementById('profileGuestBlock');var userBlock=document.getElementById('profileUserBlock');var guestText=document.getElementById('guestLimitText');var userTrial=document.getElementById('userTrialHint');if(session.loggedIn&&session.user){if(guestBlock)guestBlock.classList.add('hidden');if(userBlock)userBlock.classList.remove('hidden');var dn=document.getElementById('profileDisplayName');var em=document.getElementById('profileEmail');var ni=document.getElementById('profileNameInput');if(dn)dn.textContent=session.user.display_name||'Пользователь';if(em)em.textContent=session.user.email||'';if(ni&&document.activeElement!==ni)ni.value=session.user.display_name||'';if(userTrial){if(session.guestRemaining>0)userTrial.textContent='Пробная генерация: '+session.guestRemaining+' из '+session.guestLimit+'. Дальше — 1 нота за песню.';else userTrial.textContent='Пробная использована. Новая песня — 1 нота (списывается при создании, оба варианта в фонотеке).';}updateAvatarUI();}else{if(guestBlock)guestBlock.classList.remove('hidden');if(userBlock)userBlock.classList.add('hidden');if(guestText)guestText.textContent='Остался один шаг: быстрый вход через Telegram, VK, Макс или email. Подарок новичкам — первая демо-версия твоей идеи.';if(userTrial)userTrial.textContent='';updateAvatarUI();}updateThemeHint();renderThemePicker();}
 async function saveProfileName(){if(!session.loggedIn){openAuthModal();return;}var input=document.getElementById('profileNameInput');var msg=document.getElementById('profileSettingsMsg');var btn=document.getElementById('profileNameSaveBtn');var name=(input?input.value:'').trim();if(name.length<2){if(msg){msg.textContent='Ник — от 2 до 40 символов';msg.className='text-xs text-red-400';}return;}if(btn){btn.disabled=true;btn.textContent='...';}try{var res=await fetch('/api/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({display_name:name}),...fetchOpts});var data=await res.json().catch(function(){return{};});if(!res.ok){if(msg){msg.textContent=data.detail||(res.status===409?'Этот ник уже занят':'Не удалось сохранить');msg.className='text-xs text-red-400';}return;}if(data.user){session.user=data.user;updateProfileAuthUI();}if(msg){msg.textContent='Ник сохранён';msg.className='text-xs text-emerald-400';}showToast('Профиль обновлён');}catch(e){if(msg){msg.textContent='Ошибка сети';msg.className='text-xs text-red-400';}}finally{if(btn){btn.disabled=false;btn.textContent='Сохранить';}}}
@@ -1590,7 +1831,7 @@ function applyMessengerOwnLyrics(fromBot){
   updateIdeaFieldUI();
   updateStudioGenerateButtons();
 }
-async function fetchMe(){try{var res=await fetch(apiMeUrl(),fetchOpts);if(!res.ok)return;var data=await res.json();session.loggedIn=!!data.logged_in;session.guestRemaining=data.guest_remaining!=null?data.guest_remaining:0;session.guestLimit=data.guest_limit||1;session.paymentProvider=data.payment_provider||'stub';session.messengerBrief=data.messenger_brief||'';session.messengerOwnLyrics=data.messenger_own_lyrics||'';session.messengerGenre=data.messenger_genre||'';session.messengerMood=data.messenger_mood||'';session.messengerVoice=data.messenger_voice||'';if(session.messengerBrief){var inp=document.getElementById('ideaInput');if(inp&&!inp.value.trim())inp.value=session.messengerBrief;if(!currentIdea)currentIdea=session.messengerBrief;}if(data.user){session.user=data.user;user.balance=data.user.balance;syncThemeFromSession();}else{session.user=null;loadLocalData();applyTheme(getStoredTheme());updateThemeHint();}updateBalanceUI();maybeOpenNicknameModal();}catch(e){loadLocalData();applyTheme(getStoredTheme());updateBalanceUI();}}
+async function fetchMe(){try{var res=await fetch(apiMeUrl(),fetchOpts);if(!res.ok)return;var data=await res.json();session.loggedIn=!!data.logged_in;session.guestRemaining=data.guest_remaining!=null?data.guest_remaining:0;session.guestLimit=data.guest_limit||1;session.paymentProvider=data.payment_provider||'stub';session.messengerBrief=data.messenger_brief||'';session.messengerOwnLyrics=data.messenger_own_lyrics||'';session.messengerGenre=data.messenger_genre||'';session.messengerMood=data.messenger_mood||'';session.messengerVoice=data.messenger_voice||'';if(session.messengerBrief){var inp=document.getElementById('ideaInput');if(inp&&!inp.value.trim())inp.value=session.messengerBrief;if(!currentIdea)currentIdea=session.messengerBrief;}if(data.user){session.user=data.user;user.balance=data.user.balance;user.brushes=data.user.brushes||0;syncThemeFromSession();}else{session.user=null;user.brushes=0;loadLocalData();applyTheme(getStoredTheme());updateThemeHint();}updateBalanceUI();maybeOpenNicknameModal();}catch(e){loadLocalData();applyTheme(getStoredTheme());updateBalanceUI();}}
 async function fetchHistory(){if(!session.loggedIn){session.history=[];return;}try{var res=await fetch('/api/history',fetchOpts);if(res.ok)session.history=await res.json();else session.history=[];}catch(e){session.history=[];}}
 async function fetchServerLibrary(){if(!session.loggedIn){session.serverLibrary=[];return;}try{var res=await fetch('/api/library',fetchOpts);if(res.ok)session.serverLibrary=await res.json();else session.serverLibrary=[];}catch(e){session.serverLibrary=[];}}
 async function fetchExploreTracks(limit){limit=limit||50;try{var res=await fetch('/api/explore?limit='+limit,fetchOpts);if(res.ok)session.exploreTracks=await res.json();else session.exploreTracks=[];}catch(e){session.exploreTracks=[];}bindPlayerDefaultFromChart();}
@@ -1625,9 +1866,9 @@ function apiErrorDetail(data,fallback){if(!data)return fallback||'Произош
 async function requestAuthEmailCode(opts){opts=opts||{};var email=document.getElementById('authEmailInput').value.trim();if(!email){showToast('Введите email');return false;}if(!isAuthConsentGiven()){showToast('Отметьте согласие с документами');return false;}var resendBtn=document.getElementById('authResendCodeBtn');var mainBtn=document.getElementById('authEmailSubmitBtn');var prevMain=mainBtn?mainBtn.textContent:'';if(opts.resend){if(authResendLeft>0)return false;if(resendBtn){resendBtn.disabled=true;resendBtn.textContent='Отправляем...';}}else if(mainBtn){mainBtn.disabled=true;mainBtn.textContent='Отправляем...';}try{var res=await fetch('/api/auth/email/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email}),...fetchOpts});var data=await res.json().catch(function(){return{};});if(!res.ok){showToast(apiErrorDetail(data,'Не удалось отправить код'));return false;}authEmailStep='verify';document.getElementById('authCodeBlock').classList.remove('hidden');if(mainBtn)mainBtn.textContent='Войти';var hint=document.getElementById('authDevCodeHint');if(data.dev_code&&hint){hint.textContent='Ваш код: '+data.dev_code+' (на почту пока не приходит)';hint.classList.remove('hidden');}else if(hint&&!data.dev_code){hint.textContent='';hint.classList.add('hidden');}startAuthResendCooldown();showToast(data.message||(opts.resend?'Новый код отправлен':'Код отправлен на email'));return true;}catch(e){showToast('Ошибка сети — попробуйте снова');return false;}finally{if(mainBtn){mainBtn.disabled=false;if(authEmailStep==='request')mainBtn.textContent=prevMain||'Получить код';else mainBtn.textContent='Войти';updateAuthButtonsState();}if(opts.resend&&authResendLeft<=0)updateAuthResendBtn();}}
 async function resendAuthEmailCode(){if(authEmailStep!=='verify')return;if(authResendLeft>0)return;await requestAuthEmailCode({resend:true});}
 async function submitAuthEmail(){if(!isAuthConsentGiven()){showToast('Отметьте оба согласия с документами');return;}var email=document.getElementById('authEmailInput').value.trim();if(!email){showToast('Введите email');return;}if(authEmailStep==='request'){await requestAuthEmailCode();return;}var code=document.getElementById('authCodeInput').value.trim();if(!code){showToast('Введите код из письма');return;}var vres=await fetch('/api/auth/email/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email,code:code,consent_accepted:isAuthConsentGiven()}),...fetchOpts});var vdata=await vres.json().catch(function(){return{};});if(!vres.ok){showToast(apiErrorDetail(vdata,'Неверный код'));return;}closeAuthModal();await loadData();renderHomeExplore();showToast('Вы вошли в аккаунт');await resumePendingClaim({autoPurchase:true});}
-async function logoutUser(){await fetch('/api/auth/logout',{method:'POST',...fetchOpts});session.loggedIn=false;session.user=null;user.balance=0;try{var raw=localStorage.getItem('создайсвоюпесню_user');if(raw){var d=JSON.parse(raw);d.balance=0;localStorage.setItem('создайсвоюпесню_user',JSON.stringify(d));}}catch(e){}await fetchMe();renderLibrary();renderHistory();updateBalanceUI();showToast('Вы вышли из аккаунта');}
+async function logoutUser(){await fetch('/api/auth/logout',{method:'POST',...fetchOpts});session.loggedIn=false;session.user=null;user.balance=0;user.brushes=0;try{var raw=localStorage.getItem('создайсвоюпесню_user');if(raw){var d=JSON.parse(raw);d.balance=0;localStorage.setItem('создайсвоюпесню_user',JSON.stringify(d));}}catch(e){}await fetchMe();renderLibrary();renderHistory();updateBalanceUI();showToast('Вы вышли из аккаунта');}
 function switchLibraryTab(tab){libraryTab=tab==='history'?'history':'library';if(libraryTab==='library')libraryPage=0;else historyPage=0;document.getElementById('libTabLibrary').classList.toggle('active',libraryTab==='library');document.getElementById('libTabHistory').classList.toggle('active',libraryTab==='history');document.getElementById('libraryTabContent').classList.toggle('hidden',libraryTab!=='library');document.getElementById('historyTabContent').classList.toggle('hidden',libraryTab!=='history');if(libraryTab==='history'){fetchHistory().then(renderHistory);}else renderLibrary();}
-function switchToView(view){['create','library','explore','profile','payment','legal'].forEach(function(v){var el=document.getElementById(v+'Panel');if(el)el.classList.add('hidden');});var vp=document.getElementById(view+'Panel');if(vp)vp.classList.remove('hidden');var hero=document.getElementById('mainHero');if(hero)hero.classList.toggle('hidden',view!=='create');if(view==='create'){resetStaleGeneratingUI();renderStudioDemos();}else{var studioDemoBox=document.getElementById('studioDemos');if(studioDemoBox)studioDemoBox.classList.add('hidden');}if(view==='library'){if(libraryTab==='history')fetchHistory().then(renderHistory);else renderLibrary();}if(view==='explore')fetchExploreTracks().then(function(){renderExplore();});if(view==='profile')updateBalanceUI();if(view==='payment'){renderPackets();updatePaymentReturnBtn();}try{window.scrollTo(0,0);}catch(e){}document.querySelectorAll('.bottom-nav a').forEach(function(a){a.classList.remove('active-nav');});var al=document.querySelector('.bottom-nav a[data-nav="'+view+'"]');if(al)al.classList.add('active-nav');document.querySelectorAll('.header-nav-link').forEach(function(a){a.classList.remove('active');});var hl=document.querySelector('.header-nav a[data-nav="'+view+'"]');if(hl)hl.classList.add('active');}
+function switchToView(view,opts){opts=opts||{};['create','art','library','explore','profile','payment','legal'].forEach(function(v){var el=document.getElementById(v+'Panel');if(el)el.classList.add('hidden');});var vp=document.getElementById(view+'Panel');if(vp)vp.classList.remove('hidden');var hero=document.getElementById('mainHero');if(hero)hero.classList.toggle('hidden',view!=='create');if(view==='create'){resetStaleGeneratingUI();renderStudioDemos();}else{var studioDemoBox=document.getElementById('studioDemos');if(studioDemoBox)studioDemoBox.classList.add('hidden');}if(view==='art'&&typeof enterArtStudio==='function')enterArtStudio(opts);if(view==='library'){if(libraryTab==='history')fetchHistory().then(renderHistory);else renderLibrary();}if(view==='explore')fetchExploreTracks().then(function(){renderExplore();});if(view==='profile')updateBalanceUI();if(view==='payment'){renderPackets();updatePaymentReturnBtn();}try{window.scrollTo(0,0);}catch(e){}document.querySelectorAll('.bottom-nav a').forEach(function(a){a.classList.remove('active-nav');});var al=document.querySelector('.bottom-nav a[data-nav="'+view+'"]');if(al)al.classList.add('active-nav');document.querySelectorAll('.header-nav-link').forEach(function(a){a.classList.remove('active');});var hl=document.querySelector('.header-nav a[data-nav="'+view+'"]');if(hl)hl.classList.add('active');}
 function applyServerBalance(bal){if(bal==null||bal===undefined)return;if(session.loggedIn&&session.user)session.user.balance=bal;updateBalanceUI();}
 function handleGuestLimitError(detail,opts){opts=opts||{};var msg=detail||'Войдите в аккаунт, чтобы продолжить';if(/нот|Купите|Пробная генерация уже/i.test(msg)){if(session.loggedIn)openCreditPurchaseModal();else openAuthModal('studio');}else{openAuthModal('studio');}if(!opts.noThrow)throw new Error(msg);return msg;}
 function canStartSongGeneration(){if(!session.loggedIn)return'auth';if(session.guestRemaining>0)return'ok';if(getBalance()>=1)return'ok';return'payment';}
@@ -1904,7 +2145,7 @@ markSongCreationStart();
 
 var startRes;try{startRes=await fetch('/api/music/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({production_id:(currentProduction&&currentProduction.production_id)||'',lyrics:lyrics,style:style,title:(preparedOwn&&preparedOwn.title)||(currentProduction&&currentProduction.title)||(idea||'').slice(0,40),idea:idea,plan:(currentProduction&&currentProduction.plan)||null,use_own_voice:false}),...fetchOpts});}catch(netErr){hideGenerating(function(){showGenerationError('Пропало соединение с интернетом. Проверьте сеть и попробуйте снова.');},{success:false});throw netErr;}if(!startRes.ok){var serr=await startRes.json().catch(function(){return{}});var smsg=serr.detail||'Не удалось запустить генерацию';if(startRes.status===403){hideGenerating(null,{success:false});handleGuestLimitError(smsg,{noThrow:true});await fetchMe();throw new Error(smsg);}hideGenerating(function(){showGenerationError(smsg);},{success:false});await fetchMe();throw new Error(smsg);}var startData=await startRes.json();currentGenerationMode=startData.generation_mode||'';if(currentProduction&&startData.production_id)currentProduction.production_id=startData.production_id;applyServerBalance(startData.balance);currentTaskId=startData.task_id;await fetchMe();genApiPhase='polling';setGeneratingStatus('Создаём твой лучший трек...','Обычно примерно 3–5 минут. Не закрывайте страницу.');var result=await finalizeMusicPoll(currentTaskId,function(st,n){var hint=st.progress_hint||'Создаём твой лучший трек...';if(hint==='Готово!')hint='Финальная обработка...';setGeneratingStatus(hint,pollTickSub(n));});if(!result.ok){hideGenerating(function(){showGenerationError(result.error||'Не удалось создать песню',{timeout:/Превышено время/i.test(result.error||'')});},{success:false});throw new Error(result.error||'Не удалось создать песню');}var tracks=result.data.tracks;var prodId=startData.production_id||result.data.production_id;var flags=resolveResultFlags(result.data,{generation_mode:startData.generation_mode});var purchased=flags.purchased;var prepaid=flags.prepaid;var urls=tracksToListenUrls(tracks,prodId,purchased,prepaid);if(urls.length===1)urls.push(urls[0]);hideGenerating(function(){showResultModal({title:(currentProduction&&currentProduction.title)||idea.slice(0,40),production_id:prodId,showLyrics:!instrumentalMode,purchased:purchased,prepaid:prepaid},urls,tracks);},{success:true});}catch(e){console.error(e);hideGenerating(null,{success:false});}btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-wand-magic-sparkles"></i> Создать песню';}
 
-function libraryTrackCardHtml(t){var variantBadge=t.variant?' <span class="text-yellow-400/80">• вариант '+escHtml(t.variant)+'</span>':'';var pubBadge=t.publishedAt?'<span class="lib-published-badge">В ленте</span>':'';var publishLabel=t.publishedAt?'Снять с публикации':'Опубликовать';var publishIcon=t.publishedAt?'fa-eye-slash':'fa-globe';var menu='';if(t.server){var giftBtn='<button type="button" class="lib-menu-gift" data-id="'+t.id+'" data-title="'+escHtml(t.title)+'"><i class="fa-solid fa-gift w-4"></i>Отправить как подарок</button>';var shareBtn=t.publishedAt?'<button type="button" class="lib-menu-share" data-id="'+t.id+'" data-title="'+escHtml(t.title)+'"><i class="fa-solid fa-share-nodes w-4"></i>Поделиться</button>':'';menu='<button type="button" class="lib-menu-download" data-id="'+t.id+'" data-server="1"><i class="fa-solid fa-download w-4"></i>Скачать</button>'+giftBtn+'<button type="button" class="lib-menu-publish" data-id="'+t.id+'" data-published="'+(t.publishedAt?'1':'0')+'"><i class="fa-solid '+publishIcon+' w-4"></i>'+publishLabel+'</button>'+shareBtn+'<button type="button" class="lib-menu-lyrics" data-id="'+t.id+'" data-server="1"><i class="fa-regular fa-file-lines w-4"></i>Текст песни</button><button type="button" class="lib-menu-delete danger" data-id="'+t.id+'" data-server="1"><i class="fa-regular fa-trash-can w-4"></i>Удалить</button>';}else{menu='<button type="button" class="lib-menu-download" data-id="'+t.id+'" data-server="0"><i class="fa-solid fa-download w-4"></i>Скачать</button><button type="button" class="lib-menu-lyrics" data-id="'+t.id+'" data-server="0"><i class="fa-regular fa-file-lines w-4"></i>Текст песни</button><button type="button" class="lib-menu-delete danger" data-id="'+t.id+'" data-server="0"><i class="fa-regular fa-trash-can w-4"></i>Удалить</button>';}return'<div class="lib-track-card glass-panel"><div class="lib-track-cover">'+pubBadge+'<img src="'+escHtml(t.cover)+'"'+COVER_ONERROR+' alt="'+escHtml(t.title)+'" loading="lazy"><span class="lib-track-duration">'+escHtml(t.duration)+'</span></div><div class="p-3"><div class="font-medium text-sm truncate leading-tight mb-1" title="'+escHtml(t.title)+'">'+escHtml(t.title)+'</div><div class="text-xs text-zinc-500 mb-3 truncate">'+escHtml(t.genre||'')+variantBadge+'</div><div class="lib-track-actions"><button data-id="'+t.id+'" data-server="'+(t.server?'1':'0')+'" class="lib-play-btn bg-white/10 hover:bg-white/20 transition"><i class="fa-solid fa-play mr-1"></i>Слушать</button><div class="lib-more-wrap"><button type="button" class="lib-more-btn bg-white/10 hover:bg-white/20 transition" title="Ещё"><i class="fa-solid fa-ellipsis"></i></button><div class="lib-more-menu">'+menu+'</div></div></div></div></div>';}
+function libraryTrackCardHtml(t){var variantBadge=t.variant?' <span class="text-yellow-400/80">• вариант '+escHtml(t.variant)+'</span>':'';var pubBadge=t.publishedAt?'<span class="lib-published-badge">В ленте</span>':'';var publishLabel=t.publishedAt?'Снять с публикации':'Опубликовать';var publishIcon=t.publishedAt?'fa-eye-slash':'fa-globe';var menu='';if(t.server){var coverBtn=t.generationId?'<button type="button" class="lib-menu-cover" data-gen-id="'+escHtml(t.generationId)+'" data-title="'+escHtml(t.title)+'"><i class="fa-solid fa-palette w-4"></i>Своя обложка</button>':'';var giftBtn='<button type="button" class="lib-menu-gift" data-id="'+t.id+'" data-title="'+escHtml(t.title)+'"><i class="fa-solid fa-gift w-4"></i>Отправить как подарок</button>';var shareBtn=t.publishedAt?'<button type="button" class="lib-menu-share" data-id="'+t.id+'" data-title="'+escHtml(t.title)+'"><i class="fa-solid fa-share-nodes w-4"></i>Поделиться</button>':'';menu='<button type="button" class="lib-menu-download" data-id="'+t.id+'" data-server="1"><i class="fa-solid fa-download w-4"></i>Скачать</button>'+coverBtn+giftBtn+'<button type="button" class="lib-menu-publish" data-id="'+t.id+'" data-published="'+(t.publishedAt?'1':'0')+'"><i class="fa-solid '+publishIcon+' w-4"></i>'+publishLabel+'</button>'+shareBtn+'<button type="button" class="lib-menu-lyrics" data-id="'+t.id+'" data-server="1"><i class="fa-regular fa-file-lines w-4"></i>Текст песни</button><button type="button" class="lib-menu-delete danger" data-id="'+t.id+'" data-server="1"><i class="fa-regular fa-trash-can w-4"></i>Удалить</button>';}else{menu='<button type="button" class="lib-menu-download" data-id="'+t.id+'" data-server="0"><i class="fa-solid fa-download w-4"></i>Скачать</button><button type="button" class="lib-menu-lyrics" data-id="'+t.id+'" data-server="0"><i class="fa-regular fa-file-lines w-4"></i>Текст песни</button><button type="button" class="lib-menu-delete danger" data-id="'+t.id+'" data-server="0"><i class="fa-regular fa-trash-can w-4"></i>Удалить</button>';}return'<div class="lib-track-card glass-panel"><div class="lib-track-cover">'+pubBadge+'<img src="'+escHtml(t.cover)+'"'+COVER_ONERROR+' alt="'+escHtml(t.title)+'" loading="lazy"><span class="lib-track-duration">'+escHtml(t.duration)+'</span></div><div class="p-3"><div class="font-medium text-sm truncate leading-tight mb-1" title="'+escHtml(t.title)+'">'+escHtml(t.title)+'</div><div class="text-xs text-zinc-500 mb-3 truncate">'+escHtml(t.genre||'')+variantBadge+'</div><div class="lib-track-actions"><button data-id="'+t.id+'" data-server="'+(t.server?'1':'0')+'" class="lib-play-btn bg-white/10 hover:bg-white/20 transition"><i class="fa-solid fa-play mr-1"></i>Слушать</button><div class="lib-more-wrap"><button type="button" class="lib-more-btn bg-white/10 hover:bg-white/20 transition" title="Ещё"><i class="fa-solid fa-ellipsis"></i></button><div class="lib-more-menu">'+menu+'</div></div></div></div></div>';}
 function renderListPagination(elId,total,page,pageSize,onPageChange,btnPrefix){var el=document.getElementById(elId);if(!el)return;if(total<=pageSize){el.innerHTML='';el.classList.add('hidden');return;}el.classList.remove('hidden');var pages=Math.max(1,Math.ceil(total/pageSize));var from=page*pageSize+1;var to=Math.min(total,(page+1)*pageSize);var prevDisabled=page<=0;var nextDisabled=page>=pages-1;el.innerHTML='<button type="button" class="lib-page-btn" id="'+btnPrefix+'Prev" '+(prevDisabled?'disabled':'')+'><i class="fa-solid fa-chevron-left mr-1"></i>Предыдущие</button><span class="lib-page-info">'+from+'–'+to+' из '+total+'</span><button type="button" class="lib-page-btn" id="'+btnPrefix+'Next" '+(nextDisabled?'disabled':'')+'>Следующие<i class="fa-solid fa-chevron-right ml-1"></i></button>';var prevBtn=document.getElementById(btnPrefix+'Prev');var nextBtn=document.getElementById(btnPrefix+'Next');if(prevBtn&&!prevDisabled)prevBtn.addEventListener('click',function(){onPageChange(page-1);});if(nextBtn&&!nextDisabled)nextBtn.addEventListener('click',function(){onPageChange(page+1);});}
 function clampLibraryPage(total){var pages=Math.max(1,Math.ceil(total/LIBRARY_PAGE_SIZE));if(libraryPage>=pages)libraryPage=pages-1;if(libraryPage<0)libraryPage=0;return pages;}
 function clampHistoryPage(total){var pages=Math.max(1,Math.ceil(total/LIBRARY_PAGE_SIZE));if(historyPage>=pages)historyPage=pages-1;if(historyPage<0)historyPage=0;return pages;}
@@ -1918,7 +2159,7 @@ function renderExplorePagination(total){renderListPagination('explorePagination'
 function parkOldDemos(){return !!(session.loggedIn&&session.serverLibrary&&session.serverLibrary.length);}
 function syncLibraryDemoHint(){var hint=document.getElementById('libraryBoughtHint');if(!hint)return;hint.textContent=parkOldDemos()&&session.history&&session.history.length?'Здесь купленные полные версии. Старое демо, если его не купили, лежит в «Истории».':'Здесь купленные полные версии. Демо, если оно есть, показано выше.';}
 function renderLibrary(){renderLibraryDemos();syncLibraryDemoHint();var c=document.getElementById('libraryTracksList');if(!c)return;var tracks=session.loggedIn?session.serverLibrary.map(function(t){return{id:t.id,title:t.title,variant:t.variant,generationId:t.generation_id,genre:t.genre,duration:formatDurationSec(t.duration),audioUrl:t.audio_url,cover:coverSrc(t.image_url),lyrics:t.lyrics||'',publishedAt:t.published_at,likes:t.likes||0,server:true};}):user.tracks;var pagEl=document.getElementById('libraryPagination');if(!tracks.length){c.innerHTML='<div class="text-center text-zinc-500 col-span-full py-12">'+(session.loggedIn?(session.history&&session.history.length?'Купленных песен пока нет. Демо можно послушать выше.':'Купленные песни появятся здесь после оплаты (1 нота за оба варианта)'):'Здесь будут песни после скачивания (1 нота за оба варианта)')+'</div>';if(pagEl){pagEl.innerHTML='';pagEl.classList.add('hidden');}libraryPage=0;return;}var pages=clampLibraryPage(tracks.length);var start=libraryPage*LIBRARY_PAGE_SIZE;var pageTracks=tracks.slice(start,start+LIBRARY_PAGE_SIZE);c.innerHTML=pageTracks.map(libraryTrackCardHtml).join('');renderLibraryPagination(tracks.length);bindLibraryEvents();}
-function bindLibraryEvents(){document.querySelectorAll('.lib-play-btn').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();var t=btn.dataset.server==='1'?session.serverLibrary.find(function(x){return String(x.id)===String(btn.dataset.id);}):getTrackById(btn.dataset.id);if(t)playAudio(libraryListenUrl(t),t.title,t.image_url||t.cover);});});document.querySelectorAll('.lib-more-btn').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();toggleLibMoreMenu(btn);});});document.querySelectorAll('.lib-menu-download').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();closeAllLibMenus();var t=btn.dataset.server==='1'?session.serverLibrary.find(function(x){return String(x.id)===String(btn.dataset.id);}):getTrackById(btn.dataset.id);if(!t)return;if(btn.dataset.server==='1')downloadTrack(null,0,t.title,{libraryId:t.id});else{var genId=t.generation_id||t.generationId;if(genId)downloadTrack(genId,variantIndexFromLabel(t.variant),t.title,{directUrl:t.audio_url||t.audioUrl});else alert('Не удалось скачать — обновите страницу (Ctrl+F5)');}});});document.querySelectorAll('.lib-menu-publish').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();togglePublishTrack(btn.dataset.id,btn.dataset.published==='1');});});document.querySelectorAll('.lib-menu-gift').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();closeAllLibMenus();openGiftComposer(btn.dataset.id,btn.dataset.title||'');});});document.querySelectorAll('.lib-menu-share').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();closeAllLibMenus();sharePublishedTrack(btn.dataset.id,btn.dataset.title||'');});});document.querySelectorAll('.lib-menu-lyrics').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();closeAllLibMenus();var t=btn.dataset.server==='1'?session.serverLibrary.find(function(x){return String(x.id)===String(btn.dataset.id);}):getTrackById(btn.dataset.id);if(t)showLyricsModal(t.title,t.lyrics||'');});});document.querySelectorAll('.lib-menu-delete').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();closeAllLibMenus();deleteTrack(btn.dataset.id,btn.dataset.server==='1');});});}
+function bindLibraryEvents(){document.querySelectorAll('.lib-play-btn').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();var t=btn.dataset.server==='1'?session.serverLibrary.find(function(x){return String(x.id)===String(btn.dataset.id);}):getTrackById(btn.dataset.id);if(t)playAudio(libraryListenUrl(t),t.title,t.image_url||t.cover);});});document.querySelectorAll('.lib-more-btn').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();toggleLibMoreMenu(btn);});});document.querySelectorAll('.lib-menu-download').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();closeAllLibMenus();var t=btn.dataset.server==='1'?session.serverLibrary.find(function(x){return String(x.id)===String(btn.dataset.id);}):getTrackById(btn.dataset.id);if(!t)return;if(btn.dataset.server==='1')downloadTrack(null,0,t.title,{libraryId:t.id});else{var genId=t.generation_id||t.generationId;if(genId)downloadTrack(genId,variantIndexFromLabel(t.variant),t.title,{directUrl:t.audio_url||t.audioUrl});else alert('Не удалось скачать — обновите страницу (Ctrl+F5)');}});});document.querySelectorAll('.lib-menu-publish').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();togglePublishTrack(btn.dataset.id,btn.dataset.published==='1');});});document.querySelectorAll('.lib-menu-cover').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();closeAllLibMenus();switchToView('art',{kind:'song_cover',generationId:btn.dataset.genId||''});});});document.querySelectorAll('.lib-menu-gift').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();closeAllLibMenus();openGiftComposer(btn.dataset.id,btn.dataset.title||'');});});document.querySelectorAll('.lib-menu-share').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();closeAllLibMenus();sharePublishedTrack(btn.dataset.id,btn.dataset.title||'');});});document.querySelectorAll('.lib-menu-lyrics').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();closeAllLibMenus();var t=btn.dataset.server==='1'?session.serverLibrary.find(function(x){return String(x.id)===String(btn.dataset.id);}):getTrackById(btn.dataset.id);if(t)showLyricsModal(t.title,t.lyrics||'');});});document.querySelectorAll('.lib-menu-delete').forEach(function(btn){btn.addEventListener('click',function(e){e.stopPropagation();closeAllLibMenus();deleteTrack(btn.dataset.id,btn.dataset.server==='1');});});}
 var DEMO_RIGHTS_NOTE='Если это демо не выкупить за 14 дней, вы теряете на него все права. После проверки мы можем удалить песню или показать её на МузПлощадке, чтобы другие увидели, что умеет наша студия.';
 var DEMO_RIGHTS_CLOSED='Срок выкупа прошёл. Права на это демо перешли сервису. После проверки песню могут удалить или показать на МузПлощадке.';
 function demoClaimOpen(h){return !(h&&h.claim_open===false);}
@@ -2418,7 +2659,709 @@ async function loadSiteNotice(){
     if(res.ok)applySiteNotice(data);
   }catch(e){}
 }
-initProfileThemes();initChips();initSidebarActions();setStudioMode('producer');setExpertStyleMode('presets');switchToView('create');renderHomeExplore();renderFAQ('all');
+// ===== АРТ-СТУДИЯ =====
+var artState={
+  kind:'song_cover',
+  mode:'simple',
+  tierId:'standard_1k',
+  aspectRatio:'1:1',
+  outputFormat:'original',
+  templateId:'',
+  generationId:'',
+  freeCoverEligible:false,
+  config:null,
+  refFiles:[],
+  refUrls:[],
+  items:[],
+  pollTimer:null,
+  busy:false
+};
+
+function artDefaultAspectFor(kind){return kind==='gift_card'?'3:4':'1:1';}
+
+function purchasedUniqueSongs(){
+  var seen={},out=[];
+  (session.serverLibrary||[]).forEach(function(item){
+    var gid=String(item.generation_id||'').trim();
+    if(!gid||seen[gid])return;
+    seen[gid]=true;
+    out.push({generationId:gid,title:item.title||'Песня',genre:item.genre||''});
+  });
+  return out;
+}
+
+function syncArtWalletUI(){
+  var b=getBalance(),br=getBrushes();
+  var bc=document.getElementById('artBrushesCount');
+  var nc=document.getElementById('artNotesCount');
+  if(bc)bc.textContent=brushesWord(br);
+  if(nc)nc.textContent=notesWord(b);
+  var rate=(artState.config&&artState.config.brushes_per_note)||20;
+  var exText='Обменять 1 ноту → '+rate+' кистей';
+  ['artExchangeOneBtn','profileExchangeBtn'].forEach(function(id){
+    var btn=document.getElementById(id);
+    if(!btn)return;
+    btn.innerHTML='<i class="fa-solid fa-arrows-rotate"></i> '+exText;
+    btn.disabled=session.loggedIn&&b<1;
+    btn.title=(session.loggedIn&&b<1)?'Сначала пополните Ноты в разделе «Пакеты»':exText;
+  });
+  updateArtSubmitLabel();
+}
+
+function currentArtTierObj(){
+  var tiers=(artState.config&&artState.config.tiers)||[
+    {id:'standard_1k',title:'Стандарт 1K',subtitle:'Для обложек и открыток (1024 px)',brushes:2,is_gif:false},
+    {id:'animated_gif',title:'Живая открытка GIF',subtitle:'Короткая плавная анимация',brushes:3,is_gif:true},
+    {id:'hd_2k',title:'Повышенное качество 2K',subtitle:'Высокая детализация',brushes:4,is_gif:false}
+  ];
+  return tiers.find(function(t){return t.id===artState.tierId;})||tiers[0];
+}
+
+function isFreeCoverNow(){
+  return artState.kind==='song_cover'&&artState.tierId==='standard_1k'&&!!artState.generationId&&!!artState.freeCoverEligible;
+}
+
+function updateArtSubmitLabel(){
+  var labelEl=document.getElementById('artGenerateBtnText');
+  var badgeWrap=document.getElementById('artSongFreeStatus');
+  if(badgeWrap){
+    if(artState.kind==='song_cover'&&artState.generationId){
+      badgeWrap.innerHTML=artState.freeCoverEligible
+        ?'<span class="art-free-badge"><i class="fa-solid fa-gift"></i> Первая 1K-обложка для этой песни — бесплатно</span>'
+        :'<span class="text-xs text-zinc-400">Бесплатная обложка для этой песни уже использована — новая по тарифу в Кистях.</span>';
+    }else if(artState.kind==='song_cover'){
+      badgeWrap.innerHTML=session.loggedIn
+        ?'<span class="text-xs text-zinc-400">Выберите выкупленную песню, чтобы забрать 1 бесплатную обложку 1K.</span>'
+        :'<span class="text-xs text-zinc-400">Войдите в аккаунт и выкупите песню — 1-я обложка 1K будет бесплатной.</span>';
+    }else{
+      badgeWrap.innerHTML='';
+    }
+  }
+  if(!labelEl)return;
+  if(isFreeCoverNow()){
+    labelEl.textContent='Создать обложку бесплатно (1-я к песне)';
+    return;
+  }
+  var tier=currentArtTierObj();
+  labelEl.textContent='Создать за '+brushesWord(tier.brushes);
+}
+
+function showArtError(msg,focusEl){
+  var box=document.getElementById('artErrorSummary');
+  if(!box)return;
+  if(!msg){box.textContent='';box.classList.add('hidden');return;}
+  box.textContent=msg;
+  box.classList.remove('hidden');
+  if(focusEl&&typeof focusEl.focus==='function'){focusEl.focus();}else{box.focus();}
+}
+
+function clearArtFieldInvalid(){
+  var p=document.getElementById('artPromptInput');
+  if(p)p.removeAttribute('aria-invalid');
+  var cb=document.getElementById('artRefConsentLabel');
+  if(cb)cb.classList.remove('is-error');
+  showArtError('');
+}
+
+async function fetchArtConfig(genId){
+  try{
+    var url='/api/images/config'+(genId?('?generation_id='+encodeURIComponent(genId)):'');
+    var res=await fetch(url,fetchOpts);
+    if(!res.ok)return;
+    var data=await res.json();
+    artState.config=data;
+    artState.freeCoverEligible=!!data.free_cover_eligible;
+    if(session.loggedIn&&session.user){
+      session.user.brushes=data.brushes!=null?data.brushes:session.user.brushes;
+      session.user.balance=data.balance!=null?data.balance:session.user.balance;
+      user.brushes=session.user.brushes||0;
+      user.balance=session.user.balance||0;
+    }
+    renderArtTemplates();
+    renderArtTiers();
+    renderArtAspects();
+    syncArtWalletUI();
+  }catch(e){}
+}
+
+function populateArtSongSelect(preferredGenId){
+  var sel=document.getElementById('artSongSelect');
+  if(!sel)return;
+  var songs=purchasedUniqueSongs();
+  if(preferredGenId)artState.generationId=preferredGenId;
+  var html='<option value="">'+(songs.length?'Выберите песню (или оставьте пустым для идеи)':'Нет выкупленных песен в фонотеке')+'</option>';
+  songs.forEach(function(s){
+    var selAttr=(String(s.generationId)===String(artState.generationId))?' selected':'';
+    html+='<option value="'+escHtml(s.generationId)+'"'+selAttr+'>'+escHtml(s.title)+(s.genre?' · '+escHtml(s.genre):'')+'</option>';
+  });
+  sel.innerHTML=html;
+  if(artState.generationId&&!songs.some(function(s){return String(s.generationId)===String(artState.generationId);})){
+    artState.generationId='';
+    sel.value='';
+  }else if(artState.generationId){
+    sel.value=artState.generationId;
+  }
+}
+
+function setArtKind(kind,opts){
+  opts=opts||{};
+  artState.kind=(kind==='gift_card'||kind==='general')?kind:'song_cover';
+  var tabs=Array.prototype.slice.call(document.querySelectorAll('.art-tab-btn[data-art-kind]'));
+  tabs.forEach(function(tab){
+    var active=tab.getAttribute('data-art-kind')===artState.kind;
+    tab.setAttribute('aria-selected',active?'true':'false');
+    if(active&&tab.scrollIntoView)try{tab.scrollIntoView({block:'nearest',inline:'nearest'});}catch(e){}
+  });
+  var bindWrap=document.getElementById('artSongBindWrap');
+  if(bindWrap)bindWrap.classList.toggle('hidden',artState.kind!=='song_cover');
+  if(!opts.keepAspect){
+    artState.aspectRatio=artDefaultAspectFor(artState.kind);
+  }
+  artState.templateId='';
+  populateArtSongSelect(opts.generationId!=null?opts.generationId:artState.generationId);
+  renderArtTemplates();
+  renderArtAspects();
+  updateArtSubmitLabel();
+  if(artState.kind==='song_cover'&&artState.generationId){
+    fetchArtConfig(artState.generationId);
+  }
+}
+
+function setArtMode(mode){
+  artState.mode=mode==='advanced'?'advanced':'simple';
+  var simpleBtn=document.getElementById('artModeSimpleBtn');
+  var advBtn=document.getElementById('artModeAdvancedBtn');
+  var advWrap=document.getElementById('artAdvancedWrap');
+  if(simpleBtn)simpleBtn.setAttribute('aria-pressed',artState.mode==='simple'?'true':'false');
+  if(advBtn)advBtn.setAttribute('aria-pressed',artState.mode==='advanced'?'true':'false');
+  if(advWrap)advWrap.classList.toggle('hidden',artState.mode!=='advanced');
+  if(artState.mode==='simple'){
+    artState.tierId='standard_1k';
+    artState.aspectRatio=artDefaultAspectFor(artState.kind);
+    artState.outputFormat='original';
+  }
+  renderArtTiers();
+  renderArtAspects();
+  updateArtSubmitLabel();
+}
+
+function renderArtTemplates(){
+  var grid=document.getElementById('artTemplatesGrid');
+  var clearBtn=document.getElementById('artTemplateClearBtn');
+  if(!grid)return;
+  var all=(artState.config&&artState.config.templates)||[];
+  var list=all.filter(function(t){return t.category===artState.kind;});
+  if(!list.length)list=all.slice(0,6);
+  if(clearBtn)clearBtn.classList.toggle('hidden',!artState.templateId);
+  if(!list.length){
+    grid.innerHTML='<div class="text-xs text-zinc-500 col-span-full">Шаблоны загрузятся автоматически после обновления.</div>';
+    return;
+  }
+  grid.innerHTML=list.map(function(t){
+    var sel=t.id===artState.templateId?' is-selected':'';
+    return'<button type="button" class="art-template-card'+sel+'" data-tpl-id="'+escHtml(t.id)+'"><div class="art-template-title">'+escHtml(t.title)+'</div><div class="art-template-sub">'+escHtml(t.subtitle)+'</div></button>';
+  }).join('');
+  grid.querySelectorAll('.art-template-card').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var id=btn.getAttribute('data-tpl-id')||'';
+      artState.templateId=(artState.templateId===id)?'':id;
+      var tpl=list.find(function(x){return x.id===artState.templateId;});
+      if(tpl&&tpl.default_aspect&&artState.mode==='simple'){
+        artState.aspectRatio=tpl.default_aspect;
+      }
+      var pEl=document.getElementById('artPromptInput');
+      if(tpl&&pEl&&!pEl.value.trim()&&tpl.example_prompt){
+        pEl.placeholder='Например: '+tpl.example_prompt;
+      }
+      clearArtFieldInvalid();
+      renderArtTemplates();
+      renderArtAspects();
+    });
+  });
+}
+
+function renderArtTiers(){
+  var grid=document.getElementById('artTiersGrid');
+  var fmtWrap=document.getElementById('artFormatWrap');
+  if(!grid)return;
+  var tiers=(artState.config&&artState.config.tiers)||[
+    {id:'standard_1k',title:'Стандарт 1K',subtitle:'Оптимально для обложек и открыток',brushes:2,is_gif:false},
+    {id:'animated_gif',title:'Живая открытка GIF',subtitle:'Плавная анимация для поздравлений',brushes:3,is_gif:true},
+    {id:'hd_2k',title:'Повышенное качество 2K',subtitle:'Для печати и крупных макетов',brushes:4,is_gif:false}
+  ];
+  grid.innerHTML=tiers.map(function(t){
+    var checked=t.id===artState.tierId?' checked':'';
+    var costTxt=(artState.kind==='song_cover'&&t.id==='standard_1k'&&artState.generationId&&artState.freeCoverEligible)
+      ?'Бесплатно'
+      :brushesWord(t.brushes);
+    return'<label class="art-tier-label"><div class="flex items-start gap-2"><input type="radio" name="artTier" value="'+escHtml(t.id)+'" class="art-native-radio mt-0.5"'+checked+'><div class="min-w-0 flex-1"><div class="art-tier-top"><span>'+escHtml(t.title)+'</span><span class="art-tier-cost">'+escHtml(costTxt)+'</span></div><div class="art-tier-sub mt-1">'+escHtml(t.subtitle)+'</div></div></div></label>';
+  }).join('');
+  grid.querySelectorAll('input[name="artTier"]').forEach(function(r){
+    r.addEventListener('change',function(){
+      artState.tierId=r.value;
+      var obj=currentArtTierObj();
+      if(fmtWrap)fmtWrap.classList.toggle('hidden',!!obj.is_gif);
+      updateArtSubmitLabel();
+    });
+  });
+  var curObj=currentArtTierObj();
+  if(fmtWrap)fmtWrap.classList.toggle('hidden',!!curObj.is_gif);
+}
+
+function renderArtAspects(){
+  var row=document.getElementById('artAspectRow');
+  if(!row)return;
+  var opts=[
+    {id:'1:1',label:'1:1 Обложка'},
+    {id:'3:4',label:'3:4 Открытка'},
+    {id:'4:3',label:'4:3 Альбом'},
+    {id:'9:16',label:'9:16 Сторис'},
+    {id:'16:9',label:'16:9 Экран'}
+  ];
+  row.innerHTML=opts.map(function(o){
+    var pressed=o.id===artState.aspectRatio?'true':'false';
+    return'<button type="button" class="art-aspect-btn" data-aspect="'+o.id+'" aria-pressed="'+pressed+'">'+o.label+'</button>';
+  }).join('');
+  row.querySelectorAll('.art-aspect-btn').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      artState.aspectRatio=btn.getAttribute('data-aspect')||'1:1';
+      renderArtAspects();
+    });
+  });
+}
+
+function renderArtRefPreviews(){
+  var box=document.getElementById('artRefPreviews');
+  var consent=document.getElementById('artRefConsentLabel');
+  artState.refUrls.forEach(function(u){try{URL.revokeObjectURL(u);}catch(e){}});
+  artState.refUrls=[];
+  if(!box||!consent)return;
+  if(!artState.refFiles.length){
+    box.innerHTML='';box.classList.add('hidden');
+    consent.classList.add('hidden');consent.classList.remove('is-error');
+    var cb=document.getElementById('artRefConsentCheckbox');
+    if(cb)cb.checked=false;
+    return;
+  }
+  box.classList.remove('hidden');
+  consent.classList.remove('hidden');
+  box.innerHTML=artState.refFiles.map(function(file,idx){
+    var url=URL.createObjectURL(file);
+    artState.refUrls.push(url);
+    return'<div class="art-ref-thumb"><img src="'+url+'" alt=""><button type="button" class="art-ref-remove" data-ref-idx="'+idx+'" aria-label="Удалить фото">&times;</button></div>';
+  }).join('');
+  box.querySelectorAll('.art-ref-remove').forEach(function(btn){
+    btn.addEventListener('click',function(e){
+      e.stopPropagation();
+      var idx=Number(btn.getAttribute('data-ref-idx'));
+      artState.refFiles.splice(idx,1);
+      renderArtRefPreviews();
+    });
+  });
+}
+
+function addArtRefFiles(fileList){
+  var arr=Array.prototype.slice.call(fileList||[]);
+  arr.forEach(function(file){
+    if(artState.refFiles.length>=10)return;
+    if(!/^image\/(jpeg|png|webp)$/i.test(file.type||'')){
+      showToast('Допустимы только JPEG, PNG или WEBP');
+      return;
+    }
+    if(file.size>10*1024*1024){
+      showToast('Файл «'+file.name+'» больше 10 МБ');
+      return;
+    }
+    artState.refFiles.push(file);
+  });
+  if(artState.refFiles.length>10){
+    artState.refFiles=artState.refFiles.slice(0,10);
+    showToast('Максимум 10 фото-референсов');
+  }
+  renderArtRefPreviews();
+}
+
+async function exchangeNotesForBrushes(notes){
+  if(!session.loggedIn){openAuthModal();return false;}
+  if(getBalance()<(notes||1)){
+    showToast('Недостаточно Нот — пополните в разделе «Пакеты»');
+    openCreditPurchaseModal();
+    return false;
+  }
+  try{
+    var res=await fetch('/api/images/exchange',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({notes:notes||1}),
+      ...fetchOpts
+    });
+    var data=await res.json().catch(function(){return{};});
+    if(!res.ok){
+      showToast(apiErrorDetail(data,'Не удалось обменять Ноты'));
+      return false;
+    }
+    if(session.user){
+      session.user.balance=data.balance;
+      session.user.brushes=data.brushes;
+      user.balance=data.balance;
+      user.brushes=data.brushes;
+    }
+    updateBalanceUI();
+    showToast('Зачислено +'+brushesWord(data.brushes_added));
+    return true;
+  }catch(e){
+    showToast('Ошибка сети при обмене');
+    return false;
+  }
+}
+
+function saveArtImageDownload(url,id,fmt){
+  var ext=(fmt&&fmt!=='original')?fmt:(url.split('.').pop().split('?')[0]||'png');
+  var a=document.createElement('a');
+  a.href=url;
+  a.download='art-'+(id||'songforge').slice(0,8)+'.'+ext;
+  a.target='_blank';
+  a.rel='noopener noreferrer';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function renderArtSpotlight(item){
+  var box=document.getElementById('artSpotlightCard');
+  if(!box)return;
+  if(!item||item.status!=='ready'||!item.image_url){
+    box.classList.add('hidden');
+    box.innerHTML='';
+    return;
+  }
+  var songs=purchasedUniqueSongs();
+  var applyHtml='';
+  if(songs.length){
+    var opts=songs.map(function(s){
+      var sel=String(s.generationId)===String(item.generation_id)?' selected':'';
+      return'<option value="'+escHtml(s.generationId)+'"'+sel+'>'+escHtml(s.title)+'</option>';
+    }).join('');
+    applyHtml='<div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-white/10"><select id="artBindSongSelect" class="art-control flex-1 min-w-[170px] py-2 text-xs">'+opts+'</select><button type="button" id="artBindCoverBtn" class="art-exchange-btn"><i class="fa-solid fa-compact-disc"></i> Поставить обложкой</button></div>';
+  }
+  box.classList.remove('hidden');
+  box.innerHTML='<div class="art-spotlight-media"><img src="'+escHtml(item.image_url)+'" alt="'+escHtml(item.user_prompt||'Готовое изображение')+'"></div><div class="p-4"><div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs text-emerald-400 font-semibold"><i class="fa-solid fa-check mr-1"></i>Готово</span><div class="flex gap-2"><button type="button" id="artSpotlightDownloadBtn" class="art-exchange-btn"><i class="fa-solid fa-download"></i> Скачать</button></div></div>'+applyHtml+'</div>';
+  var dlBtn=document.getElementById('artSpotlightDownloadBtn');
+  if(dlBtn)dlBtn.addEventListener('click',function(){saveArtImageDownload(item.image_url,item.id,item.output_format);});
+  var bindBtn=document.getElementById('artBindCoverBtn');
+  if(bindBtn)bindBtn.addEventListener('click',async function(){
+    var sel=document.getElementById('artBindSongSelect');
+    var gid=sel?sel.value:'';
+    if(!gid)return;
+    await applyArtCoverToSong(item.id,gid);
+  });
+}
+
+async function applyArtCoverToSong(imageId,generationId){
+  try{
+    var res=await fetch('/api/images/'+encodeURIComponent(imageId)+'/apply-cover',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({generation_id:generationId,variant:'both'}),
+      ...fetchOpts
+    });
+    var data=await res.json().catch(function(){return{};});
+    if(!res.ok){showToast(apiErrorDetail(data,'Не удалось поставить обложку'));return;}
+    await fetchServerLibrary();
+    renderLibrary();
+    showToast('Обложка установлена на оба варианта песни');
+  }catch(e){showToast('Ошибка сети');}
+}
+
+function renderArtGallery(){
+  var grid=document.getElementById('artGalleryGrid');
+  if(!grid)return;
+  if(!session.loggedIn){
+    grid.innerHTML='<div class="text-sm text-zinc-500 col-span-full py-6 text-center">Войдите в аккаунт, чтобы видеть свои обложки и открытки.</div>';
+    return;
+  }
+  if(!artState.items.length){
+    grid.innerHTML='<div class="text-sm text-zinc-500 col-span-full py-6 text-center">Работ пока нет — создайте первую обложку или открытку выше.</div>';
+    return;
+  }
+  grid.innerHTML=artState.items.map(function(item){
+    var statusLabel=item.status==='ready'?(item.output_format==='gif'?'GIF':'Готово'):(item.status==='drawing'?'Рисуем…':'Ошибка');
+    var mediaHtml=item.status==='ready'&&item.image_url
+      ?'<img src="'+escHtml(item.image_url)+'" alt="" loading="lazy">'
+      :(item.status==='drawing'?'<div class="art-shimmer"></div>':'<i class="fa-solid fa-triangle-exclamation text-zinc-600 text-2xl"></i>');
+    var actions=item.status==='ready'&&item.image_url
+      ?'<button type="button" class="art-work-dl text-xs text-yellow-400 hover:underline" data-url="'+escHtml(item.image_url)+'" data-id="'+escHtml(item.id)+'" data-fmt="'+escHtml(item.output_format||'')+'"><i class="fa-solid fa-download mr-1"></i>Скачать</button>'
+      :'<span class="text-[11px] text-zinc-500 truncate">'+escHtml(item.error_message||'Ожидаем результат')+'</span>';
+    return'<div class="art-work-card"><div class="art-work-media"><span class="art-work-badge">'+escHtml(statusLabel)+'</span>'+mediaHtml+'</div><div class="p-3 flex flex-col gap-1.5"><div class="text-xs text-zinc-300 truncate" title="'+escHtml(item.user_prompt||'')+'">'+escHtml(item.user_prompt||'Без описания')+'</div><div class="flex items-center justify-between gap-2">'+actions+'</div></div></div>';
+  }).join('');
+  grid.querySelectorAll('.art-work-dl').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      saveArtImageDownload(btn.getAttribute('data-url'),btn.getAttribute('data-id'),btn.getAttribute('data-fmt'));
+    });
+  });
+}
+
+async function fetchArtGallery(){
+  if(!session.loggedIn){artState.items=[];renderArtGallery();return;}
+  try{
+    var res=await fetch('/api/images',fetchOpts);
+    if(!res.ok)return;
+    var data=await res.json();
+    artState.items=Array.isArray(data.items)?data.items:[];
+    renderArtGallery();
+  }catch(e){}
+}
+
+function stopArtPoll(){
+  if(artState.pollTimer){clearInterval(artState.pollTimer);artState.pollTimer=null;}
+}
+
+function setArtGeneratingUI(on,title,sub){
+  var card=document.getElementById('artGeneratingCard');
+  var btn=document.getElementById('artGenerateBtn');
+  var tEl=document.getElementById('artGeneratingTitle');
+  var sEl=document.getElementById('artGeneratingSub');
+  if(card)card.classList.toggle('hidden',!on);
+  if(btn)btn.disabled=!!on;
+  if(tEl&&title)tEl.textContent=title;
+  if(sEl&&sub)sEl.textContent=sub;
+}
+
+function startArtPolling(imageId){
+  stopArtPoll();
+  var tries=0;
+  artState.pollTimer=setInterval(async function(){
+    tries++;
+    if(tries>140){
+      stopArtPoll();
+      setArtGeneratingUI(false);
+      showArtError('Время ожидания истекло — обновите галерею чуть позже.');
+      return;
+    }
+    try{
+      var res=await fetch('/api/images/'+encodeURIComponent(imageId),fetchOpts);
+      if(!res.ok)return;
+      var data=await res.json();
+      var item=data.image;
+      if(!item)return;
+      if(item.status==='ready'){
+        stopArtPoll();
+        setArtGeneratingUI(false);
+        renderArtSpotlight(item);
+        await fetchMe();
+        if(item.kind==='song_cover'&&item.generation_id){await fetchServerLibrary();renderLibrary();}
+        await fetchArtGallery();
+        if(artState.generationId)fetchArtConfig(artState.generationId);
+        showToast('Изображение готово!');
+      }else if(item.status==='failed'){
+        stopArtPoll();
+        setArtGeneratingUI(false);
+        await fetchMe();
+        await fetchArtGallery();
+        if(artState.generationId)fetchArtConfig(artState.generationId);
+        showArtError((item.error_message||'Не удалось создать изображение')+'. Потраченные ресурсы возвращены.');
+      }
+    }catch(e){}
+  },2500);
+}
+
+async function submitArtStudioForm(e){
+  e.preventDefault();
+  clearArtFieldInvalid();
+  if(!session.loggedIn){openAuthModal();return;}
+  if(artState.busy)return;
+
+  var promptEl=document.getElementById('artPromptInput');
+  var promptVal=(promptEl?promptEl.value:'').trim();
+  if(promptVal.length<3&&!artState.templateId){
+    if(promptEl)promptEl.setAttribute('aria-invalid','true');
+    showArtError('Опишите идею изображения (минимум 3 символа) или выберите шаблон.',promptEl);
+    return;
+  }
+  if(artState.refFiles.length){
+    var cEl=document.getElementById('artRefConsentCheckbox');
+    var cBox=document.getElementById('artRefConsentLabel');
+    if(!cEl||!cEl.checked){
+      if(cBox)cBox.classList.add('is-error');
+      showArtError('Для генерации по вашему фото отметьте согласие по 152-ФЗ.',cEl);
+      return;
+    }
+  }
+
+  var freeNow=isFreeCoverNow();
+  var tier=currentArtTierObj();
+  if(!freeNow&&getBrushes()<tier.brushes){
+    if(getBalance()>=1){
+      showArtError('Не хватает Кистей (нужно '+tier.brushes+'). Нажмите «Обменять 1 ноту → 20 кистей» выше.');
+    }else{
+      showArtError('Не хватает Кистей (нужно '+tier.brushes+'). Купите Ноты в «Пакетах» и обменяйте на Кисти.');
+    }
+    return;
+  }
+
+  var fmtSel=document.getElementById('artFormatSelect');
+  var fmtVal=tier.is_gif?'gif':((fmtSel&&fmtSel.value)||artState.outputFormat||'original');
+  var fd=new FormData();
+  fd.append('prompt',promptVal);
+  fd.append('kind',artState.kind);
+  fd.append('tier_id',tier.id);
+  fd.append('aspect_ratio',artState.aspectRatio);
+  fd.append('output_format',fmtVal);
+  fd.append('template_id',artState.templateId||'');
+  fd.append('card_text',(document.getElementById('artCardTextInput')||{}).value||'');
+  fd.append('generation_id',artState.kind==='song_cover'?(artState.generationId||''):'');
+  fd.append('apply_to_track',artState.kind==='song_cover'&&artState.generationId?'true':'false');
+  fd.append('reference_consent',artState.refFiles.length?'true':'false');
+  artState.refFiles.forEach(function(file){fd.append('references',file);});
+
+  artState.busy=true;
+  renderArtSpotlight(null);
+  setArtGeneratingUI(true,'Арт-директор продумывает сцену и запускает генерацию…','Обычно 15–40 секунд.');
+  try{
+    var res=await fetch('/api/images/generate',{method:'POST',body:fd,...fetchOpts});
+    var data=await res.json().catch(function(){return{};});
+    if(!res.ok){
+      setArtGeneratingUI(false);
+      if(res.status===401){openAuthModal();return;}
+      showArtError(apiErrorDetail(data,'Не удалось запустить генерацию'));
+      return;
+    }
+    if(session.user){
+      if(data.brushes!=null)session.user.brushes=data.brushes;
+      if(data.balance!=null)session.user.balance=data.balance;
+      user.brushes=session.user.brushes||0;
+      user.balance=session.user.balance||0;
+      updateBalanceUI();
+    }
+    var item=data.image;
+    if(!item){setArtGeneratingUI(false);return;}
+    if(item.status==='ready'){
+      setArtGeneratingUI(false);
+      renderArtSpotlight(item);
+      if(item.kind==='song_cover'&&item.generation_id){await fetchServerLibrary();renderLibrary();}
+      await fetchArtGallery();
+      if(artState.generationId)fetchArtConfig(artState.generationId);
+      showToast('Изображение готово!');
+    }else if(item.status==='failed'){
+      setArtGeneratingUI(false);
+      await fetchMe();
+      await fetchArtGallery();
+      showArtError(item.error_message||'Не удалось создать изображение');
+    }else{
+      setArtGeneratingUI(true,'Рисуем в выбранном стиле…','Обычно 15–40 секунд. Можете пока смотреть галерею ниже.');
+      startArtPolling(item.id);
+    }
+  }catch(err){
+    setArtGeneratingUI(false);
+    showArtError('Ошибка сети при отправке запроса. Попробуйте снова.');
+  }finally{
+    artState.busy=false;
+  }
+}
+
+async function enterArtStudio(opts){
+  opts=opts||{};
+  if(session.loggedIn&&(!session.serverLibrary||!session.serverLibrary.length)){
+    try{await fetchServerLibrary();}catch(e){}
+  }
+  if(opts.kind)setArtKind(opts.kind,{generationId:opts.generationId||'',keepAspect:false});
+  else populateArtSongSelect(opts.generationId||artState.generationId);
+  await fetchArtConfig(artState.generationId);
+  await fetchArtGallery();
+  syncArtWalletUI();
+}
+
+function initArtStudio(){
+  var tablist=document.querySelector('.art-tablist');
+  var tabs=Array.prototype.slice.call(document.querySelectorAll('.art-tab-btn[data-art-kind]'));
+  tabs.forEach(function(tab){
+    tab.addEventListener('click',function(){setArtKind(tab.getAttribute('data-art-kind'));});
+  });
+  if(tablist){
+    tablist.addEventListener('keydown',function(e){
+      var idx=tabs.indexOf(document.activeElement);
+      if(idx<0)return;
+      var next=-1;
+      if(e.key==='ArrowRight')next=(idx+1)%tabs.length;
+      else if(e.key==='ArrowLeft')next=(idx-1+tabs.length)%tabs.length;
+      else if(e.key==='Home')next=0;
+      else if(e.key==='End')next=tabs.length-1;
+      if(next>=0){e.preventDefault();tabs[next].focus();setArtKind(tabs[next].getAttribute('data-art-kind'));}
+    });
+  }
+  var simpleBtn=document.getElementById('artModeSimpleBtn');
+  var advBtn=document.getElementById('artModeAdvancedBtn');
+  if(simpleBtn)simpleBtn.addEventListener('click',function(){setArtMode('simple');});
+  if(advBtn)advBtn.addEventListener('click',function(){setArtMode('advanced');});
+
+  var songSel=document.getElementById('artSongSelect');
+  if(songSel)songSel.addEventListener('change',function(){
+    artState.generationId=songSel.value||'';
+    fetchArtConfig(artState.generationId);
+  });
+
+  var clearTpl=document.getElementById('artTemplateClearBtn');
+  if(clearTpl)clearTpl.addEventListener('click',function(){artState.templateId='';renderArtTemplates();});
+
+  var inspireBtn=document.getElementById('artPromptInspireBtn');
+  if(inspireBtn)inspireBtn.addEventListener('click',function(){
+    var all=(artState.config&&artState.config.templates)||[];
+    var pool=all.filter(function(t){return t.category===artState.kind&&t.example_prompt;});
+    if(!pool.length)return;
+    var pick=pool[Math.floor(Math.random()*pool.length)];
+    var pEl=document.getElementById('artPromptInput');
+    if(pEl){pEl.value=pick.example_prompt;clearArtFieldInvalid();}
+    artState.templateId=pick.id;
+    renderArtTemplates();
+  });
+
+  var pEl=document.getElementById('artPromptInput');
+  if(pEl){
+    pEl.addEventListener('input',function(){if(pEl.value.trim().length>=3)clearArtFieldInvalid();});
+    pEl.addEventListener('blur',function(){
+      if(pEl.value.trim().length>0&&pEl.value.trim().length<3&&!artState.templateId){
+        pEl.setAttribute('aria-invalid','true');
+        showArtError('Добавьте чуть больше деталей (минимум 3 символа).');
+      }
+    });
+  }
+
+  var drop=document.getElementById('artDropzone');
+  var refsIn=document.getElementById('artRefsInput');
+  if(drop&&refsIn){
+    drop.addEventListener('click',function(){refsIn.click();});
+    drop.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();refsIn.click();}});
+    drop.addEventListener('dragover',function(e){e.preventDefault();drop.classList.add('is-dragover');});
+    drop.addEventListener('dragleave',function(){drop.classList.remove('is-dragover');});
+    drop.addEventListener('drop',function(e){
+      e.preventDefault();drop.classList.remove('is-dragover');
+      addArtRefFiles(e.dataTransfer&&e.dataTransfer.files);
+    });
+    refsIn.addEventListener('change',function(){addArtRefFiles(refsIn.files);refsIn.value='';});
+  }
+
+  var consentCb=document.getElementById('artRefConsentCheckbox');
+  if(consentCb)consentCb.addEventListener('change',function(){
+    if(consentCb.checked){clearArtFieldInvalid();}
+  });
+
+  var exStudio=document.getElementById('artExchangeOneBtn');
+  var exProf=document.getElementById('profileExchangeBtn');
+  if(exStudio)exStudio.addEventListener('click',function(){exchangeNotesForBrushes(1);});
+  if(exProf)exProf.addEventListener('click',function(){exchangeNotesForBrushes(1);});
+
+  var refreshBtn=document.getElementById('artRefreshGalleryBtn');
+  if(refreshBtn)refreshBtn.addEventListener('click',function(){fetchArtGallery();});
+
+  var form=document.getElementById('artStudioForm');
+  if(form)form.addEventListener('submit',submitArtStudioForm);
+
+  setArtMode('simple');
+  setArtKind('song_cover');
+  fetchArtConfig('');
+}
+
+initProfileThemes();initChips();initSidebarActions();initArtStudio();setStudioMode('producer');setExpertStyleMode('presets');switchToView('create');renderHomeExplore();renderFAQ('all');
 
 // Сначала сессия, потом ожидание оплаты. Иначе startBal=0 и первая нота
 // считается «уже зачислена» — вторая оплата на телефоне так и остаётся 1.
@@ -2471,7 +3414,7 @@ initProfileThemes();initChips();initSidebarActions();setStudioMode('producer');s
     }
     restorePendingStudioState();
     var openView = (qs.get('view') || '').toLowerCase();
-    if (openView && 'library,explore,profile,payment,create'.split(',').indexOf(openView) >= 0 && payParam !== 'success' && payParam !== 'failed') {
+    if (openView && 'library,explore,profile,payment,create,art'.split(',').indexOf(openView) >= 0 && payParam !== 'success' && payParam !== 'failed') {
       switchToView(openView);
       if (window.history && window.history.replaceState) window.history.replaceState({}, '', '/');
     }

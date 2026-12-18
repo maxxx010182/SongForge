@@ -429,3 +429,18 @@ def test_art_director_fallback_preserves_russian_text_and_safety():
     except ValueError:
         raised = True
     assert raised is True
+
+
+def test_art_studio_ui_present_and_clean():
+    html = client.get("/").text
+    assert 'id="artPanel"' in html
+    assert 'data-nav="art"' in html
+    assert 'id="headerBrushes"' in html
+    assert 'id="profileBrushes"' in html
+    assert 'id="artStudioForm"' in html
+    assert 'id="artRefConsentCheckbox"' in html
+    assert 'lib-menu-cover' in html
+    assert '/api/images/generate' in html
+    assert '/api/images/exchange' in html
+    assert html.count("<h1") == 1
+    assert "otkrytka" not in html.lower()
