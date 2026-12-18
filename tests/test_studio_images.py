@@ -2,10 +2,12 @@
 
 import uuid
 
+import pytest
 from fastapi.testclient import TestClient
 
 from backend.app import app, studio_images
 from backend.database.db import get_connection, init_db, utc_now
+from backend.services import art_studio_gate
 from backend.services.art_director import ArtDirector
 from backend.services.auth_service import AuthService
 
@@ -14,6 +16,14 @@ GIF_BYTES = b"GIF89a" + (b"\x00" * 1200)
 JPEG_BYTES = b"\xff\xd8\xff\xe0" + (b"\x11" * 1200)
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _isolated_art_gate(tmp_path, monkeypatch):
+    gate_file = tmp_path / "art_studio_access.json"
+    monkeypatch.setattr(art_studio_gate, "ART_ACCESS_PATH", gate_file)
+    art_studio_gate.set_art_mode("public")
+    yield
 
 
 class FakeSouz:
@@ -440,7 +450,92 @@ def test_art_studio_ui_present_and_clean():
     assert 'id="artStudioForm"' in html
     assert 'id="artRefConsentCheckbox"' in html
     assert 'lib-menu-cover' in html
+    assert 'compressArtReferenceFile' in html
+    assert 'applyArtVisibilityUI' in html
     assert '/api/images/generate' in html
     assert '/api/images/exchange' in html
     assert html.count("<h1") == 1
     assert "otkrytka" not in html.lower()
+
+    admin_html = client.get("/admin").text
+    assert "artStudioMode" in admin_html
+    assert "/api/admin/art-studio" in admin_html
+    assert "/brushes" in admin_html
+
+
+def test_admin_art_studio_gate_and_adjust_brushes():
+    regular_id, regular_token = _create_user(balance=2, brushes=0)
+    admin_id, admin_token = _create_user(balance=1, brushes=0)
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO admin_users (id, user_id, role, is_active, created_at)
+            VALUES (?, ?, 'super_admin', 1, ?)
+            """,
+            (f"adm-{uuid.uuid4()}", admin_id, utc_now()),
+        )
+    try:
+        # 1. В режиме "admins" обычный пользователь не видит и не может вызывать API
+        art_studio_gate.set_art_mode("admins")
+        me_reg = client.get("/api/me", cookies={AuthService.COOKIE_NAME: regular_token}).json()
+        me_adm = client.get("/api/me", cookies={AuthService.COOKIE_NAME: admin_token}).json()
+        assert me_reg["art_studio_enabled"] is False
+        assert me_adm["art_studio_enabled"] is True
+
+        blocked = client.post(
+            "/api/images/exchange",
+            json={"notes": 1},
+            cookies={AuthService.COOKIE_NAME: regular_token},
+        )
+        assert blocked.status_code == 403
+
+        allowed = client.post(
+            "/api/images/exchange",
+            json={"notes": 1},
+            cookies={AuthService.COOKIE_NAME: admin_token},
+        )
+        assert allowed.status_code == 200
+        assert allowed.json()["brushes"] == 20
+
+        # 2. Админ переключает режим на "off" — закрыто даже админу
+        sw_off = client.post(
+            "/api/admin/art-studio",
+            json={"mode": "off"},
+            cookies={AuthService.COOKIE_NAME: admin_token},
+        )
+        assert sw_off.status_code == 200
+        assert sw_off.json()["mode"] == "off"
+        me_adm_off = client.get("/api/me", cookies={AuthService.COOKIE_NAME: admin_token}).json()
+        assert me_adm_off["art_studio_enabled"] is False
+        assert (
+            client.get("/api/images", cookies={AuthService.COOKIE_NAME: admin_token}).status_code
+            == 403
+        )
+
+        # 3. Админ начисляет Кисти любому пользователю (ноты не меняются)
+        adj = client.post(
+            f"/api/admin/users/{regular_id}/brushes",
+            json={"delta": 25, "reason": "компенсация теста"},
+            cookies={AuthService.COOKIE_NAME: admin_token},
+        )
+        assert adj.status_code == 200
+        assert adj.json()["brushes"] == 25
+        assert _balances(regular_id) == (2, 25)
+
+        # 4. Админ открывает Арт-студию для всех ("public")
+        sw_pub = client.post(
+            "/api/admin/art-studio",
+            json={"mode": "public"},
+            cookies={AuthService.COOKIE_NAME: admin_token},
+        )
+        assert sw_pub.status_code == 200
+        me_reg_pub = client.get(
+            "/api/me", cookies={AuthService.COOKIE_NAME: regular_token}
+        ).json()
+        assert me_reg_pub["art_studio_enabled"] is True
+    finally:
+        with get_connection() as conn:
+            conn.execute("DELETE FROM admin_audit_log WHERE target_id = ?", (regular_id,))
+            conn.execute("DELETE FROM admin_users WHERE user_id = ?", (admin_id,))
+        _cleanup(regular_id)
+        _cleanup(admin_id)

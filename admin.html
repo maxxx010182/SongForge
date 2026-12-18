@@ -85,6 +85,20 @@ pre{font-size:.72rem;overflow:auto;max-height:200px;background:#09090b;padding:1
         <span class="muted" id="noticeMsg"></span>
       </div>
     </div>
+    <div class="sec" id="artStudioAdminSec">
+      <h2>Арт-студия (обложки и открытки)</h2>
+      <p class="muted" style="font-size:.8rem;margin-bottom:12px">Управляет доступом к вкладке «Арт-студия», балансу Кистей и кнопке «Своя обложка».</p>
+      <fieldset style="border:0;padding:0;margin:0 0 10px 0;display:flex;flex-wrap:wrap;gap:14px">
+        <legend class="muted" style="font-size:.75rem;margin-bottom:8px">Режим доступа на сайте</legend>
+        <label style="display:inline-flex;gap:6px;align-items:center;font-size:.9rem;cursor:pointer"><input type="radio" name="artStudioMode" value="admins" style="accent-color:#eab308"> Только админам (тест)</label>
+        <label style="display:inline-flex;gap:6px;align-items:center;font-size:.9rem;cursor:pointer"><input type="radio" name="artStudioMode" value="public" style="accent-color:#eab308"> Открыта для всех</label>
+        <label style="display:inline-flex;gap:6px;align-items:center;font-size:.9rem;cursor:pointer"><input type="radio" name="artStudioMode" value="off" style="accent-color:#eab308"> Выключена</label>
+      </fieldset>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" type="button" id="artStudioSave">Сохранить режим</button>
+        <span class="muted" id="artStudioMsg"></span>
+      </div>
+    </div>
     <div class="grid" id="stats"></div>
     <div class="sec" id="providerBalSec">
       <h2>Балансы провайдеров <button class="btn" type="button" id="balReload" style="margin-left:8px">Обновить</button></h2>
@@ -123,7 +137,7 @@ pre{font-size:.72rem;overflow:auto;max-height:200px;background:#09090b;padding:1
         <input id="userQ" placeholder="имя, почта, номер бота или аккаунта" />
         <button class="btn" type="button" id="userSearch">Найти</button>
       </div>
-      <div style="overflow-x:auto"><table><thead><tr><th>Email</th><th>Имя</th><th>Нот</th><th>Кредиты</th><th>Пробная</th><th>Действия</th></tr></thead><tbody id="userBody"></tbody></table></div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Email</th><th>Имя</th><th>Нот</th><th>Кисти</th><th>Пробная</th><th>Действия</th></tr></thead><tbody id="userBody"></tbody></table></div>
     </div>
     <div id="panelAdmins" class="panel sec">
       <h2>Администраторы</h2>
@@ -365,15 +379,40 @@ async function saveNotice(){
     msg.textContent=e.message||'Не удалось сохранить';
   }
 }
+async function loadArtStudioMode(){
+  try{
+    var d=await api('/api/admin/art-studio');
+    var mode=d.mode||'admins';
+    document.querySelectorAll('input[name="artStudioMode"]').forEach(function(r){r.checked=(r.value===mode);});
+    var msg=document.getElementById('artStudioMsg');
+    if(msg)msg.textContent=mode==='public'?'Открыта для всех':(mode==='admins'?'Только админам (тест)':'Выключена');
+  }catch(e){}
+}
+async function saveArtStudioMode(){
+  var msg=document.getElementById('artStudioMsg');
+  var sel=document.querySelector('input[name="artStudioMode"]:checked');
+  var mode=sel?sel.value:'admins';
+  if(msg)msg.textContent='Сохраняем…';
+  try{
+    var d=await api('/api/admin/art-studio',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({mode:mode})
+    });
+    if(msg)msg.textContent=d.mode==='public'?'Сохранено: открыта для всех.':(d.mode==='admins'?'Сохранено: только админам (тест).':'Сохранено: выключена.');
+  }catch(e){
+    if(msg)msg.textContent=e.message||'Не удалось сохранить';
+  }
+}
 async function searchUsers(){var q=document.getElementById('userQ').value.trim();if(!q)return;var rows=await api('/api/admin/users/search?q='+encodeURIComponent(q));
   document.getElementById('userBody').innerHTML=rows.map(function(u){
-    return'<tr><td>'+esc(u.email)+'</td><td>'+esc(u.display_name)+'</td><td>'+u.balance+'</td><td>'+(u.image_credits||0)+'</td><td>'+(u.trial_generations_used?'да':'нет')+'</td><td><button class="btn" data-kind="notes" data-id="'+esc(u.id)+'" type="button">± ноты</button> <button class="btn" data-kind="cards" data-id="'+esc(u.id)+'" type="button">± кредиты</button></td></tr>';
+    return'<tr><td>'+esc(u.email)+'</td><td>'+esc(u.display_name)+'</td><td>'+u.balance+'</td><td>'+(u.brushes||0)+'</td><td>'+(u.trial_generations_used?'да':'нет')+'</td><td><button class="btn" data-kind="notes" data-id="'+esc(u.id)+'" type="button">± ноты</button> <button class="btn" data-kind="brushes" data-id="'+esc(u.id)+'" type="button">± кисти</button></td></tr>';
   }).join('')||'<tr><td colspan="6" class="muted">Не найдено</td></tr>';
   document.querySelectorAll('#userBody button').forEach(function(btn){btn.onclick=function(){
-    if(btn.dataset.kind==='cards'){
-      var delta=prompt('Кредиты открытки (+3 или -1). Это не ноты:','3');if(delta==null)return;
-      var reason=prompt('Причина (обязательно):','проба');if(!reason)return;
-      api('/api/admin/users/'+btn.dataset.id+'/image-credits',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({delta:parseInt(delta,10),reason:reason})}).then(function(){alert('Готово');searchUsers();}).catch(function(e){alert(e.message);});
+    if(btn.dataset.kind==='brushes'){
+      var delta=prompt('Изменение кистей (+20 или -5). 20 кистей = 1 нота:','20');if(delta==null)return;
+      var reason=prompt('Причина (обязательно):','поддержка');if(!reason)return;
+      api('/api/admin/users/'+btn.dataset.id+'/brushes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({delta:parseInt(delta,10),reason:reason})}).then(function(){alert('Готово');searchUsers();}).catch(function(e){alert(e.message);});
       return;
     }
     var delta=prompt('Изменение баланса (+10 или -5):','10');if(delta==null)return;
@@ -752,7 +791,9 @@ async function init(){
   buildNav();
   loadDash();
   loadNotice();
+  loadArtStudioMode();
   document.getElementById('noticeSave').onclick=saveNotice;
+  document.getElementById('artStudioSave').onclick=saveArtStudioMode;
   if(!has('admins:manage'))document.getElementById('panelAdmins').innerHTML='<p class="muted">Раздел только для super_admin</p>';
   document.getElementById('genReload').onclick=loadGen;
   document.getElementById('balReload').onclick=loadProviderBal;

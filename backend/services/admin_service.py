@@ -117,6 +117,19 @@ class AdminService:
             return False
         return email.strip().lower() in ADMIN_BOOTSTRAP_EMAILS
 
+    def is_admin_account(self, user: dict | None) -> bool:
+        """Быстрая проверка без побочных эффектов: пользователь админ или в bootstrap-списке."""
+        if not user or not user.get("id"):
+            return False
+        if self._bootstrap_email(user.get("email")):
+            return True
+        with get_connection() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM admin_users WHERE user_id = ? AND is_active = 1",
+                (user["id"],),
+            ).fetchone()
+        return row is not None
+
     def resolve_admin(
         self,
         user: dict,
@@ -326,7 +339,9 @@ class AdminService:
         with get_connection() as conn:
             users = conn.execute(
                 """
-                SELECT id, email, display_name, balance, image_credits, created_at, trial_generations_used
+                SELECT id, email, display_name, balance,
+                       COALESCE(brushes, 0) AS brushes,
+                       image_credits, created_at, trial_generations_used
                 FROM users
                 WHERE COALESCE(is_persona, 0) = 0
                 ORDER BY created_at DESC
@@ -463,6 +478,79 @@ class AdminService:
         return {
             "user_id": target_user_id,
             "image_credits": new_credits,
+            "balance": balance,
+            "delta": delta,
+        }
+
+    def adjust_brushes(
+        self,
+        *,
+        admin_id: str,
+        admin_role: str,
+        target_user_id: str,
+        delta: int,
+        reason: str,
+        ip: str = "",
+    ) -> dict:
+        """Кисти для Арт-студии. Колонку нот не меняет."""
+        self.assert_permission(admin_role, "users:write")
+        if delta == 0:
+            raise ValueError("Укажите число")
+        if admin_role == "support" and abs(delta) > 200:
+            raise ValueError("Support: лимит изменения ±200 кистей за раз")
+        if not reason.strip():
+            raise ValueError("Укажите причину")
+        now = utc_now()
+        with get_connection() as conn:
+            row = conn.execute(
+                "SELECT id, email, balance, COALESCE(brushes, 0) AS brushes FROM users WHERE id = ?",
+                (target_user_id,),
+            ).fetchone()
+            if not row:
+                raise ValueError("Пользователь не найден")
+            before = int(row["brushes"] or 0)
+            new_brushes = before + delta
+            if new_brushes < 0:
+                raise ValueError("Кистей не может быть меньше нуля")
+            conn.execute(
+                "UPDATE users SET brushes = ? WHERE id = ?",
+                (new_brushes, target_user_id),
+            )
+            conn.execute(
+                """
+                INSERT INTO brush_transactions (
+                    id, user_id, delta_brushes, delta_notes, reason, ref_id, created_at
+                ) VALUES (?, ?, ?, 0, ?, ?, ?)
+                """,
+                (
+                    str(uuid.uuid4()),
+                    target_user_id,
+                    delta,
+                    f"admin:{reason.strip()[:80]}",
+                    admin_id,
+                    now,
+                ),
+            )
+            balance = int(row["balance"] or 0)
+            self._write_audit(
+                conn,
+                admin_user_id=admin_id,
+                action="users.brushes_adjust",
+                target_type="user",
+                target_id=target_user_id,
+                details={
+                    "delta": delta,
+                    "brushes_before": before,
+                    "brushes_after": new_brushes,
+                    "balance": balance,
+                    "reason": reason.strip(),
+                    "email": row["email"],
+                },
+                ip_address=ip,
+            )
+        return {
+            "user_id": target_user_id,
+            "brushes": new_brushes,
             "balance": balance,
             "delta": delta,
         }

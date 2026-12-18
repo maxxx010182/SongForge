@@ -46,7 +46,9 @@ from backend.models import (
     PublicTrackResponse,
     StyleRequest,
     AdminBalanceAdjustRequest,
+    AdminArtStudioRequest,
     ApplyCoverRequest,
+    ArtStudioModeResponse,
     ExchangeBrushesRequest,
     PostcardDrawRequest,
     AdminDashboardResponse,
@@ -75,6 +77,7 @@ from backend.services.admin_service import AdminService
 from backend.services.image_card_service import ImageCardError, ImageCardService
 from backend.services.studio_image_service import StudioImageError, StudioImageService
 from backend.services.gift_service import GiftService, OCCASION_DEFAULTS
+from backend.services import art_studio_gate
 from backend.services import site_notice as site_notice_service
 from backend.services.demo_claim import UNCLAIMED_HOURS
 from backend.services.showcase_admin_service import ShowcaseAdminService
@@ -170,7 +173,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.195", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.196", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -576,15 +579,30 @@ def _parse_bool_form(value: str) -> bool:
     return (value or "").strip().lower() in {"1", "true", "yes", "on", "да"}
 
 
+def _user_art_enabled(user: dict | None) -> bool:
+    is_admin = admin_service.is_admin_account(user) if user else False
+    return art_studio_gate.can_access_art(is_admin=is_admin)
+
+
+def _assert_art_access(user: dict | None) -> None:
+    if not _user_art_enabled(user):
+        raise HTTPException(
+            status_code=403,
+            detail="Арт-студия сейчас в закрытом режиме тестирования.",
+        )
+
+
 @app.get("/api/images/config")
 def studio_images_config(
     generation_id: str = "",
     user: dict | None = Depends(get_optional_user),
 ):
+    enabled = _user_art_enabled(user)
     data = studio_images.config_for(user)
+    data["enabled"] = enabled
     data["free_cover_eligible"] = (
         studio_images.free_cover_eligible(str(user["id"]), generation_id)
-        if user and generation_id.strip()
+        if enabled and user and generation_id.strip()
         else False
     )
     return data
@@ -594,6 +612,7 @@ def studio_images_config(
 def studio_images_list(user: dict | None = Depends(get_optional_user)):
     if not user:
         raise HTTPException(status_code=401, detail="Войдите в аккаунт")
+    _assert_art_access(user)
     return {"items": studio_images.list_images(str(user["id"]))}
 
 
@@ -605,6 +624,7 @@ def studio_images_exchange(
 ):
     if not user:
         raise HTTPException(status_code=401, detail="Войдите в аккаунт")
+    _assert_art_access(user)
     _rate_or_429(
         f"brushes-exchange:{user['id']}",
         limit=12,
@@ -637,6 +657,7 @@ async def studio_images_generate(
 ):
     if not user:
         raise HTTPException(status_code=401, detail="Войдите в аккаунт")
+    _assert_art_access(user)
     _rate_or_429(
         f"studio-image:{user['id']}",
         limit=10,
@@ -685,6 +706,7 @@ def studio_images_get(
 ):
     if not user:
         raise HTTPException(status_code=401, detail="Войдите в аккаунт")
+    _assert_art_access(user)
     try:
         return {
             "image": studio_images.get_image(
@@ -703,6 +725,7 @@ def studio_images_apply_cover(
 ):
     if not user:
         raise HTTPException(status_code=401, detail="Войдите в аккаунт")
+    _assert_art_access(user)
     try:
         return studio_images.apply_cover_to_track(
             user_id=str(user["id"]),
@@ -1185,6 +1208,32 @@ async def admin_set_site_notice(
     return SiteNoticeResponse(**notice)
 
 
+@app.get("/api/admin/art-studio", response_model=ArtStudioModeResponse)
+async def admin_get_art_studio(admin_user: dict = Depends(require_admin_user)):
+    try:
+        admin_service.assert_permission(admin_user["admin_role"], "dashboard:read")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    return ArtStudioModeResponse(mode=art_studio_gate.get_art_mode())
+
+
+@app.post("/api/admin/art-studio", response_model=ArtStudioModeResponse)
+async def admin_set_art_studio(
+    req: AdminArtStudioRequest,
+    request: Request,
+    admin_user: dict = Depends(require_admin_user),
+):
+    role = admin_user.get("admin_role") or ""
+    if role not in {"super_admin", "admin"}:
+        raise HTTPException(status_code=403, detail="Недостаточно прав")
+    try:
+        mode = art_studio_gate.set_art_mode(req.mode)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    log.info("Art studio mode=%s by %s", mode, role)
+    return ArtStudioModeResponse(mode=mode)
+
+
 @app.get("/api/admin/provider-balances")
 async def admin_provider_balances(admin_user: dict = Depends(require_admin_user)):
     """Актуальные кредиты Kie + sunoapi.org (для админки)."""
@@ -1524,6 +1573,29 @@ def admin_adjust_image_credits(
 ):
     try:
         result = admin_service.adjust_image_credits(
+            admin_id=admin_user["admin_id"],
+            admin_role=admin_user["admin_role"],
+            target_user_id=user_id,
+            delta=int(req.delta),
+            reason=req.reason,
+            ip=_client_ip(request),
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"success": True, **result}
+
+
+@app.post("/api/admin/users/{user_id}/brushes")
+def admin_adjust_brushes(
+    user_id: str,
+    req: AdminBalanceAdjustRequest,
+    request: Request,
+    admin_user: dict = Depends(require_admin_user),
+):
+    try:
+        result = admin_service.adjust_brushes(
             admin_id=admin_user["admin_id"],
             admin_role=admin_user["admin_role"],
             target_user_id=user_id,
@@ -1964,6 +2036,7 @@ async def get_me(
         guest_remaining=remaining,
         guest_limit=GUEST_GENERATION_LIMIT,
         payment_provider=PAYMENT_PROVIDER,
+        art_studio_enabled=_user_art_enabled(user),
         messenger_brief=handoff.get("brief") or "",
         messenger_own_lyrics=handoff.get("own_lyrics") or "",
         messenger_genre=handoff.get("genre") or "",

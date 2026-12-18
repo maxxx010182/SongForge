@@ -296,6 +296,7 @@ class MeResponse(BaseModel):
     guest_remaining: int = 0
     guest_limit: int = 1
     payment_provider: str = "stub"
+    art_studio_enabled: bool = False
     messenger_brief: str = ""
     messenger_own_lyrics: str = ""
     messenger_genre: str = ""
@@ -465,6 +466,14 @@ class ExchangeBrushesRequest(BaseModel):
 class ApplyCoverRequest(BaseModel):
     generation_id: str
     variant: str = "both"
+
+
+class ArtStudioModeResponse(BaseModel):
+    mode: str = "admins"
+
+
+class AdminArtStudioRequest(BaseModel):
+    mode: str
 
 
 class AdminGrantRequest(BaseModel):
