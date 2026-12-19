@@ -633,6 +633,24 @@ def test_download_endpoint_settle_pending_rescue_and_web_cover(monkeypatch):
         assert all(t.get("icon") and t.get("tint") for t in pub_tpls)
         with pytest.raises(ValueError):
             ArtDirector(llm=object()).compose_prompt(user_prompt="сделай фальшивый паспорт")
+
+        # Прямой режим без AI-помощника (enhance=False) сохраняет точный текст, но не пропускает запрещённое
+        direct = ArtDirector(llm=object()).compose_prompt(
+            user_prompt="Неоновая вывеска на крыше",
+            card_text="Привет",
+            enhance=False,
+        )
+        assert direct.startswith("Неоновая вывеска на крыше")
+        assert '"Привет"' in direct
+
+        # Удаление готовой работы владельцем + 404 для чужого
+        del_other = client.delete(f"/api/images/{img_id}", cookies={AuthService.COOKIE_NAME: other_token})
+        assert del_other.status_code == 404
+        del_ok = client.delete(f"/api/images/{img_id}", cookies={AuthService.COOKIE_NAME: token})
+        assert del_ok.status_code == 200
+        assert del_ok.json()["deleted_id"] == img_id
+        after_list = client.get("/api/images", cookies={AuthService.COOKIE_NAME: token}).json()["items"]
+        assert all(x["id"] != img_id for x in after_list)
     finally:
         studio_images._souz = orig_souz
         studio_images._director = orig_dir

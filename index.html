@@ -426,111 +426,87 @@
         .sf-channel-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}
         .sf-channel-grid .sf-channel-link{padding:0 8px}
 
-        /* ===== АРТ-СТУДИЯ ===== */
-        .art-hero{position:relative;overflow:hidden;border-radius:1.75rem;padding:1.35rem 1.4rem 1.2rem;border:1px solid rgba(var(--sf-accent-rgb),.28);background:radial-gradient(ellipse at 18% 20%,rgba(var(--sf-accent-rgb),.22),transparent 58%),radial-gradient(ellipse at 85% 80%,rgba(255,255,255,.06),transparent 52%),var(--sf-glass);backdrop-filter:blur(18px);margin-bottom:1.15rem}
-        .art-hero-badge{display:inline-flex;align-items:center;gap:.45rem;padding:.28rem .72rem;border-radius:999px;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:rgba(var(--sf-accent-rgb),.16);color:var(--sf-accent);border:1px solid rgba(var(--sf-accent-rgb),.35)}
-        .art-wallet-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;margin-top:.95rem;padding:.7rem .95rem;border-radius:1.15rem;background:rgba(0,0,0,.34);border:1px solid rgba(255,255,255,.08)}
-        .art-wallet-pill{display:inline-flex;align-items:center;gap:.45rem;font-size:.86rem;font-weight:600;color:#f4f4f5}
-        .art-wallet-pill strong{color:var(--sf-accent);font-variant-numeric:tabular-nums}
-        .art-exchange-inline{margin-left:auto;display:inline-flex;align-items:center;gap:.45rem;flex-wrap:wrap}
-        .art-exchange-btn{display:inline-flex;align-items:center;gap:.4rem;min-height:38px;padding:.4rem .85rem;border-radius:.85rem;font-size:.78rem;font-weight:600;background:rgba(var(--sf-accent-rgb),.16);color:var(--sf-accent);border:1px solid rgba(var(--sf-accent-rgb),.38);cursor:pointer;transition:background .15s,transform .15s}
+        /* ===== АРТ-СТУДИЯ (ОДНООКНО + ГАЛЕРЕЯ) ===== */
+        .art-topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:1rem;padding:.75rem 1.05rem;border-radius:1.25rem;background:linear-gradient(120deg,rgba(var(--sf-accent-rgb),.14),rgba(255,255,255,.02)),var(--sf-glass);border:1px solid rgba(var(--sf-accent-rgb),.24)}
+        .art-wallet-chip{display:inline-flex;align-items:center;gap:.55rem;padding:.35rem .75rem;border-radius:999px;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.1);font-size:.82rem;font-weight:600;color:#e4e4e7}
+        .art-wallet-chip strong{color:var(--sf-accent);font-variant-numeric:tabular-nums}
+        .art-exchange-btn{display:inline-flex;align-items:center;gap:.38rem;min-height:34px;padding:.32rem .75rem;border-radius:.75rem;font-size:.76rem;font-weight:600;background:rgba(var(--sf-accent-rgb),.16);color:var(--sf-accent);border:1px solid rgba(var(--sf-accent-rgb),.38);cursor:pointer;transition:background .15s,border-color .15s}
         .art-exchange-btn:hover{background:rgba(var(--sf-accent-rgb),.28)}
         .art-exchange-btn:disabled{opacity:.5;cursor:not-allowed}
 
-        /* Нумерованные шаги и 3 понятные карточки назначения */
-        .art-step-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-bottom:.7rem}
-        .art-step-title{display:inline-flex;align-items:center;gap:.55rem;font-size:.96rem;font-weight:700;color:#fafafa}
-        .art-step-num{width:24px;height:24px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:800;background:rgba(var(--sf-accent-rgb),.2);color:var(--sf-accent);border:1px solid rgba(var(--sf-accent-rgb),.45);flex-shrink:0}
-        .art-tablist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;margin-bottom:1.35rem}
-        @media(max-width:640px){.art-tablist{grid-template-columns:1fr}}
-        .art-tab-btn{position:relative;display:flex;align-items:flex-start;gap:.75rem;text-align:left;padding:.9rem 1rem;border-radius:1.15rem;border:1px solid rgba(255,255,255,.11);background:rgba(255,255,255,.035);color:#d4d4d8;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
-        .art-tab-btn:hover{border-color:rgba(var(--sf-accent-rgb),.38);background:rgba(var(--sf-accent-rgb),.07);transform:translateY(-1px)}
-        .art-tab-btn[aria-selected="true"]{border-color:var(--sf-accent);background:rgba(var(--sf-accent-rgb),.15);color:#fff;box-shadow:0 0 0 1px rgba(var(--sf-accent-rgb),.28)}
-        .art-tab-btn[aria-selected="true"]::after{content:"";position:absolute;inset:auto 1rem 0;border-block-end:3px solid var(--sf-accent);border-radius:3px 3px 0 0}
-        .art-tab-ico{width:38px;height:38px;border-radius:.85rem;display:flex;align-items:center;justify-content:center;font-size:1rem;background:rgba(var(--sf-accent-rgb),.15);color:var(--sf-accent);flex-shrink:0}
-        .art-tab-btn[aria-selected="true"] .art-tab-ico{background:var(--sf-accent);color:var(--sf-accent-on)}
-        .art-tab-title{display:block;font-size:.9rem;font-weight:700;line-height:1.25;color:#fafafa}
-        .art-tab-sub{display:block;font-size:.74rem;color:#a1a1aa;margin-top:.2rem;line-height:1.35}
-        .art-tab-btn:focus-visible,.art-song-card:focus-visible,.art-template-card:focus-visible,.art-aspect-btn:focus-visible,.art-tier-label:focus-within,.art-dropzone:focus-within,.art-pill-toggle:focus-visible{outline:2px solid var(--sf-accent);outline-offset:2px}
+        /* Единое окно создания (Prompt Bar как в лучших агрегаторах) */
+        .art-composer{border-radius:1.5rem;padding:1rem;background:rgba(12,12,16,.78);border:1px solid rgba(var(--sf-accent-rgb),.28);box-shadow:0 18px 50px rgba(0,0,0,.42);backdrop-filter:blur(18px);transition:border-color .15s}
+        .art-composer:focus-within{border-color:rgba(var(--sf-accent-rgb),.65)}
+        .art-composer-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem;padding-bottom:.75rem;margin-bottom:.75rem;border-bottom:1px solid rgba(255,255,255,.08)}
+        .art-tablist{display:inline-flex;flex-wrap:wrap;gap:.25rem;padding:.2rem;border-radius:.95rem;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.08)}
+        .art-tab-btn{position:relative;display:inline-flex;align-items:center;gap:.4rem;min-height:36px;padding:.38rem .78rem;border-radius:.75rem;border:none;background:transparent;color:#a1a1aa;font-size:.8rem;font-weight:600;cursor:pointer;transition:color .15s,background .15s}
+        .art-tab-btn:hover{color:#fafafa}
+        .art-tab-btn[aria-selected="true"]{background:rgba(var(--sf-accent-rgb),.2);color:var(--sf-accent)}
+        .art-tab-btn[aria-selected="true"]::after{content:"";position:absolute;inset:auto .6rem 2px;border-block-end:2px solid var(--sf-accent);border-radius:2px}
+        .art-tab-btn:focus-visible,.art-select-pill:focus-visible,.art-pill-toggle:focus-visible,.art-dropzone:focus-visible,.art-starter-card:focus-visible,.art-work-preview-btn:focus-visible{outline:2px solid var(--sf-accent);outline-offset:2px}
 
-        /* Карточки выкупленных песен для обложки */
-        .art-songs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.6rem}
-        .art-song-card{display:flex;align-items:center;gap:.7rem;text-align:left;padding:.6rem .75rem;border-radius:1rem;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.1);color:#e4e4e7;cursor:pointer;transition:border-color .15s,background .15s}
-        .art-song-card:hover{border-color:rgba(var(--sf-accent-rgb),.4);background:rgba(var(--sf-accent-rgb),.07)}
-        .art-song-card.is-selected{border-color:var(--sf-accent);background:rgba(var(--sf-accent-rgb),.15);box-shadow:0 0 0 1px rgba(var(--sf-accent-rgb),.24)}
-        .art-song-thumb{width:46px;height:46px;border-radius:.7rem;object-fit:cover;background:#18181b;border:1px solid rgba(255,255,255,.12);flex-shrink:0}
-        .art-song-free-tag{display:inline-flex;align-items:center;gap:.25rem;margin-top:.25rem;padding:.12rem .45rem;border-radius:999px;font-size:.66rem;font-weight:700;background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(16,185,129,.35)}
+        .art-top-selects{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;flex:1;justify-content:flex-end;min-width:210px}
+        .art-select-pill{min-height:36px;max-width:100%;padding:.35rem .72rem;border-radius:.75rem;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:#f4f4f5;font:inherit;font-size:.79rem;font-weight:600;cursor:pointer;outline:none;transition:border-color .15s,background .15s}
+        .art-select-pill:hover,.art-select-pill:focus{border-color:rgba(var(--sf-accent-rgb),.55)}
+        .art-select-pill option{background:#18181b;color:#fafafa}
 
-        /* Карточки шаблонов */
-        .art-templates-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:.65rem;margin-bottom:.75rem}
-        .art-template-card{position:relative;text-align:left;padding:.8rem .9rem;border-radius:1.05rem;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);color:#e4e4e7;cursor:pointer;transition:border-color .15s,background .15s,transform .15s;min-height:92px;display:flex;flex-direction:column;justify-content:flex-start;gap:.4rem}
-        .art-template-card:hover{border-color:rgba(var(--sf-accent-rgb),.38);background:rgba(var(--sf-accent-rgb),.07);transform:translateY(-1px)}
-        .art-template-card.is-selected{border-color:var(--sf-accent);background:rgba(var(--sf-accent-rgb),.14);box-shadow:0 0 0 1px rgba(var(--sf-accent-rgb),.22)}
-        .art-tpl-top{display:flex;align-items:center;justify-content:space-between;gap:.4rem}
-        .art-tpl-ico{width:30px;height:30px;border-radius:.65rem;display:inline-flex;align-items:center;justify-content:center;font-size:.86rem}
-        .art-tpl-check{font-size:.7rem;font-weight:700;color:var(--sf-accent)}
-        .art-template-title{font-size:.84rem;font-weight:600;line-height:1.25;color:#fafafa}
-        .art-template-sub{font-size:.73rem;color:#a1a1aa;line-height:1.35}
-        .art-example-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.55rem;padding:.65rem .85rem;border-radius:.95rem;background:rgba(var(--sf-accent-rgb),.09);border:1px solid rgba(var(--sf-accent-rgb),.26);margin-bottom:.85rem}
-
-        /* Форма Арт-студии + пилюли доп. настроек */
-        .art-field{margin-bottom:1.15rem}
-        .art-label{display:block;font-size:.84rem;font-weight:600;color:#d4d4d8;margin-bottom:.38rem}
-        .art-hint{display:block;font-size:.75rem;color:#71717a;margin-top:.32rem;line-height:1.4}
-        .art-control{width:100%;box-sizing:border-box;background:rgba(0,0,0,.48);border:1px solid rgba(255,255,255,.14);border-radius:.95rem;padding:.78rem .95rem;font:inherit;font-size:max(1rem,1em);line-height:1.45;color:#fafafa;outline:none;transition:border-color .15s}
+        .art-prompt-wrap{position:relative}
+        .art-control{width:100%;box-sizing:border-box;background:rgba(0,0,0,.44);border:1px solid rgba(255,255,255,.12);border-radius:1rem;padding:.75rem .9rem;font:inherit;font-size:max(1rem,1em);line-height:1.45;color:#fafafa;outline:none;transition:border-color .15s}
         .art-control:focus{border-color:var(--sf-accent)}
         .art-control[aria-invalid="true"]{border-color:#f87171}
-        textarea.art-control{resize:vertical;min-height:94px}
-        .art-pill-toggles{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.95rem}
-        .art-pill-toggle{display:inline-flex;align-items:center;gap:.45rem;min-height:40px;padding:.42rem .9rem;border-radius:999px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.13);color:#d4d4d8;font-size:.8rem;font-weight:600;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
-        .art-pill-toggle:hover{border-color:rgba(var(--sf-accent-rgb),.42);color:#fff}
-        .art-pill-toggle[aria-expanded="true"],.art-pill-toggle.has-value{border-color:var(--sf-accent);background:rgba(var(--sf-accent-rgb),.15);color:#fff}
-        .art-pill-badge{padding:.1rem .45rem;border-radius:999px;font-size:.68rem;font-weight:700;background:rgba(var(--sf-accent-rgb),.26);color:var(--sf-accent)}
-        .art-subdrawer{padding:.95rem;border-radius:1.1rem;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.09);margin-bottom:.95rem}
+        textarea.art-control{resize:vertical;min-height:88px;padding-right:6.8rem}
+        .art-inspire-btn{position:absolute;right:.65rem;bottom:.65rem;display:inline-flex;align-items:center;gap:.35rem;padding:.34rem .7rem;border-radius:.7rem;background:rgba(var(--sf-accent-rgb),.16);border:1px solid rgba(var(--sf-accent-rgb),.36);color:var(--sf-accent);font-size:.75rem;font-weight:600;cursor:pointer;transition:background .15s}
+        .art-inspire-btn:hover{background:rgba(var(--sf-accent-rgb),.28)}
 
-        /* Тиры (radio cards) + Форматы */
-        .art-tiers-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem}
-        @media(max-width:640px){.art-tiers-grid{grid-template-columns:1fr}}
-        .art-tier-label{position:relative;display:flex;flex-direction:column;gap:.28rem;padding:.85rem .9rem;border-radius:1rem;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.11);cursor:pointer;transition:border-color .15s,background .15s}
-        .art-tier-label:hover{border-color:rgba(var(--sf-accent-rgb),.38)}
-        .art-tier-label:has(input:checked){border-color:var(--sf-accent);background:rgba(var(--sf-accent-rgb),.14)}
-        .art-tier-top{display:flex;align-items:center;justify-content:space-between;gap:.4rem;font-size:.86rem;font-weight:700;color:#fafafa}
-        .art-tier-cost{font-size:.76rem;font-weight:700;padding:.15rem .55rem;border-radius:999px;background:rgba(var(--sf-accent-rgb),.18);color:var(--sf-accent);white-space:nowrap}
-        .art-tier-sub{font-size:.74rem;color:#a1a1aa;line-height:1.35}
-        .art-aspect-row{display:flex;flex-wrap:wrap;gap:.45rem}
-        .art-aspect-btn{min-height:40px;padding:.4rem .8rem;border-radius:.8rem;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.11);color:#d4d4d8;font-size:.78rem;font-weight:600;cursor:pointer;transition:all .15s}
-        .art-aspect-btn[aria-pressed="true"]{background:var(--sf-accent);color:var(--sf-accent-on);border-color:var(--sf-accent)}
+        .art-subdrawer{margin-top:.65rem;padding:.75rem .85rem;border-radius:.95rem;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.09)}
+        .art-composer-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.55rem;margin-top:.75rem;padding-top:.75rem;border-top:1px solid rgba(255,255,255,.08)}
+        .art-bar-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
+        .art-pill-toggle{display:inline-flex;align-items:center;gap:.38rem;min-height:36px;padding:.32rem .72rem;border-radius:.75rem;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.12);color:#d4d4d8;font-size:.78rem;font-weight:600;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+        .art-pill-toggle:hover{border-color:rgba(var(--sf-accent-rgb),.45);color:#fff}
+        .art-pill-toggle[aria-pressed="true"],.art-pill-toggle[aria-expanded="true"],.art-pill-toggle.has-value{border-color:var(--sf-accent);background:rgba(var(--sf-accent-rgb),.16);color:#fff}
+        .art-pill-badge{padding:.08rem .4rem;border-radius:999px;font-size:.66rem;font-weight:700;background:rgba(var(--sf-accent-rgb),.28);color:var(--sf-accent)}
+        .art-submit-cta{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:42px;padding:.55rem 1.25rem;border-radius:.95rem;font-size:.88rem;font-weight:700;white-space:nowrap}
+        @media(max-width:640px){.art-submit-cta{width:100%}}
 
         /* Dropzone референсов (152-ФЗ) */
-        .art-dropzone{border:1.5px dashed rgba(var(--sf-accent-rgb),.38);border-radius:1.1rem;padding:1rem;background:rgba(0,0,0,.28);text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+        .art-dropzone{border:1.5px dashed rgba(var(--sf-accent-rgb),.38);border-radius:.95rem;padding:.75rem;background:rgba(0,0,0,.28);text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
         .art-dropzone:hover,.art-dropzone.is-dragover{border-color:var(--sf-accent);background:rgba(var(--sf-accent-rgb),.08)}
-        .art-ref-previews{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:.65rem}
-        .art-ref-thumb{position:relative;width:64px;height:64px;border-radius:.75rem;overflow:hidden;border:1px solid rgba(255,255,255,.16);background:#18181b}
+        .art-ref-previews{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.55rem}
+        .art-ref-thumb{position:relative;width:58px;height:58px;border-radius:.7rem;overflow:hidden;border:1px solid rgba(255,255,255,.16);background:#18181b}
         .art-ref-thumb img{width:100%;height:100%;object-fit:cover;display:block}
-        .art-ref-remove{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:999px;border:none;background:rgba(0,0,0,.78);color:#fff;font-size:12px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
-        .art-consent-box{display:flex;align-items:flex-start;gap:.65rem;margin-top:.7rem;padding:.75rem .9rem;border-radius:.95rem;background:rgba(var(--sf-accent-rgb),.08);border:1px solid rgba(var(--sf-accent-rgb),.26);cursor:pointer}
+        .art-ref-remove{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:999px;border:none;background:rgba(0,0,0,.8);color:#fff;font-size:12px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+        .art-consent-box{display:flex;align-items:flex-start;gap:.6rem;margin-top:.6rem;padding:.65rem .8rem;border-radius:.85rem;background:rgba(var(--sf-accent-rgb),.08);border:1px solid rgba(var(--sf-accent-rgb),.26);cursor:pointer}
         .art-consent-box.is-error{border-color:#f87171;background:rgba(239,68,68,.12)}
-        .art-native-check,.art-native-radio{accent-color:var(--sf-accent);width:1.1rem;height:1.1rem;flex-shrink:0;cursor:pointer}
+        .art-native-check{accent-color:var(--sf-accent);width:1.05rem;height:1.05rem;flex-shrink:0;cursor:pointer}
         @supports not (accent-color: var(--sf-accent)){
             .art-native-check{position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;margin:-1px;padding:0;border:0;white-space:nowrap}
-            .art-native-check + span{position:relative;padding-left:1.7rem;display:inline-block}
-            .art-native-check + span::before{content:"";position:absolute;left:0;top:.1rem;width:1.15rem;height:1.15rem;border:2px solid #71717a;border-radius:4px;background:#09090b}
+            .art-native-check + span{position:relative;padding-left:1.6rem;display:inline-block}
+            .art-native-check + span::before{content:"";position:absolute;left:0;top:.1rem;width:1.1rem;height:1.1rem;border:2px solid #71717a;border-radius:4px;background:#09090b}
             .art-native-check:checked + span::before{background:var(--sf-accent);border-color:var(--sf-accent)}
-            .art-native-check:checked + span::after{content:"✓";position:absolute;left:.22rem;top:0;font-size:.85rem;font-weight:700;color:var(--sf-accent-on)}
+            .art-native-check:checked + span::after{content:"✓";position:absolute;left:.2rem;top:0;font-size:.82rem;font-weight:700;color:var(--sf-accent-on)}
             .art-native-check:focus-visible + span::before{outline:2px solid var(--sf-accent);outline-offset:2px}
         }
-        .art-error-banner{padding:.7rem .95rem;border-radius:.9rem;background:rgba(239,68,68,.14);border:1px solid rgba(248,113,113,.5);color:#fecaca;font-size:.84rem;margin-bottom:1rem}
-        .art-free-badge{display:inline-flex;align-items:center;gap:.35rem;padding:.25rem .65rem;border-radius:999px;font-size:.74rem;font-weight:700;background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(16,185,129,.4)}
+        .art-error-banner{padding:.65rem .9rem;border-radius:.85rem;background:rgba(239,68,68,.14);border:1px solid rgba(248,113,113,.5);color:#fecaca;font-size:.82rem;margin-bottom:.75rem}
+        .art-free-badge{display:inline-flex;align-items:center;gap:.3rem;padding:.2rem .55rem;border-radius:999px;font-size:.7rem;font-weight:700;background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(16,185,129,.4);white-space:nowrap}
 
-        /* Галерея и превью результата */
-        .art-spotlight{border-radius:1.45rem;overflow:hidden;background:rgba(0,0,0,.4);border:1px solid rgba(var(--sf-accent-rgb),.32);margin-top:1.25rem}
-        .art-spotlight-media{position:relative;max-height:460px;background:#09090b;display:flex;align-items:center;justify-content:center}
-        .art-spotlight-media img{max-width:100%;max-height:460px;object-fit:contain;display:block}
-        .art-gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:.85rem}
-        .art-work-card{border-radius:1.15rem;overflow:hidden;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column}
+        /* Стартовые пресеты и Галерея работ */
+        .art-starter-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:.65rem}
+        .art-starter-card{text-align:left;padding:.85rem .95rem;border-radius:1.05rem;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.09);color:#e4e4e7;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
+        .art-starter-card:hover{border-color:rgba(var(--sf-accent-rgb),.45);background:rgba(var(--sf-accent-rgb),.08);transform:translateY(-1px)}
+        .art-spotlight{border-radius:1.35rem;overflow:hidden;background:rgba(0,0,0,.42);border:1px solid rgba(var(--sf-accent-rgb),.32);margin-top:1rem}
+        .art-spotlight-media{position:relative;max-height:420px;background:#09090b;display:flex;align-items:center;justify-content:center}
+        .art-spotlight-media img{max-width:100%;max-height:420px;object-fit:contain;display:block;cursor:zoom-in}
+        .art-gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:.85rem}
+        .art-work-card{border-radius:1.15rem;overflow:hidden;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;transition:border-color .15s}
+        .art-work-card:hover{border-color:rgba(var(--sf-accent-rgb),.35)}
         .art-work-media{position:relative;aspect-ratio:1/1;background:#121216;overflow:hidden;display:flex;align-items:center;justify-content:center}
-        .art-work-media img{width:100%;height:100%;object-fit:cover;display:block}
-        .art-work-badge{position:absolute;top:.45rem;left:.45rem;padding:.18rem .5rem;border-radius:999px;font-size:.66rem;font-weight:700;background:rgba(0,0,0,.72);color:#fafafa;border:1px solid rgba(255,255,255,.15)}
+        .art-work-preview-btn{width:100%;height:100%;padding:0;border:none;background:transparent;cursor:zoom-in;display:block}
+        .art-work-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .25s}
+        .art-work-card:hover .art-work-media img{transform:scale(1.03)}
+        .art-work-badge{position:absolute;top:.45rem;left:.45rem;padding:.18rem .5rem;border-radius:999px;font-size:.66rem;font-weight:700;background:rgba(0,0,0,.76);color:#fafafa;border:1px solid rgba(255,255,255,.16);pointer-events:none}
+        .art-work-action{display:inline-flex;align-items:center;gap:.25rem;padding:.24rem .48rem;border-radius:.55rem;font-size:.7rem;font-weight:600;color:#d4d4d8;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);cursor:pointer;transition:border-color .15s,color .15s}
+        .art-work-action:hover{border-color:rgba(var(--sf-accent-rgb),.45);color:var(--sf-accent)}
+        .art-work-action.is-danger:hover{border-color:rgba(248,113,113,.6);color:#f87171}
         .art-shimmer{width:100%;height:100%;background:linear-gradient(110deg,rgba(255,255,255,.03) 20%,rgba(var(--sf-accent-rgb),.18) 50%,rgba(255,255,255,.03) 80%);background-size:200% 100%;animation:art-shimmer-move 1.6s linear infinite}
         @keyframes art-shimmer-move{to{background-position:-200% 0}}
         @media(prefers-reduced-motion:reduce){.art-shimmer{animation:none}}
@@ -793,156 +769,136 @@
 
     <!-- АРТ-СТУДИЯ -->
     <div id="artPanel" class="hidden">
-        <div class="art-hero">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <span class="art-hero-badge"><i class="fa-solid fa-paintbrush"></i> Арт-студия</span>
-                <span class="text-xs text-zinc-400">1 нота = 20 кистей · от 2 кистей за картинку</span>
-            </div>
-            <h2 class="text-2xl sm:text-3xl font-title font-bold text-white leading-tight">Обложки к песням и открытки-подарки</h2>
-            <p class="text-sm text-zinc-300 mt-1.5 max-w-xl leading-relaxed">Выберите, что создаём, укажите стиль и опишите идею своими словами — остальное соберёт ИИ.</p>
-            <div class="art-wallet-bar">
-                <span class="art-wallet-pill"><i class="fa-solid fa-paintbrush text-yellow-400"></i> У вас: <strong id="artBrushesCount">0 кистей</strong></span>
-                <span class="art-wallet-pill text-zinc-400">· <i class="fa-solid fa-music text-yellow-400"></i> <strong id="artNotesCount">0 нот</strong></span>
-                <div class="art-exchange-inline">
-                    <button type="button" id="artExchangeOneBtn" class="art-exchange-btn">
-                        <i class="fa-solid fa-arrows-rotate"></i> Обменять 1 ноту → 20 кистей
-                    </button>
+        <div class="art-topbar">
+            <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                    <span class="text-base sm:text-lg font-title font-bold text-white"><i class="fa-solid fa-paintbrush text-yellow-400 mr-1.5"></i>Арт-студия</span>
+                    <span id="artSongFreeChip" class="art-free-badge hidden"><i class="fa-solid fa-gift"></i> 1-я обложка бесплатно</span>
                 </div>
+                <p class="text-xs text-zinc-400 mt-0.5">Картинки, открытки с текстом, обложки к песням и живые GIF по описанию или фото</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <span class="art-wallet-chip"><i class="fa-solid fa-paintbrush text-yellow-400"></i><strong id="artBrushesCount">0 кистей</strong> · <i class="fa-solid fa-music text-yellow-400"></i><strong id="artNotesCount">0 нот</strong></span>
+                <button type="button" id="artExchangeOneBtn" class="art-exchange-btn" title="1 нота = 20 кистей"><i class="fa-solid fa-arrows-rotate"></i> 1 нота → 20 кистей</button>
             </div>
         </div>
 
-        <div class="glass-panel p-5 sm:p-6">
+        <form id="artStudioForm" class="art-composer" novalidate>
             <div id="artErrorSummary" class="art-error-banner hidden" role="alert" aria-live="polite" tabindex="-1"></div>
 
-            <form id="artStudioForm" novalidate>
-                <div class="art-step-head">
-                    <span class="art-step-title"><span class="art-step-num">1</span> Что делаем?</span>
-                </div>
+            <div class="art-composer-top">
                 <div class="art-tablist" role="tablist" aria-label="Направление Арт-студии">
-                    <button type="button" id="artTabCover" role="tab" class="art-tab-btn" aria-selected="true" data-art-kind="song_cover">
-                        <span class="art-tab-ico"><i class="fa-solid fa-compact-disc"></i></span>
-                        <span>
-                            <span class="art-tab-title">Обложка к песне</span>
-                            <span class="art-tab-sub">К треку из фонотеки · 1-я бесплатно</span>
-                        </span>
+                    <button type="button" id="artTabGeneral" role="tab" class="art-tab-btn" aria-selected="true" data-art-kind="general">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i><span>Картинка / Арт</span>
                     </button>
                     <button type="button" id="artTabCard" role="tab" class="art-tab-btn" aria-selected="false" data-art-kind="gift_card">
-                        <span class="art-tab-ico"><i class="fa-solid fa-gift"></i></span>
-                        <span>
-                            <span class="art-tab-title">Открытка-подарок</span>
-                            <span class="art-tab-sub">На праздник, с текстом и по фото</span>
-                        </span>
+                        <i class="fa-solid fa-gift"></i><span>Открытка</span>
                     </button>
-                    <button type="button" id="artTabGeneral" role="tab" class="art-tab-btn" aria-selected="false" data-art-kind="general">
-                        <span class="art-tab-ico"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
-                        <span>
-                            <span class="art-tab-title">Свободная картинка</span>
-                            <span class="art-tab-sub">Постер, арт или живая GIF</span>
-                        </span>
+                    <button type="button" id="artTabCover" role="tab" class="art-tab-btn" aria-selected="false" data-art-kind="song_cover">
+                        <i class="fa-solid fa-compact-disc"></i><span>Обложка к песне</span>
                     </button>
                 </div>
 
-                <div id="artSongBindWrap" class="art-field">
-                    <span class="art-label">Выберите песню из фонотеки</span>
-                    <div id="artSongsCards" class="art-songs-grid"></div>
-                    <div id="artSongFreeStatus" class="mt-2.5"></div>
+                <div class="art-top-selects">
+                    <select id="artSongSelect" name="generation_id" aria-label="Песня для обложки" class="art-select-pill hidden"></select>
+                    <select id="artStyleSelect" name="template_id" aria-label="Стиль" class="art-select-pill"></select>
                 </div>
-
-                <div class="art-field">
-                    <div class="art-step-head">
-                        <span class="art-step-title"><span class="art-step-num">2</span> Выберите стиль (по желанию)</span>
-                        <button type="button" id="artTemplateClearBtn" class="text-xs text-zinc-400 hover:text-yellow-400 transition hidden">Сбросить стиль</button>
-                    </div>
-                    <div id="artTemplatesGrid" class="art-templates-grid"></div>
-                    <div id="artTemplateExampleBar" class="art-example-bar hidden">
-                        <div class="text-xs text-zinc-300 min-w-0 flex-1 leading-relaxed" id="artTemplateExampleText"></div>
-                        <button type="button" id="artTemplateUseExampleBtn" class="art-exchange-btn shrink-0"><i class="fa-solid fa-wand-magic-sparkles"></i> Вставить этот пример</button>
-                    </div>
-                </div>
-
-                <div class="art-field">
-                    <div class="art-step-head">
-                        <label for="artPromptInput" class="art-step-title mb-0 cursor-pointer"><span class="art-step-num">3</span> Опишите идею <span class="text-yellow-400" aria-hidden="true">*</span></label>
-                        <button type="button" id="artPromptInspireBtn" class="text-xs text-yellow-400 hover:underline font-medium">Подставить пример</button>
-                    </div>
-                    <textarea id="artPromptInput" name="prompt" maxlength="4000" class="art-control" placeholder="Например: двое держат бенгальские огни на ночной улице под падающим снегом, тёплый кинокадр" aria-describedby="artPromptHelp"></textarea>
-                    <span id="artPromptHelp" class="art-hint">Достаточно 1–2 предложений. Если стиль выбран на шаге 2, можно оставить кратко или нажать «Подставить пример».</span>
-                </div>
-
-                <div class="art-pill-toggles" role="group" aria-label="Дополнительные параметры">
-                    <button type="button" id="artToggleTextPill" class="art-pill-toggle" aria-expanded="false" aria-controls="artCardTextWrap">
-                        <i class="fa-solid fa-signature text-yellow-400"></i>
-                        <span>Надпись на картинке</span>
-                        <span id="artTextPillBadge" class="art-pill-badge hidden"></span>
-                    </button>
-                    <button type="button" id="artTogglePhotoPill" class="art-pill-toggle" aria-expanded="false" aria-controls="artPhotoWrap">
-                        <i class="fa-solid fa-images text-yellow-400"></i>
-                        <span>Добавить своё фото</span>
-                        <span id="artPhotoPillBadge" class="art-pill-badge hidden"></span>
-                    </button>
-                    <button type="button" id="artToggleOptionsPill" class="art-pill-toggle" aria-expanded="false" aria-controls="artOptionsWrap">
-                        <i class="fa-solid fa-sliders text-yellow-400"></i>
-                        <span>Размер и вариант</span>
-                        <span id="artOptionsPillBadge" class="art-pill-badge">1:1 · 2 кисти</span>
-                    </button>
-                </div>
-
-                <div id="artCardTextWrap" class="art-subdrawer hidden">
-                    <label for="artCardTextInput" class="art-label">Текст прямо на изображении</label>
-                    <input id="artCardTextInput" name="card_text" type="text" maxlength="300" class="art-control" placeholder="Например: С Днём Рождения, Мама! или название песни">
-                    <span class="art-hint">Модель аккуратно впишет эту русскую надпись в кадр (открытка или обложка).</span>
-                </div>
-
-                <div id="artPhotoWrap" class="art-subdrawer hidden">
-                    <label for="artRefsInput" class="art-label">Ваши фото как образец (до 5 фото, по желанию)</label>
-                    <div id="artDropzone" class="art-dropzone" tabindex="0" role="button" aria-label="Выбрать или перетащить фото-референсы">
-                        <div class="text-sm text-zinc-200 font-medium"><i class="fa-solid fa-images text-yellow-400 mr-2"></i>Выбрать или перетащить фото (JPEG / PNG / WEBP)</div>
-                        <div class="text-xs text-zinc-500 mt-1">Обычно достаточно 1–3 фото. На цену в кистях не влияет.</div>
-                        <input id="artRefsInput" name="references" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden">
-                    </div>
-                    <div id="artRefPreviews" class="art-ref-previews hidden"></div>
-                    <label id="artRefConsentLabel" for="artRefConsentCheckbox" class="art-consent-box hidden">
-                        <input id="artRefConsentCheckbox" name="reference_consent" type="checkbox" class="art-native-check mt-0.5">
-                        <span class="text-xs text-zinc-300 leading-relaxed">Подтверждаю право использовать эти фото (в том числе согласие изображённых лиц по ст. 152.1 ГК РФ). Фото применяются только для этого заказа и сразу удаляются (152-ФЗ).</span>
-                    </label>
-                </div>
-
-                <div id="artOptionsWrap" class="art-subdrawer hidden">
-                    <fieldset class="art-field border-0 p-0 m-0">
-                        <legend class="art-label mb-2">Вариант результата</legend>
-                        <div id="artTiersGrid" class="art-tiers-grid"></div>
-                    </fieldset>
-                    <div class="mt-4">
-                        <span class="art-label">Форма кадра</span>
-                        <div id="artAspectRow" class="art-aspect-row" role="group" aria-label="Форма кадра"></div>
-                    </div>
-                </div>
-
-                <div class="pt-1">
-                    <button type="submit" id="artGenerateBtn" class="w-full upgrade-btn py-4 rounded-2xl flex items-center justify-center gap-2 text-base sm:text-lg shadow-2xl shadow-yellow-500/20">
-                        <i class="fa-solid fa-paintbrush"></i>
-                        <span id="artGenerateBtnText">Создать · 2 кисти</span>
-                    </button>
-                    <p id="artFooterHint" class="text-xs text-zinc-500 mt-2.5 text-center">При сбое или отказе генерации Кисти и бесплатная обложка автоматически возвращаются.</p>
-                </div>
-            </form>
-
-            <div id="artGeneratingCard" class="hidden mt-5 rounded-2xl border border-yellow-400/30 bg-black/45 p-5 text-center" role="status" aria-live="polite">
-                <div class="w-16 h-16 mx-auto mb-3 rounded-2xl overflow-hidden border border-white/10"><div class="art-shimmer"></div></div>
-                <div id="artGeneratingTitle" class="font-semibold text-base text-white">Рисуем ваш кадр…</div>
-                <div id="artGeneratingSub" class="text-xs text-zinc-400 mt-1">Обычно 15–40 секунд. Можете не закрывать вкладку — результат появится здесь автоматически.</div>
             </div>
 
-            <div id="artSpotlightCard" class="art-spotlight hidden"></div>
+            <div id="artNoSongsHint" class="hidden mb-2.5 text-xs text-zinc-400 flex items-center justify-between gap-2 bg-white/5 border border-white/10 rounded-xl px-3 py-2">
+                <span>Обложку можно привязать к любой выкупленной песне из Фонотеки (первая — бесплатно).</span>
+                <button type="button" id="artGoStudioBtn" class="text-yellow-400 font-semibold hover:underline shrink-0">Создать песню →</button>
+            </div>
+
+            <div class="art-prompt-wrap">
+                <label for="artPromptInput" class="sr-only">Описание изображения</label>
+                <textarea id="artPromptInput" name="prompt" maxlength="4000" class="art-control" placeholder="Опишите своими словами, что нарисовать… (или выберите стиль сверху и нажмите «Пример»)" aria-describedby="artPromptHelp"></textarea>
+                <button type="button" id="artPromptInspireBtn" class="art-inspire-btn"><i class="fa-solid fa-wand-magic-sparkles"></i> Пример</button>
+            </div>
+            <div id="artPromptHelp" class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 mt-1.5 px-0.5">
+                <span id="artSongFreeStatus">Достаточно 1–2 простых фраз — при включённом AI-помощнике студия сама продумает свет и детали.</span>
+            </div>
+
+            <div id="artCardTextWrap" class="art-subdrawer hidden">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <label for="artCardTextInput" class="text-xs font-semibold text-zinc-300">Точный текст на изображении (кириллица)</label>
+                    <button type="button" id="artCloseTextBtn" class="text-xs text-zinc-500 hover:text-white" aria-label="Скрыть поле надписи">✕</button>
+                </div>
+                <input id="artCardTextInput" name="card_text" type="text" maxlength="300" class="art-control py-2 text-sm" placeholder="Например: С Днём Рождения, Мама! или название трека">
+            </div>
+
+            <div id="artPhotoWrap" class="art-subdrawer hidden">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <label for="artRefsInput" class="text-xs font-semibold text-zinc-300">Фото-образцы (до 5 шт., по желанию)</label>
+                    <button type="button" id="artClosePhotoBtn" class="text-xs text-zinc-500 hover:text-white" aria-label="Скрыть загрузку фото">✕</button>
+                </div>
+                <div id="artDropzone" class="art-dropzone" tabindex="0" role="button" aria-label="Выбрать или перетащить фото-референсы">
+                    <div class="text-xs sm:text-sm text-zinc-200 font-medium"><i class="fa-solid fa-images text-yellow-400 mr-1.5"></i>Нажмите или перетащите фото (JPEG / PNG / WEBP)</div>
+                    <div class="text-[11px] text-zinc-500 mt-0.5">На стоимость в кистях не влияет. Автоматически сжимаются перед отправкой.</div>
+                    <input id="artRefsInput" name="references" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden">
+                </div>
+                <div id="artRefPreviews" class="art-ref-previews hidden"></div>
+                <label id="artRefConsentLabel" for="artRefConsentCheckbox" class="art-consent-box hidden">
+                    <input id="artRefConsentCheckbox" name="reference_consent" type="checkbox" class="art-native-check mt-0.5">
+                    <span class="text-xs text-zinc-300 leading-relaxed">Подтверждаю право использовать эти фото (в том числе согласие изображённых лиц по ст. 152.1 ГК РФ). Фото применяются только для этого заказа и сразу удаляются (152-ФЗ).</span>
+                </label>
+            </div>
+
+            <div class="art-composer-bar">
+                <div class="art-bar-controls">
+                    <select id="artTierSelect" name="tier_id" aria-label="Качество и модель" class="art-select-pill"></select>
+                    <select id="artAspectSelect" name="aspect_ratio" aria-label="Формат кадра" class="art-select-pill"></select>
+                    <button type="button" id="artTogglePhotoBtn" class="art-pill-toggle" aria-expanded="false" aria-controls="artPhotoWrap">
+                        <i class="fa-solid fa-camera text-yellow-400"></i><span>Фото</span><span id="artPhotoPillBadge" class="art-pill-badge hidden"></span>
+                    </button>
+                    <button type="button" id="artToggleTextBtn" class="art-pill-toggle" aria-expanded="false" aria-controls="artCardTextWrap">
+                        <i class="fa-solid fa-signature text-yellow-400"></i><span>Надпись</span><span id="artTextPillBadge" class="art-pill-badge hidden"></span>
+                    </button>
+                    <button type="button" id="artEnhanceToggle" class="art-pill-toggle" aria-pressed="true" title="Автоматически усиливает свет, стиль и детали вашего описания">
+                        <i class="fa-solid fa-wand-magic text-yellow-400"></i><span id="artEnhanceLabel">AI-помощник: вкл</span>
+                    </button>
+                </div>
+
+                <button type="submit" id="artGenerateBtn" class="upgrade-btn art-submit-cta shadow-xl shadow-yellow-500/20">
+                    <i class="fa-solid fa-paintbrush"></i>
+                    <span id="artGenerateBtnText">Создать · 2 кисти</span>
+                </button>
+            </div>
+        </form>
+
+        <p id="artFooterHint" class="text-[11px] text-zinc-500 mt-2 text-center">При сбое или отказе модерации Кисти и бесплатная обложка автоматически возвращаются на счёт.</p>
+
+        <div id="artGeneratingCard" class="hidden mt-4 rounded-2xl border border-yellow-400/30 bg-black/50 p-5 text-center" role="status" aria-live="polite">
+            <div class="w-14 h-14 mx-auto mb-3 rounded-2xl overflow-hidden border border-white/10"><div class="art-shimmer"></div></div>
+            <div id="artGeneratingTitle" class="font-semibold text-sm sm:text-base text-white">Рисуем ваш кадр…</div>
+            <div id="artGeneratingSub" class="text-xs text-zinc-400 mt-1">Обычно 15–40 секунд. Можно закрыть вкладку — результат сохранится в ваших работах.</div>
         </div>
 
-        <div class="glass-panel p-5 sm:p-6 mt-6">
-            <div class="flex items-center justify-between gap-2 mb-4">
-                <h3 class="text-lg font-title font-semibold">Мои арт-работы</h3>
+        <div id="artSpotlightCard" class="art-spotlight hidden"></div>
+
+        <div class="glass-panel p-4 sm:p-5 mt-5">
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 id="artGalleryHeading" class="text-base sm:text-lg font-title font-semibold">Мои работы</h3>
                 <button type="button" id="artRefreshGalleryBtn" class="text-xs text-zinc-400 hover:text-yellow-400 transition"><i class="fa-solid fa-arrows-rotate mr-1"></i>Обновить</button>
             </div>
-            <div id="artGalleryGrid" class="art-gallery-grid">
-                <div class="text-sm text-zinc-500 col-span-full py-6 text-center">Здесь появятся ваши обложки, открытки и иллюстрации.</div>
+            <div id="artGalleryGrid" class="art-gallery-grid"></div>
+        </div>
+    </div>
+
+    <!-- Просмотр изображения Арт-студии во весь экран -->
+    <div id="artLightboxModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="artLbTitle">
+        <div class="relative w-full max-w-3xl bg-zinc-950 border border-white/15 rounded-2xl overflow-hidden shadow-2xl max-h-[92vh] flex flex-col">
+            <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10">
+                <div id="artLbTitle" class="text-sm font-semibold text-white truncate">Просмотр работы</div>
+                <button type="button" id="artLbCloseBtn" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 text-zinc-300 flex items-center justify-center" aria-label="Закрыть просмотр">✕</button>
+            </div>
+            <div class="bg-black flex-1 min-h-0 flex items-center justify-center p-3 overflow-auto">
+                <img id="artLbImg" src="" alt="" class="max-w-full max-h-[60vh] object-contain rounded-lg">
+            </div>
+            <div class="p-4 border-t border-white/10 space-y-3 bg-zinc-900/70">
+                <div id="artLbPrompt" class="text-xs text-zinc-300 leading-relaxed max-h-16 overflow-y-auto"></div>
+                <div id="artLbActions" class="flex flex-wrap items-center gap-2"></div>
+                <div id="artLbBindWrap" class="hidden flex flex-wrap items-center gap-2 pt-2 border-t border-white/10"></div>
             </div>
         </div>
     </div>
@@ -1896,6 +1852,7 @@ function openAuthModalForEmailVerify(email){openAuthModal();var terms=document.g
 async function loadData(){await fetchAuthProviders();var authRedirect=handleAuthRedirect();await fetchMe();await fetchHistory();await fetchServerLibrary();await fetchExploreTracks();renderLibrary();renderHistory();renderExplore();renderHomeExplore();handleTrackDeepLink();handleEmailAuthDeepLink();var holdStudio=false;if(authRedirect==='ok'){showToast('Вы вошли в аккаунт');if(pendingMaxOpen==='listen'){switchToView('library');if(parkOldDemos()){switchLibraryTab('history');var histBox=document.getElementById('historyTabContent');if(histBox&&histBox.scrollIntoView){try{histBox.scrollIntoView({block:'start'});}catch(err){}}}else{switchLibraryTab('library');var demoBox=document.getElementById('libraryDemos');if(demoBox&&demoBox.scrollIntoView){try{demoBox.scrollIntoView({block:'start'});}catch(err){}}}}else if(pendingMaxOpen==='expert'){holdStudio=true;setStudioMode('expert');switchToView('create');}else restorePendingStudioState();var maxOpen=pendingMaxOpen;pendingMaxOpen='';await resumePendingClaim({autoPurchase:true});}
 restorePendingStudioState();
 if(typeof maxOpen!=='undefined'&&maxOpen==='expert')applyMessengerOwnLyrics(true);
+if(typeof refreshArtIfVisible==='function')refreshArtIfVisible();
 }
 
 // Восстанавливаем состояние студии после возврата из оплаты GetPlatinum
@@ -2703,13 +2660,15 @@ async function loadSiteNotice(){
   }catch(e){}
 }
 // ===== АРТ-СТУДИЯ =====
+var ART_DRAFT_KEY='sf_art_draft_v1';
 var artState={
-  kind:'song_cover',
+  kind:'general',
   tierId:'standard_1k',
   aspectRatio:'1:1',
   outputFormat:'original',
   templateId:'',
   generationId:'',
+  enhance:true,
   freeCoverEligible:false,
   songFreeMap:{},
   config:null,
@@ -2717,8 +2676,60 @@ var artState={
   refUrls:[],
   items:[],
   pollTimer:null,
-  busy:false
+  busy:false,
+  lightboxId:''
 };
+
+var ART_STARTER_PRESETS=[
+  {id:'sp_poster',title:'Атмосферный постер / арт',sub:'Тёплое киноосвещение без лишних настроек',icon:'fa-film',kind:'general',tpl:'general_poster',aspect:'3:4',tier:'standard_1k',prompt:'Уютная кофейня с панорамными окнами в вечернем дожде, мягкий золотой свет ламп'},
+  {id:'sp_card',title:'Открытка с надписью',sub:'Чёткая русская типографика на картинке',icon:'fa-gift',kind:'gift_card',tpl:'card_birthday_warm',aspect:'3:4',tier:'standard_1k',cardText:'С Днём Рождения!',prompt:'Тёплый праздничный кадр со свечами, цветами и золотым светом'},
+  {id:'sp_gif',title:'Живая анимация (GIF)',sub:'Плавное зацикленное движение для чата',icon:'fa-bolt',kind:'general',tpl:'general_free',aspect:'1:1',tier:'animated_gif',prompt:'Волшебный ночной лес со светлячками и мягким мерцанием звёзд'},
+  {id:'sp_photo',title:'Картинка по вашему фото',sub:'Сохранит лицо и образ, сменит сцену и стиль',icon:'fa-camera',kind:'general',tpl:'general_sticker',aspect:'1:1',tier:'standard_1k',openPhoto:true,prompt:'Портрет в стиле современного кинематографичного арта с тёплым контровым светом'}
+];
+
+function saveArtDraft(){
+  try{
+    var pEl=document.getElementById('artPromptInput');
+    var cEl=document.getElementById('artCardTextInput');
+    localStorage.setItem(ART_DRAFT_KEY,JSON.stringify({
+      kind:artState.kind,
+      templateId:artState.templateId,
+      tierId:artState.tierId,
+      aspectRatio:artState.aspectRatio,
+      enhance:artState.enhance,
+      generationId:artState.generationId,
+      prompt:pEl?pEl.value:'',
+      cardText:cEl?cEl.value:''
+    }));
+  }catch(e){}
+}
+
+function clearArtDraft(){
+  try{localStorage.removeItem(ART_DRAFT_KEY);}catch(e){}
+}
+
+function restoreArtDraft(){
+  try{
+    var raw=localStorage.getItem(ART_DRAFT_KEY);
+    if(!raw)return false;
+    var d=JSON.parse(raw);
+    if(!d||typeof d!=='object')return false;
+    artState.kind=(d.kind==='song_cover'||d.kind==='gift_card'||d.kind==='general')?d.kind:'general';
+    artState.tierId=d.tierId||'standard_1k';
+    artState.aspectRatio=d.aspectRatio||artDefaultAspectFor(artState.kind);
+    artState.templateId=d.templateId||'';
+    artState.generationId=d.generationId||'';
+    artState.enhance=(d.enhance!==false);
+    var pEl=document.getElementById('artPromptInput');
+    var cEl=document.getElementById('artCardTextInput');
+    if(pEl&&typeof d.prompt==='string')pEl.value=d.prompt;
+    if(cEl&&typeof d.cardText==='string'&&d.cardText){
+      cEl.value=d.cardText;
+      toggleArtTextDrawer(true);
+    }
+    return true;
+  }catch(e){return false;}
+}
 
 function applyArtVisibilityUI(){
   var on=!!session.artStudioEnabled;
@@ -2738,7 +2749,7 @@ function applyArtVisibilityUI(){
   var pHint=document.getElementById('profileNotesHint');
   if(pHint){
     pHint.textContent=on
-      ?'1 нота = 1 песня (2 варианта) · 1 нота = 20 кистей (10 обложек или открыток)'
+      ?'1 нота = 1 песня (2 варианта) · 1 нота = 20 кистей (10 обложек или картинок)'
       :'1 пробная генерация на аккаунт • дальше 1 нота = 1 песня (2 варианта в фонотеку)';
   }
   if(!on){
@@ -2746,6 +2757,13 @@ function applyArtVisibilityUI(){
     if(artEl&&!artEl.classList.contains('hidden'))switchToView('create');
   }
   if(typeof renderLibrary==='function')renderLibrary();
+}
+
+function refreshArtIfVisible(){
+  var artEl=document.getElementById('artPanel');
+  if(artEl&&!artEl.classList.contains('hidden')&&session.artStudioEnabled){
+    enterArtStudio();
+  }
 }
 
 function artDefaultAspectFor(kind){return kind==='gift_card'?'3:4':'1:1';}
@@ -2756,9 +2774,22 @@ function purchasedUniqueSongs(){
     var gid=String(item.generation_id||'').trim();
     if(!gid||seen[gid])return;
     seen[gid]=true;
-    out.push({generationId:gid,title:item.title||'Песня',genre:item.genre||'',cover:item.image_url||''});
+    out.push({generationId:gid,title:item.title||'Песня',genre:item.genre||'',trackId:item.id||''});
   });
   return out;
+}
+
+function currentArtTierObj(){
+  var tiers=(artState.config&&artState.config.tiers)||[
+    {id:'standard_1k',title:'GPT Image 2.5',subtitle:'Быстро и качественно',brushes:2,is_gif:false},
+    {id:'animated_gif',title:'Живая GIF (Flare)',subtitle:'Плавная анимация',brushes:3,is_gif:true},
+    {id:'hd_2k',title:'GPT Image 2.6 HD',subtitle:'Высокая чёткость',brushes:4,is_gif:false}
+  ];
+  return tiers.find(function(t){return t.id===artState.tierId;})||tiers[0];
+}
+
+function isFreeCoverNow(){
+  return artState.kind==='song_cover'&&artState.tierId==='standard_1k'&&!!artState.generationId&&!!artState.freeCoverEligible;
 }
 
 function syncArtWalletUI(){
@@ -2768,88 +2799,76 @@ function syncArtWalletUI(){
   if(bc)bc.textContent=brushesWord(br);
   if(nc)nc.textContent=notesWord(b);
   var rate=(artState.config&&artState.config.brushes_per_note)||20;
-  var exText='Обменять 1 ноту → '+rate+' кистей';
-  ['artExchangeOneBtn','profileExchangeBtn'].forEach(function(id){
-    var btn=document.getElementById(id);
-    if(!btn)return;
-    btn.innerHTML='<i class="fa-solid fa-arrows-rotate"></i> '+exText;
-    btn.disabled=session.loggedIn&&b<1;
-    btn.title=(session.loggedIn&&b<1)?'Сначала пополните Ноты в разделе «Пакеты»':exText;
-  });
+  var exStudio=document.getElementById('artExchangeOneBtn');
+  if(exStudio){
+    exStudio.innerHTML='<i class="fa-solid fa-arrows-rotate"></i> 1 нота → '+rate+' кистей';
+    exStudio.disabled=session.loggedIn&&b<1;
+    exStudio.title=(session.loggedIn&&b<1)?'Сначала пополните Ноты в разделе «Пакеты»':'Обменять 1 Ноту на '+rate+' Кистей';
+  }
+  var exProf=document.getElementById('profileExchangeBtn');
+  if(exProf){
+    exProf.innerHTML='<i class="fa-solid fa-arrows-rotate"></i> Обменять 1 ноту → '+rate+' кистей';
+    exProf.disabled=session.loggedIn&&b<1;
+  }
   updateArtSubmitLabel();
 }
 
-var ART_TIER_COPY={
-  standard_1k:{title:'Обычная картинка',subtitle:'Быстро и чётко — для обложек и открыток'},
-  animated_gif:{title:'Живая открытка GIF',subtitle:'Плавная анимация для поздравлений'},
-  hd_2k:{title:'Для печати (HD)',subtitle:'Крупный формат, максимум мелких деталей'}
-};
-
-function currentArtTierObj(){
-  var tiers=(artState.config&&artState.config.tiers)||[
-    {id:'standard_1k',title:'Обычная картинка',subtitle:'Быстро и чётко — для обложек и открыток',brushes:2,is_gif:false},
-    {id:'animated_gif',title:'Живая открытка GIF',subtitle:'Плавная анимация для поздравлений',brushes:3,is_gif:true},
-    {id:'hd_2k',title:'Для печати (HD)',subtitle:'Крупный формат, максимум мелких деталей',brushes:4,is_gif:false}
-  ];
-  return tiers.find(function(t){return t.id===artState.tierId;})||tiers[0];
-}
-
-function isFreeCoverNow(){
-  return artState.kind==='song_cover'&&artState.tierId==='standard_1k'&&!!artState.generationId&&!!artState.freeCoverEligible;
-}
-
 function updateArtPillBadges(){
-  var tIn=document.getElementById('artCardTextInput');
-  var tPill=document.getElementById('artToggleTextPill');
+  var cIn=document.getElementById('artCardTextInput');
+  var tBtn=document.getElementById('artToggleTextBtn');
   var tBadge=document.getElementById('artTextPillBadge');
-  var hasTxt=!!(tIn&&tIn.value.trim());
-  if(tPill)tPill.classList.toggle('has-value',hasTxt);
+  var hasTxt=!!(cIn&&cIn.value.trim());
+  if(tBtn)tBtn.classList.toggle('has-value',hasTxt);
   if(tBadge){tBadge.textContent='Есть';tBadge.classList.toggle('hidden',!hasTxt);}
 
-  var pPill=document.getElementById('artTogglePhotoPill');
+  var pBtn=document.getElementById('artTogglePhotoBtn');
   var pBadge=document.getElementById('artPhotoPillBadge');
   var hasRef=artState.refFiles.length>0;
-  if(pPill)pPill.classList.toggle('has-value',hasRef);
-  if(pBadge){pBadge.textContent=hasRef?(artState.refFiles.length+' шт.'):'';pBadge.classList.toggle('hidden',!hasRef);}
+  if(pBtn)pBtn.classList.toggle('has-value',hasRef);
+  if(pBadge){pBadge.textContent=hasRef?(artState.refFiles.length+'/5'):'';pBadge.classList.toggle('hidden',!hasRef);}
 
-  var oBadge=document.getElementById('artOptionsPillBadge');
-  var tier=currentArtTierObj();
-  if(oBadge){
-    var priceTag=isFreeCoverNow()?'Бесплатно':brushesWord(tier.brushes);
-    oBadge.textContent=artState.aspectRatio+' · '+priceTag;
-  }
+  var eBtn=document.getElementById('artEnhanceToggle');
+  var eLbl=document.getElementById('artEnhanceLabel');
+  if(eBtn)eBtn.setAttribute('aria-pressed',artState.enhance?'true':'false');
+  if(eLbl)eLbl.textContent=artState.enhance?'AI-помощник: вкл':'Точный текст: вкл';
 }
 
-function toggleArtDrawer(which,forceOpen){
-  var map={
-    text:{pill:'artToggleTextPill',wrap:'artCardTextWrap'},
-    photo:{pill:'artTogglePhotoPill',wrap:'artPhotoWrap'},
-    options:{pill:'artToggleOptionsPill',wrap:'artOptionsWrap'}
-  };
-  var cfg=map[which];
-  if(!cfg)return;
-  var pill=document.getElementById(cfg.pill);
-  var wrap=document.getElementById(cfg.wrap);
+function toggleArtTextDrawer(forceOpen){
+  var wrap=document.getElementById('artCardTextWrap');
+  var btn=document.getElementById('artToggleTextBtn');
   if(!wrap)return;
   var open=typeof forceOpen==='boolean'?forceOpen:wrap.classList.contains('hidden');
   wrap.classList.toggle('hidden',!open);
-  if(pill)pill.setAttribute('aria-expanded',open?'true':'false');
+  if(btn)btn.setAttribute('aria-expanded',open?'true':'false');
+  if(open){var inp=document.getElementById('artCardTextInput');if(inp)inp.focus();}
+}
+
+function toggleArtPhotoDrawer(forceOpen){
+  var wrap=document.getElementById('artPhotoWrap');
+  var btn=document.getElementById('artTogglePhotoBtn');
+  if(!wrap)return;
+  var open=typeof forceOpen==='boolean'?forceOpen:wrap.classList.contains('hidden');
+  wrap.classList.toggle('hidden',!open);
+  if(btn)btn.setAttribute('aria-expanded',open?'true':'false');
 }
 
 function updateArtSubmitLabel(){
   var labelEl=document.getElementById('artGenerateBtnText');
   var badgeWrap=document.getElementById('artSongFreeStatus');
+  var freeChip=document.getElementById('artSongFreeChip');
+  var freeNow=isFreeCoverNow();
+  if(freeChip)freeChip.classList.toggle('hidden',!freeNow);
   if(badgeWrap){
     if(artState.kind==='song_cover'&&artState.generationId){
-      badgeWrap.innerHTML=artState.freeCoverEligible
-        ?'<span class="art-free-badge"><i class="fa-solid fa-gift"></i> Первая обложка для этой песни — бесплатно</span>'
-        :'<span class="text-xs text-zinc-400">Бесплатная обложка для этой песни уже создана — новая стоит от 2 кистей.</span>';
+      badgeWrap.textContent=artState.freeCoverEligible
+        ?'Первая стандартная обложка для этой песни — бесплатно (подарок к треку).'
+        :'Бесплатная обложка для этой песни уже создана — новая оплачивается Кистями.';
     }else if(artState.kind==='song_cover'){
-      badgeWrap.innerHTML=session.loggedIn
-        ?'<span class="text-xs text-zinc-400">Нажмите на песню выше — для каждой выкупленной песни 1-я обложка бесплатно.</span>'
-        :'<span class="text-xs text-zinc-400">Войдите и сохраните песню в фонотеку — 1-я обложка к ней будет бесплатной.</span>';
+      badgeWrap.textContent='Выберите выкупленную песню сверху — 1-я обложка для неё бесплатна.';
     }else{
-      badgeWrap.innerHTML='';
+      badgeWrap.textContent=artState.enhance
+        ?'AI-помощник включён: можно описать в 2–3 словах, свет и композицию он достроит сам.'
+        :'Режим точного текста: запрос передаётся модели напрямую без авто-дополнений.';
     }
   }
   updateArtPillBadges();
@@ -2858,8 +2877,8 @@ function updateArtSubmitLabel(){
     labelEl.textContent='Войти и создать';
     return;
   }
-  if(isFreeCoverNow()){
-    labelEl.textContent='Создать обложку бесплатно (1-я к песне)';
+  if(freeNow){
+    labelEl.textContent='Создать бесплатно (1-я к песне)';
     return;
   }
   var tier=currentArtTierObj();
@@ -2872,7 +2891,7 @@ function updateArtSubmitLabel(){
     labelEl.textContent='Обменять 1 ноту → '+rate+' кистей и создать';
     return;
   }
-  labelEl.textContent='Пополнить Ноты (149 ₽ = 20 кистей)';
+  labelEl.textContent='Пополнить баланс (от 149 ₽)';
 }
 
 function showArtError(msg,focusEl){
@@ -2911,194 +2930,148 @@ async function fetchArtConfig(genId){
       user.brushes=session.user.brushes||0;
       user.balance=session.user.balance||0;
     }
-    renderArtSongsCards();
-    renderArtTemplates();
-    renderArtTiers();
-    renderArtAspects();
+    renderArtSongsSelect();
+    renderArtStyleSelect();
+    renderArtTierSelect();
+    renderArtAspectSelect();
     syncArtWalletUI();
   }catch(e){}
 }
 
-function renderArtSongsCards(){
-  var grid=document.getElementById('artSongsCards');
-  if(!grid)return;
+function renderArtSongsSelect(){
+  var sel=document.getElementById('artSongSelect');
+  var noHint=document.getElementById('artNoSongsHint');
+  if(!sel)return;
+  var isCover=artState.kind==='song_cover';
   var songs=purchasedUniqueSongs();
-  if(!songs.length){
-    artState.generationId='';
-    grid.innerHTML='<div class="col-span-full rounded-xl border border-white/10 bg-black/30 p-3.5 text-xs text-zinc-400 flex flex-wrap items-center justify-between gap-2"><span>'+(session.loggedIn?'В фонотеке пока нет выкупленных песен.':'Войдите, чтобы выбрать свою песню для обложки.')+'</span><div class="flex gap-2">'+(session.loggedIn?'<button type="button" id="artNoSongsStudioBtn" class="art-exchange-btn">В Студию</button>':'<button type="button" id="artNoSongsLoginBtn" class="art-exchange-btn">Войти</button>')+'<button type="button" id="artNoSongsCardBtn" class="art-exchange-btn">Сделать открытку</button></div></div>';
-    var sb=document.getElementById('artNoSongsStudioBtn');if(sb)sb.addEventListener('click',function(){switchToView('create');});
-    var lb=document.getElementById('artNoSongsLoginBtn');if(lb)lb.addEventListener('click',function(){openAuthModal();});
-    var cb=document.getElementById('artNoSongsCardBtn');if(cb)cb.addEventListener('click',function(){setArtKind('gift_card');});
+  if(!isCover){
+    sel.classList.add('hidden');
+    if(noHint)noHint.classList.add('hidden');
     return;
   }
+  if(!songs.length){
+    artState.generationId='';
+    sel.classList.add('hidden');
+    if(noHint)noHint.classList.remove('hidden');
+    return;
+  }
+  if(noHint)noHint.classList.add('hidden');
+  sel.classList.remove('hidden');
   if(artState.generationId&&!songs.some(function(s){return String(s.generationId)===String(artState.generationId);})){
     artState.generationId='';
   }
-  if(!artState.generationId&&artState.kind==='song_cover'){
+  if(!artState.generationId&&songs.length){
     artState.generationId=songs[0].generationId;
   }
-  grid.innerHTML=songs.map(function(s){
-    var sel=String(s.generationId)===String(artState.generationId);
-    var freeFlag=artState.songFreeMap[String(s.generationId)];
-    if(freeFlag==null&&sel)freeFlag=artState.freeCoverEligible;
-    var freeTag=freeFlag===true
-      ?'<span class="art-song-free-tag"><i class="fa-solid fa-gift"></i> 1-я бесплатно</span>'
-      :(sel?'<span class="text-[11px] text-yellow-400 font-semibold block mt-0.5"><i class="fa-solid fa-check mr-1"></i>Выбрана</span>':'');
-    return'<button type="button" class="art-song-card'+(sel?' is-selected':'')+'" data-song-gid="'+escHtml(s.generationId)+'"><img class="art-song-thumb" src="'+escHtml(coverSrc(s.cover))+'"'+COVER_ONERROR+' alt=""><div class="min-w-0 flex-1"><div class="text-xs font-semibold text-white truncate">'+escHtml(s.title)+'</div><div class="text-[11px] text-zinc-400 truncate">'+escHtml(s.genre||'Трек из фонотеки')+'</div>'+freeTag+'</div></button>';
+  sel.innerHTML=songs.map(function(s){
+    var selAttr=(String(s.generationId)===String(artState.generationId))?' selected':'';
+    var freeMark=(artState.songFreeMap[String(s.generationId)]===true)?' (1-я бесплатно)':'';
+    return'<option value="'+escHtml(s.generationId)+'"'+selAttr+'>🎵 '+escHtml(s.title)+freeMark+'</option>';
   }).join('');
-  grid.querySelectorAll('.art-song-card').forEach(function(btn){
-    btn.addEventListener('click',function(){
-      var gid=btn.getAttribute('data-song-gid')||'';
-      artState.generationId=(artState.generationId===gid)?'':gid;
-      clearArtFieldInvalid();
-      renderArtSongsCards();
-      updateArtSubmitLabel();
-      fetchArtConfig(artState.generationId);
-    });
-  });
+  sel.value=artState.generationId;
 }
 
 function populateArtSongSelect(preferredGenId){
   if(preferredGenId)artState.generationId=String(preferredGenId);
-  renderArtSongsCards();
+  renderArtSongsSelect();
 }
+
+function renderArtStyleSelect(){
+  var sel=document.getElementById('artStyleSelect');
+  if(!sel)return;
+  var all=(artState.config&&artState.config.templates)||[];
+  var catList=all.filter(function(t){return t.category===artState.kind;});
+  var otherList=all.filter(function(t){return t.category!==artState.kind;});
+  var html='<option value="">✨ Без стиля (свой замысел)</option>';
+  if(catList.length){
+    html+='<optgroup label="Подходящие стили">';
+    catList.forEach(function(t){
+      html+='<option value="'+escHtml(t.id)+'"'+(t.id===artState.templateId?' selected':'')+'>'+escHtml(t.title)+'</option>';
+    });
+    html+='</optgroup>';
+  }
+  if(otherList.length){
+    html+='<optgroup label="Другие стили">';
+    otherList.forEach(function(t){
+      html+='<option value="'+escHtml(t.id)+'"'+(t.id===artState.templateId?' selected':'')+'>'+escHtml(t.title)+'</option>';
+    });
+    html+='</optgroup>';
+  }
+  sel.innerHTML=html;
+  if(artState.templateId&&all.some(function(t){return t.id===artState.templateId;})){
+    sel.value=artState.templateId;
+  }else{
+    artState.templateId='';
+    sel.value='';
+  }
+}
+
+var ART_TIER_SELECT_COPY={
+  standard_1k:'GPT Image 2.5 (Обычная)',
+  animated_gif:'Живая GIF (Анимация)',
+  hd_2k:'GPT Image 2.6 HD (Чёткая)'
+};
+
+function renderArtTierSelect(){
+  var sel=document.getElementById('artTierSelect');
+  if(!sel)return;
+  var tiers=(artState.config&&artState.config.tiers)||[
+    {id:'standard_1k',title:'GPT Image 2.5',brushes:2,is_gif:false},
+    {id:'animated_gif',title:'Живая GIF',brushes:3,is_gif:true},
+    {id:'hd_2k',title:'GPT Image 2.6 HD',brushes:4,is_gif:false}
+  ];
+  sel.innerHTML=tiers.map(function(t){
+    var name=ART_TIER_SELECT_COPY[t.id]||t.title;
+    var costTxt=(artState.kind==='song_cover'&&t.id==='standard_1k'&&artState.generationId&&artState.freeCoverEligible)
+      ?'Бесплатно'
+      :(t.brushes+' 🎨');
+    return'<option value="'+escHtml(t.id)+'"'+(t.id===artState.tierId?' selected':'')+'>'+escHtml(name)+' · '+escHtml(costTxt)+'</option>';
+  }).join('');
+  sel.value=artState.tierId;
+}
+
+function renderArtAspectSelect(){
+  var sel=document.getElementById('artAspectSelect');
+  if(!sel)return;
+  var opts=[
+    {id:'1:1',label:'1:1 Квадрат'},
+    {id:'3:4',label:'3:4 Открытка'},
+    {id:'4:3',label:'4:3 Альбом'},
+    {id:'9:16',label:'9:16 Сторис'},
+    {id:'16:9',label:'16:9 Широкая'}
+  ];
+  sel.innerHTML=opts.map(function(o){
+    return'<option value="'+o.id+'"'+(o.id===artState.aspectRatio?' selected':'')+'>'+o.label+'</option>';
+  }).join('');
+  sel.value=artState.aspectRatio;
+}
+
+function renderArtTemplates(){renderArtStyleSelect();}
+function renderArtTiers(){renderArtTierSelect();}
+function renderArtAspects(){renderArtAspectSelect();}
 
 function setArtKind(kind,opts){
   opts=opts||{};
-  artState.kind=(kind==='gift_card'||kind==='general')?kind:'song_cover';
+  artState.kind=(kind==='song_cover'||kind==='gift_card')?kind:'general';
   var tabs=Array.prototype.slice.call(document.querySelectorAll('.art-tab-btn[data-art-kind]'));
   tabs.forEach(function(tab){
-    var active=tab.getAttribute('data-art-kind')===artState.kind;
-    tab.setAttribute('aria-selected',active?'true':'false');
+    tab.setAttribute('aria-selected',tab.getAttribute('data-art-kind')===artState.kind?'true':'false');
   });
-  var bindWrap=document.getElementById('artSongBindWrap');
-  if(bindWrap)bindWrap.classList.toggle('hidden',artState.kind!=='song_cover');
   if(!opts.keepAspect){
     artState.aspectRatio=artDefaultAspectFor(artState.kind);
   }
-  artState.templateId='';
+  if(!opts.keepTemplate){
+    artState.templateId='';
+  }
   populateArtSongSelect(opts.generationId!=null?opts.generationId:artState.generationId);
-  renderArtTemplates();
-  renderArtTiers();
-  renderArtAspects();
+  renderArtStyleSelect();
+  renderArtTierSelect();
+  renderArtAspectSelect();
   updateArtSubmitLabel();
   if(artState.kind==='song_cover'&&artState.generationId){
     fetchArtConfig(artState.generationId);
   }
-}
-
-function renderArtTemplateExampleBar(list){
-  var bar=document.getElementById('artTemplateExampleBar');
-  var txt=document.getElementById('artTemplateExampleText');
-  if(!bar||!txt)return;
-  var tpl=list.find(function(x){return x.id===artState.templateId&&x.example_prompt;});
-  if(!tpl){
-    bar.classList.add('hidden');
-    txt.innerHTML='';
-    return;
-  }
-  var ex=String(tpl.example_prompt||'');
-  var preview=ex.length>120?(ex.slice(0,117)+'…'):ex;
-  txt.innerHTML='<strong class="text-yellow-300">Пример для «'+escHtml(tpl.title)+'»:</strong> '+escHtml(preview);
-  bar.classList.remove('hidden');
-}
-
-function applySelectedTemplateExample(tpl){
-  var pEl=document.getElementById('artPromptInput');
-  if(!tpl||!tpl.example_prompt||!pEl)return;
-  pEl.value=tpl.example_prompt;
-  pEl.dataset.autoExample='1';
-  clearArtFieldInvalid();
-}
-
-function renderArtTemplates(){
-  var grid=document.getElementById('artTemplatesGrid');
-  var clearBtn=document.getElementById('artTemplateClearBtn');
-  if(!grid)return;
-  var all=(artState.config&&artState.config.templates)||[];
-  var list=all.filter(function(t){return t.category===artState.kind;});
-  if(!list.length)list=all.slice(0,6);
-  if(clearBtn)clearBtn.classList.toggle('hidden',!artState.templateId);
-  if(!list.length){
-    grid.innerHTML='<div class="text-xs text-zinc-500 col-span-full">Шаблоны появятся автоматически через пару секунд.</div>';
-    renderArtTemplateExampleBar([]);
-    return;
-  }
-  grid.innerHTML=list.map(function(t){
-    var isSel=t.id===artState.templateId;
-    var tint=/^#[0-9a-f]{3,8}$/i.test(String(t.tint||''))?t.tint:'#facc15';
-    var ico=/^fa-[a-z0-9-]+$/i.test(String(t.icon||''))?t.icon:'fa-wand-magic-sparkles';
-    return'<button type="button" class="art-template-card'+(isSel?' is-selected':'')+'" data-tpl-id="'+escHtml(t.id)+'"><div class="art-tpl-top"><span class="art-tpl-ico" style="background:'+tint+'22;color:'+tint+';border:1px solid '+tint+'44"><i class="fa-solid '+escHtml(ico)+'"></i></span>'+(isSel?'<span class="art-tpl-check"><i class="fa-solid fa-check mr-0.5"></i>Выбран</span>':'')+'</div><div class="art-template-title">'+escHtml(t.title)+'</div><div class="art-template-sub">'+escHtml(t.subtitle)+'</div></button>';
-  }).join('');
-  renderArtTemplateExampleBar(list);
-  grid.querySelectorAll('.art-template-card').forEach(function(btn){
-    btn.addEventListener('click',function(){
-      var id=btn.getAttribute('data-tpl-id')||'';
-      artState.templateId=(artState.templateId===id)?'':id;
-      var tpl=list.find(function(x){return x.id===artState.templateId;});
-      if(tpl&&tpl.default_aspect){
-        artState.aspectRatio=tpl.default_aspect;
-      }
-      var pEl=document.getElementById('artPromptInput');
-      if(tpl&&pEl&&tpl.example_prompt){
-        pEl.placeholder='Например: '+tpl.example_prompt;
-        if(pEl.dataset.autoExample==='1'){
-          applySelectedTemplateExample(tpl);
-        }
-      }
-      clearArtFieldInvalid();
-      renderArtTemplates();
-      renderArtAspects();
-      updateArtPillBadges();
-    });
-  });
-}
-
-function renderArtTiers(){
-  var grid=document.getElementById('artTiersGrid');
-  if(!grid)return;
-  var tiers=(artState.config&&artState.config.tiers)||[
-    {id:'standard_1k',title:'Обычная картинка',subtitle:'Быстро и чётко',brushes:2,is_gif:false},
-    {id:'animated_gif',title:'Живая открытка GIF',subtitle:'Плавная анимация',brushes:3,is_gif:true},
-    {id:'hd_2k',title:'Для печати (HD)',subtitle:'Максимум деталей',brushes:4,is_gif:false}
-  ];
-  grid.innerHTML=tiers.map(function(t){
-    var checked=t.id===artState.tierId?' checked':'';
-    var copy=ART_TIER_COPY[t.id]||{title:t.title,subtitle:t.subtitle};
-    var costTxt=(artState.kind==='song_cover'&&t.id==='standard_1k'&&artState.generationId&&artState.freeCoverEligible)
-      ?'Бесплатно'
-      :brushesWord(t.brushes);
-    return'<label class="art-tier-label"><div class="flex items-start gap-2"><input type="radio" name="artTier" value="'+escHtml(t.id)+'" class="art-native-radio mt-0.5"'+checked+'><div class="min-w-0 flex-1"><div class="art-tier-top"><span>'+escHtml(copy.title)+'</span><span class="art-tier-cost">'+escHtml(costTxt)+'</span></div><div class="art-tier-sub mt-1">'+escHtml(copy.subtitle)+'</div></div></div></label>';
-  }).join('');
-  grid.querySelectorAll('input[name="artTier"]').forEach(function(r){
-    r.addEventListener('change',function(){
-      artState.tierId=r.value;
-      updateArtSubmitLabel();
-    });
-  });
-}
-
-function renderArtAspects(){
-  var row=document.getElementById('artAspectRow');
-  if(!row)return;
-  var opts=[
-    {id:'1:1',label:'Квадрат 1:1'},
-    {id:'3:4',label:'Открытка 3:4'},
-    {id:'4:3',label:'Альбом 4:3'},
-    {id:'9:16',label:'Сторис 9:16'},
-    {id:'16:9',label:'Широкая 16:9'}
-  ];
-  row.innerHTML=opts.map(function(o){
-    var pressed=o.id===artState.aspectRatio?'true':'false';
-    return'<button type="button" class="art-aspect-btn" data-aspect="'+o.id+'" aria-pressed="'+pressed+'">'+o.label+'</button>';
-  }).join('');
-  row.querySelectorAll('.art-aspect-btn').forEach(function(btn){
-    btn.addEventListener('click',function(){
-      artState.aspectRatio=btn.getAttribute('data-aspect')||'1:1';
-      renderArtAspects();
-      updateArtPillBadges();
-    });
-  });
+  saveArtDraft();
 }
 
 function renderArtRefPreviews(){
@@ -3115,7 +3088,7 @@ function renderArtRefPreviews(){
     updateArtPillBadges();
     return;
   }
-  toggleArtDrawer('photo',true);
+  toggleArtPhotoDrawer(true);
   box.classList.remove('hidden');
   consent.classList.remove('hidden');
   box.innerHTML=artState.refFiles.map(function(file,idx){
@@ -3134,7 +3107,7 @@ function renderArtRefPreviews(){
   updateArtPillBadges();
 }
 
-function compressArtReferenceFile(file){
+function compressArtReferenceFile(file,forceJpeg){
   return new Promise(function(resolve){
     var img=new Image();
     var objUrl=URL.createObjectURL(file);
@@ -3144,7 +3117,7 @@ function compressArtReferenceFile(file){
         var w=img.naturalWidth||img.width||0;
         var h=img.naturalHeight||img.height||0;
         if(!w||!h){URL.revokeObjectURL(objUrl);resolve(file);return;}
-        if(file.size<=450*1024&&w<=maxSide&&h<=maxSide){
+        if(!forceJpeg&&file.size<=450*1024&&w<=maxSide&&h<=maxSide){
           URL.revokeObjectURL(objUrl);
           resolve(file);
           return;
@@ -3159,7 +3132,7 @@ function compressArtReferenceFile(file){
         ctx.drawImage(img,0,0,tw,th);
         canvas.toBlob(function(blob){
           URL.revokeObjectURL(objUrl);
-          if(!blob||(blob.size>=file.size&&file.size<=1.2*1024*1024)){resolve(file);return;}
+          if(!blob||(!forceJpeg&&blob.size>=file.size&&file.size<=1.2*1024*1024)){resolve(file);return;}
           var base=(file.name||'reference').replace(/\.[^.]+$/,'');
           try{resolve(new File([blob],base+'.jpg',{type:'image/jpeg'}));}
           catch(e){resolve(blob);}
@@ -3178,7 +3151,7 @@ async function addArtRefFiles(fileList){
   var arr=Array.prototype.slice.call(fileList||[]);
   for(var i=0;i<arr.length;i++){
     if(artState.refFiles.length>=5){
-      showToast('Достаточно до 5 фото-образцов');
+      showToast('Максимум 5 фото-образцов за раз');
       break;
     }
     var file=arr[i];
@@ -3190,7 +3163,7 @@ async function addArtRefFiles(fileList){
       showToast('Файл «'+file.name+'» больше 25 МБ');
       continue;
     }
-    var ready=await compressArtReferenceFile(file);
+    var ready=await compressArtReferenceFile(file,false);
     if(ready.size>10*1024*1024){
       showToast('Не удалось сжать «'+file.name+'» до 10 МБ');
       continue;
@@ -3251,33 +3224,144 @@ function saveArtImageDownload(url,id,fmt){
   document.body.removeChild(a);
 }
 
+function tierIdFromItem(item){
+  if(!item)return'standard_1k';
+  if(item.output_format==='gif')return'animated_gif';
+  if(item.resolution==='2K')return'hd_2k';
+  return'standard_1k';
+}
+
+function repeatArtImage(item){
+  if(!item)return;
+  closeArtLightbox();
+  artState.tierId=tierIdFromItem(item);
+  artState.aspectRatio=item.aspect_ratio||artDefaultAspectFor(item.kind||'general');
+  artState.templateId=item.template_id||'';
+  setArtKind(item.kind||'general',{keepAspect:true,keepTemplate:true,generationId:item.generation_id||artState.generationId});
+  var pEl=document.getElementById('artPromptInput');
+  if(pEl){
+    pEl.value=item.user_prompt||'';
+    pEl.focus();
+  }
+  clearArtFieldInvalid();
+  saveArtDraft();
+  var form=document.getElementById('artStudioForm');
+  if(form&&form.scrollIntoView)try{form.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}
+  showToast('Настройки повторены — нажмите «Создать»');
+}
+
+async function remixArtImage(item,opts){
+  opts=opts||{};
+  if(!item||!item.id)return;
+  closeArtLightbox();
+  showToast('Подготавливаем картинку как основу…');
+  try{
+    var res=await fetch('/api/images/'+encodeURIComponent(item.id)+'/download',fetchOpts);
+    if(!res.ok)throw new Error('download');
+    var blob=await res.blob();
+    var isGif=/gif/i.test(blob.type||'')||item.output_format==='gif';
+    var rawFile=new File([blob],'base-'+(item.id||'art').slice(0,8)+(isGif?'.gif':'.png'),{type:blob.type||'image/png'});
+    var ready=await compressArtReferenceFile(rawFile,isGif);
+    artState.refFiles=[ready];
+    renderArtRefPreviews();
+    var cb=document.getElementById('artRefConsentCheckbox');
+    if(cb)cb.checked=true;
+    if(opts.toGif){
+      artState.tierId='animated_gif';
+    }else if(artState.tierId==='animated_gif'){
+      artState.tierId='standard_1k';
+    }
+    artState.aspectRatio=item.aspect_ratio||artState.aspectRatio;
+    renderArtTierSelect();
+    renderArtAspectSelect();
+    updateArtSubmitLabel();
+    var pEl=document.getElementById('artPromptInput');
+    if(pEl){
+      if(opts.toGif){
+        pEl.value=item.user_prompt||'Оживи сцену плавным движением света и деталей';
+      }else if(!pEl.value.trim()){
+        pEl.value=item.user_prompt||'';
+      }
+      pEl.focus();
+    }
+    saveArtDraft();
+    var form=document.getElementById('artStudioForm');
+    if(form&&form.scrollIntoView)try{form.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}
+    showToast(opts.toGif?'Картинка готова для оживления в GIF — нажмите «Создать»':'Картинка прикреплена — опишите правку и нажмите «Создать»');
+  }catch(e){
+    showToast('Не удалось взять картинку за основу');
+  }
+}
+
+async function deleteArtImage(imageId){
+  if(!imageId)return;
+  try{
+    var res=await fetch('/api/images/'+encodeURIComponent(imageId),{method:'DELETE',...fetchOpts});
+    var data=await res.json().catch(function(){return{};});
+    if(!res.ok){
+      showToast(apiErrorDetail(data,'Не удалось удалить работу'));
+      return;
+    }
+    artState.items=artState.items.filter(function(x){return String(x.id)!==String(imageId);});
+    if(String(artState.lightboxId)===String(imageId))closeArtLightbox();
+    var spot=document.getElementById('artSpotlightCard');
+    if(spot&&spot.getAttribute('data-spot-id')===String(imageId)){
+      renderArtSpotlight(null);
+    }
+    renderArtGallery();
+    showToast('Работа удалена');
+  }catch(e){
+    showToast('Ошибка сети при удалении');
+  }
+}
+
+function findLibraryTrackForGen(generationId){
+  if(!generationId)return null;
+  return(session.serverLibrary||[]).find(function(t){return String(t.generation_id)===String(generationId);})||null;
+}
+
 function renderArtSpotlight(item){
   var box=document.getElementById('artSpotlightCard');
   if(!box)return;
   if(!item||item.status!=='ready'||!item.image_url){
     box.classList.add('hidden');
+    box.removeAttribute('data-spot-id');
     box.innerHTML='';
     return;
   }
+  box.setAttribute('data-spot-id',String(item.id));
   var songs=purchasedUniqueSongs();
+  var linkedTrack=item.generation_id?findLibraryTrackForGen(item.generation_id):null;
   var applyHtml='';
   if(songs.length){
     var opts=songs.map(function(s){
       var sel=String(s.generationId)===String(item.generation_id)?' selected':'';
       return'<option value="'+escHtml(s.generationId)+'"'+sel+'>'+escHtml(s.title)+'</option>';
     }).join('');
-    applyHtml='<div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-white/10"><select id="artBindSongSelect" class="art-control flex-1 min-w-[170px] py-2 text-xs">'+opts+'</select><button type="button" id="artBindCoverBtn" class="art-exchange-btn"><i class="fa-solid fa-compact-disc"></i> Поставить обложкой</button></div>';
+    applyHtml='<div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-white/10"><select id="artBindSongSelect" class="art-select-pill flex-1 min-w-[160px]">'+opts+'</select><button type="button" id="artBindCoverBtn" class="art-exchange-btn"><i class="fa-solid fa-compact-disc"></i> Поставить обложкой</button>'+(linkedTrack?'<button type="button" id="artSpotlightGiftBtn" class="art-exchange-btn"><i class="fa-solid fa-gift"></i> Подарить песню</button>':'')+'</div>';
   }
   box.classList.remove('hidden');
-  box.innerHTML='<div class="art-spotlight-media"><img src="'+escHtml(item.image_url)+'" alt="'+escHtml(item.user_prompt||'Готовое изображение')+'"></div><div class="p-4"><div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs text-emerald-400 font-semibold"><i class="fa-solid fa-check mr-1"></i>Готово</span><div class="flex gap-2"><button type="button" id="artSpotlightDownloadBtn" class="art-exchange-btn"><i class="fa-solid fa-download"></i> Скачать</button></div></div>'+applyHtml+'</div>';
+  box.innerHTML='<div class="art-spotlight-media"><img id="artSpotImg" src="'+escHtml(item.image_url)+'" alt="'+escHtml(item.user_prompt||'Готовое изображение')+'"></div><div class="p-4"><div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs text-emerald-400 font-semibold"><i class="fa-solid fa-check mr-1"></i>Готово</span><div class="flex flex-wrap gap-2"><button type="button" id="artSpotlightDownloadBtn" class="art-exchange-btn"><i class="fa-solid fa-download"></i> Скачать</button><button type="button" id="artSpotlightRemixBtn" class="art-exchange-btn"><i class="fa-solid fa-pen-to-square"></i> Доработать</button>'+(item.output_format!=='gif'?'<button type="button" id="artSpotlightGifBtn" class="art-exchange-btn"><i class="fa-solid fa-film"></i> В GIF</button>':'')+'<button type="button" id="artSpotlightRepeatBtn" class="art-exchange-btn"><i class="fa-solid fa-arrows-rotate"></i> Ещё вариант</button></div></div>'+applyHtml+'</div>';
+
+  var spotImg=document.getElementById('artSpotImg');
+  if(spotImg)spotImg.addEventListener('click',function(){openArtLightbox(item);});
   var dlBtn=document.getElementById('artSpotlightDownloadBtn');
   if(dlBtn)dlBtn.addEventListener('click',function(){saveArtImageDownload(item.image_url,item.id,item.output_format);});
+  var rmxBtn=document.getElementById('artSpotlightRemixBtn');
+  if(rmxBtn)rmxBtn.addEventListener('click',function(){remixArtImage(item,{toGif:false});});
+  var gifBtn=document.getElementById('artSpotlightGifBtn');
+  if(gifBtn)gifBtn.addEventListener('click',function(){remixArtImage(item,{toGif:true});});
+  var repBtn=document.getElementById('artSpotlightRepeatBtn');
+  if(repBtn)repBtn.addEventListener('click',function(){repeatArtImage(item);});
+  var giftBtn=document.getElementById('artSpotlightGiftBtn');
+  if(giftBtn&&linkedTrack)giftBtn.addEventListener('click',function(){openGiftComposer(linkedTrack.id,linkedTrack.title||'');});
   var bindBtn=document.getElementById('artBindCoverBtn');
   if(bindBtn)bindBtn.addEventListener('click',async function(){
     var sel=document.getElementById('artBindSongSelect');
     var gid=sel?sel.value:'';
     if(!gid)return;
-    await applyArtCoverToSong(item.id,gid);
+    var ok=await applyArtCoverToSong(item.id,gid);
+    if(ok){item.generation_id=gid;renderArtSpotlight(item);}
   });
 }
 
@@ -3290,51 +3374,143 @@ async function applyArtCoverToSong(imageId,generationId){
       ...fetchOpts
     });
     var data=await res.json().catch(function(){return{};});
-    if(!res.ok){showToast(apiErrorDetail(data,'Не удалось поставить обложку'));return;}
+    if(!res.ok){showToast(apiErrorDetail(data,'Не удалось поставить обложку'));return false;}
     await fetchServerLibrary();
     renderLibrary();
-    renderArtSongsCards();
+    renderArtSongsSelect();
     showToast('Обложка установлена на оба варианта песни');
-  }catch(e){showToast('Ошибка сети');}
+    return true;
+  }catch(e){showToast('Ошибка сети');return false;}
+}
+
+function openArtLightbox(item){
+  if(!item||item.status!=='ready'||!item.image_url)return;
+  var modal=document.getElementById('artLightboxModal');
+  if(!modal)return;
+  artState.lightboxId=String(item.id);
+  var imgEl=document.getElementById('artLbImg');
+  var titleEl=document.getElementById('artLbTitle');
+  var promptEl=document.getElementById('artLbPrompt');
+  var actsEl=document.getElementById('artLbActions');
+  var bindEl=document.getElementById('artLbBindWrap');
+  if(imgEl)imgEl.src=item.image_url;
+  if(titleEl)titleEl.textContent=(item.output_format==='gif'?'Живая открытка GIF':'Готовая работа')+' · '+String(item.aspect_ratio||'1:1');
+  if(promptEl)promptEl.textContent=item.user_prompt||'Без описания';
+  if(actsEl){
+    actsEl.innerHTML='<button type="button" id="artLbDlBtn" class="art-exchange-btn"><i class="fa-solid fa-download"></i> Скачать</button><button type="button" id="artLbRepeatBtn" class="art-exchange-btn"><i class="fa-solid fa-arrows-rotate"></i> Ещё вариант</button><button type="button" id="artLbRemixBtn" class="art-exchange-btn"><i class="fa-solid fa-pen-to-square"></i> Доработать</button>'+(item.output_format!=='gif'?'<button type="button" id="artLbGifBtn" class="art-exchange-btn"><i class="fa-solid fa-film"></i> Сделать GIF</button>':'')+'<button type="button" id="artLbDelBtn" class="art-work-action is-danger ml-auto py-2 px-3"><i class="fa-regular fa-trash-can"></i> Удалить</button>';
+    document.getElementById('artLbDlBtn').addEventListener('click',function(){saveArtImageDownload(item.image_url,item.id,item.output_format);});
+    document.getElementById('artLbRepeatBtn').addEventListener('click',function(){repeatArtImage(item);});
+    document.getElementById('artLbRemixBtn').addEventListener('click',function(){remixArtImage(item,{toGif:false});});
+    var lbGif=document.getElementById('artLbGifBtn');
+    if(lbGif)lbGif.addEventListener('click',function(){remixArtImage(item,{toGif:true});});
+    document.getElementById('artLbDelBtn').addEventListener('click',function(){deleteArtImage(item.id);});
+  }
+  if(bindEl){
+    var songs=purchasedUniqueSongs();
+    var linked=item.generation_id?findLibraryTrackForGen(item.generation_id):null;
+    if(songs.length){
+      bindEl.classList.remove('hidden');
+      var opts=songs.map(function(s){
+        var sel=String(s.generationId)===String(item.generation_id)?' selected':'';
+        return'<option value="'+escHtml(s.generationId)+'"'+sel+'>'+escHtml(s.title)+'</option>';
+      }).join('');
+      bindEl.innerHTML='<select id="artLbSongSel" class="art-select-pill flex-1 min-w-[160px]">'+opts+'</select><button type="button" id="artLbApplyCoverBtn" class="art-exchange-btn"><i class="fa-solid fa-compact-disc"></i> Поставить обложкой</button>'+(linked?'<button type="button" id="artLbGiftBtn" class="art-exchange-btn"><i class="fa-solid fa-gift"></i> Подарить песню</button>':'');
+      document.getElementById('artLbApplyCoverBtn').addEventListener('click',async function(){
+        var gid=document.getElementById('artLbSongSel').value;
+        var ok=await applyArtCoverToSong(item.id,gid);
+        if(ok){item.generation_id=gid;openArtLightbox(item);}
+      });
+      var gBtn=document.getElementById('artLbGiftBtn');
+      if(gBtn&&linked)gBtn.addEventListener('click',function(){closeArtLightbox();openGiftComposer(linked.id,linked.title||'');});
+    }else{
+      bindEl.classList.add('hidden');
+      bindEl.innerHTML='';
+    }
+  }
+  modal.classList.remove('hidden');
+}
+
+function closeArtLightbox(){
+  var modal=document.getElementById('artLightboxModal');
+  if(modal)modal.classList.add('hidden');
+  artState.lightboxId='';
+}
+
+function applyStarterPreset(presetId){
+  var p=ART_STARTER_PRESETS.find(function(x){return x.id===presetId;});
+  if(!p)return;
+  artState.tierId=p.tier||'standard_1k';
+  artState.aspectRatio=p.aspect||'1:1';
+  artState.templateId=p.tpl||'';
+  setArtKind(p.kind||'general',{keepAspect:true,keepTemplate:true});
+  var pEl=document.getElementById('artPromptInput');
+  if(pEl){pEl.value=p.prompt||'';pEl.focus();}
+  if(p.cardText){
+    var cEl=document.getElementById('artCardTextInput');
+    if(cEl)cEl.value=p.cardText;
+    toggleArtTextDrawer(true);
+  }
+  if(p.openPhoto){
+    toggleArtPhotoDrawer(true);
+  }
+  clearArtFieldInvalid();
+  updateArtPillBadges();
+  saveArtDraft();
+  var form=document.getElementById('artStudioForm');
+  if(form&&form.scrollIntoView)try{form.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}
 }
 
 function renderArtGallery(){
   var grid=document.getElementById('artGalleryGrid');
+  var heading=document.getElementById('artGalleryHeading');
   if(!grid)return;
-  if(!session.loggedIn){
-    grid.innerHTML='<div class="text-sm text-zinc-500 col-span-full py-6 text-center">Войдите в аккаунт, чтобы видеть свои обложки и открытки.</div>';
+  if(!session.loggedIn||!artState.items.length){
+    if(heading)heading.textContent='С чего начать — выберите готовый сценарий';
+    grid.className='art-starter-grid';
+    grid.innerHTML=ART_STARTER_PRESETS.map(function(p){
+      return'<button type="button" class="art-starter-card" data-starter-id="'+escHtml(p.id)+'"><div class="flex items-center gap-2 text-yellow-400 font-semibold text-sm mb-1"><i class="fa-solid '+escHtml(p.icon)+'"></i><span>'+escHtml(p.title)+'</span></div><div class="text-xs text-zinc-400 leading-relaxed">'+escHtml(p.sub)+'</div></button>';
+    }).join('');
+    grid.querySelectorAll('.art-starter-card').forEach(function(btn){
+      btn.addEventListener('click',function(){applyStarterPreset(btn.getAttribute('data-starter-id'));});
+    });
     return;
   }
-  if(!artState.items.length){
-    grid.innerHTML='<div class="text-sm text-zinc-500 col-span-full py-6 text-center">Работ пока нет — создайте первую обложку или открытку выше.</div>';
-    return;
-  }
-  var songs=purchasedUniqueSongs();
+  if(heading)heading.textContent='Мои работы ('+artState.items.length+')';
+  grid.className='art-gallery-grid';
   grid.innerHTML=artState.items.map(function(item){
     var statusLabel=item.status==='ready'?(item.output_format==='gif'?'GIF':'Готово'):(item.status==='drawing'?'Рисуем…':'Ошибка');
     var mediaHtml=item.status==='ready'&&item.image_url
-      ?'<img src="'+escHtml(item.image_url)+'" alt="" loading="lazy">'
+      ?'<button type="button" class="art-work-preview-btn" data-open-id="'+escHtml(item.id)+'" aria-label="Открыть работу крупно"><img src="'+escHtml(item.image_url)+'" alt="" loading="lazy"></button>'
       :(item.status==='drawing'?'<div class="art-shimmer"></div>':'<i class="fa-solid fa-triangle-exclamation text-zinc-600 text-2xl"></i>');
     var actions=item.status==='ready'&&item.image_url
-      ?'<button type="button" class="art-work-dl text-xs text-yellow-400 hover:underline" data-url="'+escHtml(item.image_url)+'" data-id="'+escHtml(item.id)+'" data-fmt="'+escHtml(item.output_format||'')+'"><i class="fa-solid fa-download mr-1"></i>Скачать</button>'
-       +(songs.length?'<button type="button" class="art-work-pick text-xs text-zinc-300 hover:text-yellow-400" data-id="'+escHtml(item.id)+'"><i class="fa-solid fa-compact-disc mr-1"></i>К песне</button>':'')
-      :'<span class="text-[11px] text-zinc-500 truncate">'+escHtml(item.error_message||'Ожидаем результат')+'</span>';
-    return'<div class="art-work-card"><div class="art-work-media"><span class="art-work-badge">'+escHtml(statusLabel)+'</span>'+mediaHtml+'</div><div class="p-3 flex flex-col gap-1.5"><div class="text-xs text-zinc-300 truncate" title="'+escHtml(item.user_prompt||'')+'">'+escHtml(item.user_prompt||'Без описания')+'</div><div class="flex items-center justify-between gap-2">'+actions+'</div></div></div>';
+      ?'<button type="button" class="art-work-action art-work-dl" data-id="'+escHtml(item.id)+'"><i class="fa-solid fa-download"></i> Скачать</button><button type="button" class="art-work-action art-work-remix" data-id="'+escHtml(item.id)+'"><i class="fa-solid fa-pen-to-square"></i> Доработать</button><button type="button" class="art-work-action is-danger art-work-del ml-auto" data-id="'+escHtml(item.id)+'" aria-label="Удалить"><i class="fa-regular fa-trash-can"></i></button>'
+      :(item.status==='drawing'
+        ?'<span class="text-[11px] text-zinc-400">Ожидаем ответ модели…</span>'
+        :'<span class="text-[11px] text-red-300 truncate flex-1">'+escHtml(item.error_message||'Ошибка')+'</span><button type="button" class="art-work-action is-danger art-work-del" data-id="'+escHtml(item.id)+'" aria-label="Удалить"><i class="fa-regular fa-trash-can"></i></button>');
+    return'<div class="art-work-card"><div class="art-work-media"><span class="art-work-badge">'+escHtml(statusLabel)+'</span>'+mediaHtml+'</div><div class="p-2.5 flex flex-col gap-2"><div class="text-xs text-zinc-300 truncate" title="'+escHtml(item.user_prompt||'')+'">'+escHtml(item.user_prompt||'Без описания')+'</div><div class="flex items-center gap-1.5 flex-wrap">'+actions+'</div></div></div>';
   }).join('');
-  grid.querySelectorAll('.art-work-dl').forEach(function(btn){
+
+  grid.querySelectorAll('.art-work-preview-btn').forEach(function(btn){
     btn.addEventListener('click',function(){
-      saveArtImageDownload(btn.getAttribute('data-url'),btn.getAttribute('data-id'),btn.getAttribute('data-fmt'));
+      var found=artState.items.find(function(x){return String(x.id)===String(btn.getAttribute('data-open-id'));});
+      if(found)openArtLightbox(found);
     });
   });
-  grid.querySelectorAll('.art-work-pick').forEach(function(btn){
+  grid.querySelectorAll('.art-work-dl').forEach(function(btn){
     btn.addEventListener('click',function(){
-      var id=btn.getAttribute('data-id');
-      var found=artState.items.find(function(x){return String(x.id)===String(id);});
-      if(found){
-        renderArtSpotlight(found);
-        var box=document.getElementById('artSpotlightCard');
-        if(box&&box.scrollIntoView)try{box.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}
-      }
+      var found=artState.items.find(function(x){return String(x.id)===String(btn.getAttribute('data-id'));});
+      if(found)saveArtImageDownload(found.image_url,found.id,found.output_format);
+    });
+  });
+  grid.querySelectorAll('.art-work-remix').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var found=artState.items.find(function(x){return String(x.id)===String(btn.getAttribute('data-id'));});
+      if(found)remixArtImage(found,{toGif:false});
+    });
+  });
+  grid.querySelectorAll('.art-work-del').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      deleteArtImage(btn.getAttribute('data-id'));
     });
   });
 }
@@ -3378,7 +3554,7 @@ function startArtPolling(imageId){
     if(tries>140){
       stopArtPoll();
       setArtGeneratingUI(false);
-      showArtError('Время ожидания истекло — обновите галерею чуть позже.');
+      showArtError('Время ожидания истекло — обновите список работ чуть позже.');
       return;
     }
     try{
@@ -3411,6 +3587,7 @@ function startArtPolling(imageId){
 async function submitArtStudioForm(e){
   e.preventDefault();
   clearArtFieldInvalid();
+  saveArtDraft();
   if(!session.loggedIn){openAuthModal();return;}
   if(artState.busy)return;
 
@@ -3418,14 +3595,14 @@ async function submitArtStudioForm(e){
   var promptVal=(promptEl?promptEl.value:'').trim();
   if(promptVal.length<3&&!artState.templateId){
     if(promptEl)promptEl.setAttribute('aria-invalid','true');
-    showArtError('Опишите идею изображения (минимум 3 символа) или выберите стиль на шаге 2.',promptEl);
+    showArtError('Опишите идею изображения (минимум 3 символа) или выберите стиль вверху окна.',promptEl);
     return;
   }
   if(artState.refFiles.length){
     var cEl=document.getElementById('artRefConsentCheckbox');
     var cBox=document.getElementById('artRefConsentLabel');
     if(!cEl||!cEl.checked){
-      toggleArtDrawer('photo',true);
+      toggleArtPhotoDrawer(true);
       if(cBox)cBox.classList.add('is-error');
       showArtError('Для генерации по вашему фото отметьте согласие ниже.',cEl);
       return;
@@ -3463,11 +3640,12 @@ async function submitArtStudioForm(e){
   fd.append('generation_id',artState.kind==='song_cover'?(artState.generationId||''):'');
   fd.append('apply_to_track',artState.kind==='song_cover'&&artState.generationId?'true':'false');
   fd.append('reference_consent',artState.refFiles.length?'true':'false');
+  fd.append('enhance',artState.enhance?'true':'false');
   artState.refFiles.forEach(function(file){fd.append('references',file);});
 
   artState.busy=true;
   renderArtSpotlight(null);
-  setArtGeneratingUI(true,'Собираем композицию и запускаем рисование…','Обычно 15–40 секунд.');
+  setArtGeneratingUI(true,'Запускаем генерацию…','Обычно 15–40 секунд.');
   try{
     var res=await fetch('/api/images/generate',{method:'POST',body:fd,...fetchOpts});
     var data=await res.json().catch(function(){return{};});
@@ -3477,6 +3655,7 @@ async function submitArtStudioForm(e){
       showArtError(apiErrorDetail(data,'Не удалось запустить генерацию'));
       return;
     }
+    clearArtDraft();
     if(session.user){
       if(data.brushes!=null)session.user.brushes=data.brushes;
       if(data.balance!=null)session.user.balance=data.balance;
@@ -3499,7 +3678,7 @@ async function submitArtStudioForm(e){
       await fetchArtGallery();
       showArtError(item.error_message||'Не удалось создать изображение');
     }else{
-      setArtGeneratingUI(true,'Рисуем в выбранном стиле…','Обычно 15–40 секунд. Можно не закрывать вкладку.');
+      setArtGeneratingUI(true,'Рисуем ваш кадр…','Обычно 15–40 секунд. Можете закрыть вкладку — результат сохранится в работах.');
       startArtPolling(item.id);
     }
   }catch(err){
@@ -3515,14 +3694,19 @@ async function enterArtStudio(opts){
   if(session.loggedIn&&(!session.serverLibrary||!session.serverLibrary.length)){
     try{await fetchServerLibrary();}catch(e){}
   }
-  if(opts.kind)setArtKind(opts.kind,{generationId:opts.generationId||'',keepAspect:false});
-  else populateArtSongSelect(opts.generationId||artState.generationId);
+  if(opts.kind){
+    setArtKind(opts.kind,{generationId:opts.generationId||'',keepAspect:false});
+  }else{
+    populateArtSongSelect(opts.generationId||artState.generationId);
+  }
   await fetchArtConfig(artState.generationId);
   await fetchArtGallery();
   syncArtWalletUI();
 }
 
 function initArtStudio(){
+  restoreArtDraft();
+
   var tablist=document.querySelector('.art-tablist');
   var tabs=Array.prototype.slice.call(document.querySelectorAll('.art-tab-btn[data-art-kind]'));
   tabs.forEach(function(tab){
@@ -3541,53 +3725,90 @@ function initArtStudio(){
     });
   }
 
-  var tPill=document.getElementById('artToggleTextPill');
-  var pPill=document.getElementById('artTogglePhotoPill');
-  var oPill=document.getElementById('artToggleOptionsPill');
-  if(tPill)tPill.addEventListener('click',function(){toggleArtDrawer('text');});
-  if(pPill)pPill.addEventListener('click',function(){toggleArtDrawer('photo');});
-  if(oPill)oPill.addEventListener('click',function(){toggleArtDrawer('options');});
+  var songSel=document.getElementById('artSongSelect');
+  if(songSel)songSel.addEventListener('change',function(){
+    artState.generationId=songSel.value||'';
+    saveArtDraft();
+    fetchArtConfig(artState.generationId);
+  });
+
+  var styleSel=document.getElementById('artStyleSelect');
+  if(styleSel)styleSel.addEventListener('change',function(){
+    artState.templateId=styleSel.value||'';
+    var all=(artState.config&&artState.config.templates)||[];
+    var tpl=all.find(function(x){return x.id===artState.templateId;});
+    if(tpl&&tpl.default_aspect){
+      artState.aspectRatio=tpl.default_aspect;
+      renderArtAspectSelect();
+    }
+    var pEl=document.getElementById('artPromptInput');
+    if(tpl&&pEl&&tpl.example_prompt){
+      pEl.placeholder='Например: '+tpl.example_prompt;
+    }else if(pEl){
+      pEl.placeholder='Опишите своими словами, что нарисовать…';
+    }
+    clearArtFieldInvalid();
+    saveArtDraft();
+  });
+
+  var tierSel=document.getElementById('artTierSelect');
+  if(tierSel)tierSel.addEventListener('change',function(){
+    artState.tierId=tierSel.value||'standard_1k';
+    updateArtSubmitLabel();
+    saveArtDraft();
+  });
+
+  var aspectSel=document.getElementById('artAspectSelect');
+  if(aspectSel)aspectSel.addEventListener('change',function(){
+    artState.aspectRatio=aspectSel.value||'1:1';
+    saveArtDraft();
+  });
+
+  var goStudioBtn=document.getElementById('artGoStudioBtn');
+  if(goStudioBtn)goStudioBtn.addEventListener('click',function(){switchToView('create');});
+
+  var tBtn=document.getElementById('artToggleTextBtn');
+  var cTxtBtn=document.getElementById('artCloseTextBtn');
+  var pBtn=document.getElementById('artTogglePhotoBtn');
+  var cPhBtn=document.getElementById('artClosePhotoBtn');
+  if(tBtn)tBtn.addEventListener('click',function(){toggleArtTextDrawer();});
+  if(cTxtBtn)cTxtBtn.addEventListener('click',function(){toggleArtTextDrawer(false);});
+  if(pBtn)pBtn.addEventListener('click',function(){toggleArtPhotoDrawer();});
+  if(cPhBtn)cPhBtn.addEventListener('click',function(){toggleArtPhotoDrawer(false);});
+
+  var enhBtn=document.getElementById('artEnhanceToggle');
+  if(enhBtn)enhBtn.addEventListener('click',function(){
+    artState.enhance=!artState.enhance;
+    updateArtSubmitLabel();
+    saveArtDraft();
+  });
 
   var ctIn=document.getElementById('artCardTextInput');
-  if(ctIn)ctIn.addEventListener('input',updateArtPillBadges);
-
-  var clearTpl=document.getElementById('artTemplateClearBtn');
-  if(clearTpl)clearTpl.addEventListener('click',function(){
-    artState.templateId='';
-    renderArtTemplates();
-  });
-
-  var useExampleBtn=document.getElementById('artTemplateUseExampleBtn');
-  if(useExampleBtn)useExampleBtn.addEventListener('click',function(){
-    var all=(artState.config&&artState.config.templates)||[];
-    var tpl=all.find(function(t){return t.id===artState.templateId&&t.example_prompt;});
-    if(tpl)applySelectedTemplateExample(tpl);
-  });
+  if(ctIn)ctIn.addEventListener('input',function(){updateArtPillBadges();saveArtDraft();});
 
   var inspireBtn=document.getElementById('artPromptInspireBtn');
   if(inspireBtn)inspireBtn.addEventListener('click',function(){
     var all=(artState.config&&artState.config.templates)||[];
     var selected=artState.templateId?all.find(function(t){return t.id===artState.templateId&&t.example_prompt;}):null;
-    if(selected){
-      applySelectedTemplateExample(selected);
+    var pEl=document.getElementById('artPromptInput');
+    if(selected&&pEl){
+      pEl.value=selected.example_prompt;
+      clearArtFieldInvalid();
+      saveArtDraft();
       return;
     }
     var pool=all.filter(function(t){return t.category===artState.kind&&t.example_prompt;});
+    if(!pool.length)pool=all.filter(function(t){return !!t.example_prompt;});
     if(!pool.length)return;
     var pick=pool[Math.floor(Math.random()*pool.length)];
-    artState.templateId=pick.id;
-    if(pick.default_aspect)artState.aspectRatio=pick.default_aspect;
-    renderArtTemplates();
-    renderArtAspects();
-    applySelectedTemplateExample(pick);
-    updateArtPillBadges();
+    if(pEl){pEl.value=pick.example_prompt;clearArtFieldInvalid();saveArtDraft();}
   });
 
   var pEl=document.getElementById('artPromptInput');
   if(pEl){
     pEl.addEventListener('input',function(){
-      pEl.dataset.autoExample='0';
       if(pEl.value.trim().length>=3)clearArtFieldInvalid();
+      saveArtDraft();
     });
     pEl.addEventListener('blur',function(){
       if(pEl.value.trim().length>0&&pEl.value.trim().length<3&&!artState.templateId){
@@ -3624,11 +3845,17 @@ function initArtStudio(){
   var refreshBtn=document.getElementById('artRefreshGalleryBtn');
   if(refreshBtn)refreshBtn.addEventListener('click',function(){fetchArtGallery();});
 
+  var lbClose=document.getElementById('artLbCloseBtn');
+  var lbModal=document.getElementById('artLightboxModal');
+  if(lbClose)lbClose.addEventListener('click',closeArtLightbox);
+  if(lbModal)lbModal.addEventListener('click',function(e){if(e.target===lbModal)closeArtLightbox();});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&artState.lightboxId)closeArtLightbox();});
+
   var form=document.getElementById('artStudioForm');
   if(form)form.addEventListener('submit',submitArtStudioForm);
 
-  setArtKind('song_cover');
-  fetchArtConfig('');
+  setArtKind(artState.kind,{keepAspect:true,keepTemplate:true});
+  fetchArtConfig(artState.generationId||'');
 }
 
 initProfileThemes();initChips();initSidebarActions();initArtStudio();setStudioMode('producer');setExpertStyleMode('presets');switchToView('create');renderHomeExplore();renderFAQ('all');

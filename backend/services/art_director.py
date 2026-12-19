@@ -305,6 +305,7 @@ class ArtDirector:
         song_genre: str = "",
         song_mood: str = "",
         song_lyrics: str = "",
+        enhance: bool = True,
     ) -> str:
         clean_idea = (user_prompt or "").strip()
         clean_text = (card_text or "").strip()
@@ -315,6 +316,22 @@ class ArtDirector:
             clean_idea = template.example_prompt
         if not clean_idea and song_title:
             clean_idea = f"Атмосферная обложка для песни «{song_title}»"
+
+        if not enhance:
+            direct_parts = [clean_idea] if clean_idea else []
+            if reference_count > 0:
+                direct_parts.append(
+                    "Preserve likeness and key visual details from the attached reference photo(s)."
+                )
+            if clean_text:
+                direct_parts.append(
+                    f'Include clean, accurately spelled Russian lettering reading "{clean_text}".'
+                )
+            if is_gif:
+                direct_parts.append(
+                    "Create smooth seamless looping subtle animation."
+                )
+            return " ".join(p for p in direct_parts if p)[:3000]
 
         brief_lines = [
             f"Тип результата: {kind}",

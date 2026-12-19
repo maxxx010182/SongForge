@@ -257,6 +257,7 @@ class StudioImageService:
         apply_to_track: bool = True,
         reference_files: list[tuple[str, bytes]] | None = None,
         reference_consent: bool = False,
+        enhance: bool = True,
     ) -> dict:
         clean_kind = (kind or "general").strip().lower()
         if clean_kind not in VALID_KINDS:
@@ -325,6 +326,7 @@ class StudioImageService:
             song_genre=song_ctx.get("genre", ""),
             song_mood=song_ctx.get("mood", ""),
             song_lyrics=song_ctx.get("lyrics", ""),
+            enhance=enhance,
         )
 
         image_id = str(uuid.uuid4())
@@ -549,6 +551,32 @@ class StudioImageService:
         ctype, ext = kind
         fname = f"songforge-art-{image_id[:8]}.{ext}"
         return data, ctype, fname
+
+    def delete_image(self, *, user_id: str, image_id: str) -> dict:
+        row = self._get(image_id)
+        if not row or str(row["user_id"]) != str(user_id):
+            raise StudioImageError(404, "Изображение не найдено")
+        if row["status"] == "drawing":
+            raise StudioImageError(409, "Дождитесь завершения генерации перед удалением")
+
+        uploads_root = Path(UPLOADS_DIR).resolve()
+        for col in ("image_url", "preview_url"):
+            src = str(row.get(col) or "").strip()
+            if src.startswith("/uploads/"):
+                rel = src[len("/uploads/") :].lstrip("/").replace("..", "")
+                local_path = (uploads_root / rel).resolve()
+                if str(local_path).startswith(str(uploads_root)) and local_path.is_file():
+                    try:
+                        local_path.unlink()
+                    except OSError:
+                        pass
+
+        with get_connection() as conn:
+            conn.execute(
+                "DELETE FROM studio_images WHERE id = ? AND user_id = ?",
+                (image_id, user_id),
+            )
+        return {"success": True, "deleted_id": image_id}
 
     def _complete_from_job(
         self, image_id: str, job: dict, *, apply_to_track: bool

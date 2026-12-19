@@ -173,7 +173,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.197", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.198", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -652,6 +652,7 @@ async def studio_images_generate(
     generation_id: str = Form(""),
     apply_to_track: str = Form("true"),
     reference_consent: str = Form("false"),
+    enhance: str = Form("true"),
     references: list[UploadFile] = File(default=[]),
     user: dict | None = Depends(get_optional_user),
 ):
@@ -694,6 +695,7 @@ async def studio_images_generate(
             apply_to_track=_parse_bool_form(apply_to_track),
             reference_files=ref_payloads,
             reference_consent=_parse_bool_form(reference_consent),
+            enhance=_parse_bool_form(enhance),
         )
     except StudioImageError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
@@ -756,6 +758,22 @@ def studio_images_apply_cover(
             image_id=image_id,
             generation_id=req.generation_id,
             variant=req.variant,
+        )
+    except StudioImageError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+
+
+@app.delete("/api/images/{image_id}")
+def studio_images_delete(
+    image_id: str,
+    user: dict | None = Depends(get_optional_user),
+):
+    if not user:
+        raise HTTPException(status_code=401, detail="Войдите в аккаунт")
+    _assert_art_access(user)
+    try:
+        return studio_images.delete_image(
+            user_id=str(user["id"]), image_id=image_id
         )
     except StudioImageError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
