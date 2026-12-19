@@ -173,7 +173,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.196", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.197", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -715,6 +715,30 @@ def studio_images_get(
         }
     except StudioImageError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+
+
+@app.get("/api/images/{image_id}/download")
+def studio_images_download(
+    image_id: str,
+    user: dict | None = Depends(get_optional_user),
+):
+    if not user:
+        raise HTTPException(status_code=401, detail="Войдите в аккаунт")
+    _assert_art_access(user)
+    try:
+        data, ctype, fname = studio_images.download_payload(
+            user_id=str(user["id"]), image_id=image_id
+        )
+    except StudioImageError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+    return Response(
+        content=data,
+        media_type=ctype,
+        headers={
+            "Content-Disposition": f'attachment; filename="{fname}"',
+            "Cache-Control": "private, max-age=3600",
+        },
+    )
 
 
 @app.post("/api/images/{image_id}/apply-cover")

@@ -18,6 +18,8 @@ class ArtTemplate:
     default_aspect: str
     style_guide: str
     example_prompt: str
+    icon: str = "fa-solid fa-wand-magic-sparkles"
+    tint: str = "#eab308"
 
     def to_public(self) -> dict[str, str]:
         return {
@@ -27,6 +29,8 @@ class ArtTemplate:
             "subtitle": self.subtitle,
             "default_aspect": self.default_aspect,
             "example_prompt": self.example_prompt,
+            "icon": self.icon,
+            "tint": self.tint,
         }
 
 
@@ -43,6 +47,8 @@ ART_TEMPLATES: tuple[ArtTemplate, ...] = (
             "shallow depth of field, subtle 35mm film grain, rich atmospheric mood, clean composition"
         ),
         example_prompt="Ночная улица после дождя, тёплый свет фонаря и одинокий силуэт у окна",
+        icon="fa-solid fa-film",
+        tint="#f59e0b",
     ),
     ArtTemplate(
         id="cover_vinyl_retro",
@@ -55,6 +61,8 @@ ART_TEMPLATES: tuple[ArtTemplate, ...] = (
             "soft tungsten glow, nostalgic color grading, tactile paper texture, intimate storytelling mood"
         ),
         example_prompt="Кассета на старом деревянном столе, тёплая лампа и гитара у окна на закате",
+        icon="fa-solid fa-record-vinyl",
+        tint="#fb923c",
     ),
     ArtTemplate(
         id="cover_neon_synth",
@@ -67,6 +75,8 @@ ART_TEMPLATES: tuple[ArtTemplate, ...] = (
             "deep obsidian shadows, amber and cyan highlights, sleek futuristic editorial look"
         ),
         example_prompt="Спорткар на ночной трассе под дождём в отражениях янтарного и синего неона",
+        icon="fa-solid fa-bolt",
+        tint="#a855f7",
     ),
     ArtTemplate(
         id="cover_rock_poster",
@@ -79,6 +89,8 @@ ART_TEMPLATES: tuple[ArtTemplate, ...] = (
             "high contrast, moody dramatic lighting, raw emotional energy"
         ),
         example_prompt="Электрогитара в дыму прожекторов на пустой сцене",
+        icon="fa-solid fa-guitar",
+        tint="#ef4444",
     ),
     ArtTemplate(
         id="cover_acoustic_minimal",
@@ -91,6 +103,8 @@ ART_TEMPLATES: tuple[ArtTemplate, ...] = (
             "plenty of breathing room, poetic calm composition"
         ),
         example_prompt="Солнечный зайчик на светлой стене и чашка кофе рядом с нотной тетрадью",
+        icon="fa-solid fa-feather-pointed",
+        tint="#10b981",
     ),
     # --- Открытки и подарки ---
     ArtTemplate(
@@ -104,6 +118,8 @@ ART_TEMPLATES: tuple[ArtTemplate, ...] = (
             "lush floral or celebratory details, cozy rich colors, tasteful composition leaving clean space for title lettering"
         ),
         example_prompt="Торт со свечами на веранде в огнях гирлянд и букет пионов",
+        icon="fa-solid fa-cake-candles",
+        tint="#f59e0b",
     ),
     ArtTemplate(
         id="card_birthday_comic",
@@ -116,6 +132,8 @@ ART_TEMPLATES: tuple[ArtTemplate, ...] = (
             "vibrant warm colors, dynamic storytelling panels and legible Russian speech bubbles or banners"
         ),
         example_prompt="Друзья поздравляют именинника на шашлыках, у всех весёлые эмоции и плакат «С Днём Рождения!»",
+        icon="fa-regular fa-face-laugh-beam",
+        tint="#f97316",
     ),
     ArtTemplate(
         id="card_love_wedding",
@@ -128,6 +146,8 @@ ART_TEMPLATES: tuple[ArtTemplate, ...] = (
             "delicate blossoms, dreamy sunset haze, elegant graceful framing"
         ),
         example_prompt="Двое держатся за руки на берегу моря на золотом рассвете",
+        icon="fa-solid fa-heart",
+        tint="#f43f5e",
     ),
     ArtTemplate(
         id="card_new_year",
@@ -140,6 +160,8 @@ ART_TEMPLATES: tuple[ArtTemplate, ...] = (
             "warm cabin glow contrasting with deep winter twilight, cozy festive magic"
         ),
         example_prompt="Уютный заснеженный домик в лесу с горящими окнами и гирляндами на ёлке",
+        icon="fa-regular fa-snowflake",
+        tint="#38bdf8",
     ),
     ArtTemplate(
         id="card_parents",
@@ -152,6 +174,8 @@ ART_TEMPLATES: tuple[ArtTemplate, ...] = (
             "warm family nostalgia, delicate brushstroke texture, sincere tender mood"
         ),
         example_prompt="Солнечный летний сад с ромашками, чаем на веранде и тёплым пледом",
+        icon="fa-solid fa-sun",
+        tint="#fbbf24",
     ),
     ArtTemplate(
         id="card_kids_magic",
@@ -164,6 +188,8 @@ ART_TEMPLATES: tuple[ArtTemplate, ...] = (
             "pastel and vibrant joyful colors, magical festive atmosphere"
         ),
         example_prompt="Милый медвежонок с воздушными шарами и подарком на сказочной поляне",
+        icon="fa-solid fa-star",
+        tint="#34d399",
     ),
     # --- Универсальные / Креативные форматы ---
     ArtTemplate(
@@ -177,11 +203,13 @@ ART_TEMPLATES: tuple[ArtTemplate, ...] = (
             "editorial magazine quality, clean typography placement"
         ),
         example_prompt="Афиша акустического вечера при свечах в стиле винтажного джаз-клуба",
+        icon="fa-solid fa-ticket",
+        tint="#eab308",
     ),
     ArtTemplate(
         id="general_sticker",
         category="general",
-        title="Аватар / Иллюстрация персонажа",
+        title="Аватар / Персонаж",
         subtitle="Крупный портрет или выразительный персонаж по описанию/фото",
         default_aspect="1:1",
         style_guide=(
@@ -189,6 +217,8 @@ ART_TEMPLATES: tuple[ArtTemplate, ...] = (
             "vibrant personality and fine facial detail"
         ),
         example_prompt="Портрет в стиле современного кинематографичного арта с тёплым контровым светом",
+        icon="fa-regular fa-face-smile",
+        tint="#ec4899",
     ),
     ArtTemplate(
         id="general_free",
@@ -201,6 +231,8 @@ ART_TEMPLATES: tuple[ArtTemplate, ...] = (
             "balanced composition, rich lighting and crisp details"
         ),
         example_prompt="Кот в уютном свитере играет на маленьком пианино у окна с видом на звёзды",
+        icon="fa-solid fa-wand-magic-sparkles",
+        tint="#22d3ee",
     ),
 )
 
@@ -210,7 +242,8 @@ _BLOCKED_ART_RE = re.compile(
     r"(?i)\b(?:"
     r"цп|порно|эротик\w*|обнаж[её]н\w*|насили[еяю]|расчлен\w*|"
     r"суицид|самоубий\w*|террор\w*|экстрем\w*|наркотик\w*|"
-    r"nude|naked|porn\w*|nsfw|gore|suicide|terroris\w*"
+    r"паспорт\w*|поддел\w*\s+документ\w*|банковск\w*\s+карт\w*|"
+    r"nude|naked|porn\w*|nsfw|gore|suicide|terroris\w*|deepfake"
     r")\b"
 )
 

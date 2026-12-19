@@ -48,6 +48,14 @@ def run_forever() -> None:
             except Exception:
                 log.exception("MAX broadcast pass failed")
             try:
+                from backend.services.studio_image_service import StudioImageService
+
+                settled = StudioImageService().settle_pending()
+                if settled:
+                    log.info("Studio images settled: %s", settled)
+            except Exception:
+                log.exception("studio image settle pass failed")
+            try:
                 from backend.services.owner_alert import watch_stuck
                 from backend.services.owner_events import watch_backup
 

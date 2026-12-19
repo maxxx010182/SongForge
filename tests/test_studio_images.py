@@ -539,3 +539,105 @@ def test_admin_art_studio_gate_and_adjust_brushes():
             conn.execute("DELETE FROM admin_users WHERE user_id = ?", (admin_id,))
         _cleanup(regular_id)
         _cleanup(admin_id)
+
+
+def test_download_endpoint_settle_pending_rescue_and_web_cover(monkeypatch):
+    import io
+    from PIL import Image
+
+    buf = io.BytesIO()
+    im = Image.new("RGB", (128, 128))
+    im.putdata([((x * 7) % 256, (y * 11) % 256, ((x + y) * 5) % 256) for y in range(128) for x in range(128)])
+    im.save(buf, format="GIF")
+    real_gif = buf.getvalue()
+
+    user_id, token = _create_user(balance=1, brushes=10)
+    other_id, other_token = _create_user(balance=0, brushes=0)
+    gen_id, _ = _create_song(user_id=user_id, purchased=1)
+
+    orig_souz = studio_images._souz
+    orig_dir = studio_images._director
+    orig_dl = studio_images._download_result
+    orig_st = studio_images._store_result
+    saved_files = {}
+
+    def fake_dl(url):
+        return real_gif, "image/gif", "gif"
+
+    def fake_store(*, user_id, image_id, data, content_type, ext):
+        key = f"art/{user_id}/{image_id}.{ext}"
+        saved_files[key] = (data, content_type)
+        return f"https://media.souz.ai/{key}"
+
+    try:
+        studio_images._souz = FakeSouz(mode="async", final_status="completed")
+        studio_images._director = FakeDirector()
+        studio_images._download_result = fake_dl
+        studio_images._store_result = fake_store
+
+        # Запускаем GIF-обложку (списывается 3 кисти: 10 -> 7)
+        gen = client.post(
+            "/api/images/generate",
+            data={
+                "kind": "song_cover",
+                "tier_id": "animated_gif",
+                "generation_id": gen_id,
+                "prompt": "Снежинки кружатся у окна",
+            },
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        assert gen.status_code == 200
+        img_id = gen.json()["image"]["id"]
+        assert _balances(user_id) == (1, 7)
+
+        # Искусственно состарим задачу до 15 минут (старше JOB_TIMEOUT_SEC),
+        # но так как СОЮЗ отвечает completed — фоновый settle_pending должен СПАСТИ её, а не рефандить!
+        with get_connection() as conn:
+            conn.execute(
+                "UPDATE studio_images SET created_at = '2020-01-01T00:00:00+00:00' WHERE id = ?",
+                (img_id,),
+            )
+
+        settled = studio_images.settle_pending(limit=10)
+        assert settled >= 1
+        assert _balances(user_id) == (1, 7)
+
+        status_resp = client.get(f"/api/images/{img_id}", cookies={AuthService.COOKIE_NAME: token})
+        item = status_resp.json()["image"]
+        assert item["status"] == "ready"
+        assert item["image_url"].endswith(".gif")
+        # Для GIF должна сохраняться компактная JPEG-обложка в preview_url и на треке
+        assert item["preview_url"].endswith("_web.jpg")
+
+        # Мокаем requests.get для /download и проверяем заголовок Content-Disposition
+        class FakeResp:
+            status_code = 200
+            content = real_gif
+
+            def raise_for_status(self):
+                return None
+
+        monkeypatch.setattr("backend.services.studio_image_service.requests.get", lambda *a, **k: FakeResp())
+
+        dl = client.get(f"/api/images/{img_id}/download", cookies={AuthService.COOKIE_NAME: token})
+        assert dl.status_code == 200
+        assert "attachment;" in dl.headers.get("content-disposition", "")
+        assert dl.content == real_gif
+
+        # Чужой пользователь не может скачать чужую картинку
+        dl_other = client.get(f"/api/images/{img_id}/download", cookies={AuthService.COOKIE_NAME: other_token})
+        assert dl_other.status_code == 404
+
+        # Проверяем иконки шаблонов и защиту от подделки документов
+        pub_tpls = client.get("/api/images/config").json()["templates"]
+        assert all(t.get("icon") and t.get("tint") for t in pub_tpls)
+        with pytest.raises(ValueError):
+            ArtDirector(llm=object()).compose_prompt(user_prompt="сделай фальшивый паспорт")
+    finally:
+        studio_images._souz = orig_souz
+        studio_images._director = orig_dir
+        studio_images._download_result = orig_dl
+        studio_images._store_result = orig_st
+        _cleanup(user_id)
+        _cleanup(other_id)
+

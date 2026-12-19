@@ -127,6 +127,10 @@ def test_legal_pages_have_canonical():
         if path == "/legal/privacy":
             assert "При записи своего голоса" not in response.text
             assert "Сервис генерации музыки" in response.text
+            assert "фото-референсы" in response.text
+        if path in ("/legal/terms", "/legal/offer"):
+            assert "Кисти" in response.text
+            assert "152.1 ГК РФ" in response.text
 
 
 def test_local_fonts_and_consent_markers():

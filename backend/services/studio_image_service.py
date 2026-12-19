@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import ipaddress
 import json
 import threading
@@ -109,7 +110,18 @@ class StudioImageService:
         self._souz = SouzImageClient()
         self._director = ArtDirector()
         self._storage = StorageService()
-        self._settle_lock = threading.Lock()
+        self._locks_guard = threading.Lock()
+        self._image_locks: dict[str, threading.Lock] = {}
+
+    def _lock_for(self, image_id: str) -> threading.Lock:
+        with self._locks_guard:
+            lock = self._image_locks.get(image_id)
+            if lock is None:
+                if len(self._image_locks) > 512:
+                    self._image_locks.clear()
+                lock = threading.Lock()
+                self._image_locks[image_id] = lock
+            return lock
 
     def config_for(self, user: dict | None) -> dict:
         notes = 0
@@ -401,8 +413,30 @@ class StudioImageService:
             "brushes_spent": spent_brushes,
         }
 
+    def settle_pending(self, *, limit: int = 20) -> int:
+        """Фоновый дожим незавершённых задач Арт-студии."""
+        with get_connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT id FROM studio_images
+                WHERE status = 'drawing'
+                ORDER BY created_at ASC
+                LIMIT ?
+                """,
+                (max(1, min(int(limit), 100)),),
+            ).fetchall()
+        done = 0
+        for row in rows:
+            img_id = str(row["id"])
+            self.settle(img_id)
+            fresh = self._get(img_id)
+            if fresh and fresh["status"] != "drawing":
+                done += 1
+        return done
+
     def settle(self, image_id: str, *, apply_to_track: bool = True) -> None:
-        if not self._settle_lock.acquire(blocking=False):
+        lock = self._lock_for(image_id)
+        if not lock.acquire(blocking=False):
             return
         try:
             row = self._get(image_id)
@@ -414,17 +448,20 @@ class StudioImageService:
                 if age >= 60:
                     self._refund(image_id, "Задача генерации не создана")
                 return
-            if age >= JOB_TIMEOUT_SEC:
-                self._refund(image_id, "Превышено время ожидания генерации")
-                return
             try:
                 job = self._souz.get_job(souz_job_id)
             except Exception as exc:
                 log.info("studio_image poll error id=%s err=%s", image_id, exc)
+                if age >= JOB_TIMEOUT_SEC:
+                    self._cleanup_row_files(row)
+                    self._refund(image_id, "Превышено время ожидания генерации")
                 return
 
             status = job.get("status")
             if status == "waiting":
+                if age >= JOB_TIMEOUT_SEC:
+                    self._cleanup_row_files(row)
+                    self._refund(image_id, "Превышено время ожидания генерации")
                 return
             if status == "failed":
                 self._cleanup_row_files(row)
@@ -437,7 +474,7 @@ class StudioImageService:
                 apply_to_track=(apply_to_track and row.get("kind") == "song_cover"),
             )
         finally:
-            self._settle_lock.release()
+            lock.release()
 
     def apply_cover_to_track(
         self,
@@ -453,6 +490,7 @@ class StudioImageService:
         if row["status"] != "ready" or not row["image_url"]:
             raise StudioImageError(400, "Изображение ещё не готово")
 
+        cover_url = str(row.get("preview_url") or row["image_url"]).strip()
         gid = (generation_id or "").strip()
         if not gid:
             raise StudioImageError(400, "Укажите трек")
@@ -474,15 +512,43 @@ class StudioImageService:
             self._bind_cover_in_conn(
                 conn,
                 generation_id=gid,
-                image_url=str(row["image_url"]),
+                image_url=cover_url,
                 variant=norm_var,
             )
         return {
             "success": True,
             "generation_id": gid,
-            "image_url": row["image_url"],
+            "image_url": cover_url,
             "variant": norm_var,
         }
+
+    def download_payload(self, *, user_id: str, image_id: str) -> tuple[bytes, str, str]:
+        """Вернуть (bytes, content_type, filename) для принудительного скачивания."""
+        row = self._get(image_id)
+        if not row or str(row["user_id"]) != str(user_id):
+            raise StudioImageError(404, "Изображение не найдено")
+        if row["status"] != "ready" or not row["image_url"]:
+            raise StudioImageError(400, "Изображение ещё не готово")
+        src = str(row["image_url"]).strip()
+        if src.startswith("/uploads/"):
+            rel = src[len("/uploads/") :].lstrip("/").replace("..", "")
+            local_path = (Path(UPLOADS_DIR) / rel).resolve()
+            uploads_root = Path(UPLOADS_DIR).resolve()
+            if not str(local_path).startswith(str(uploads_root)) or not local_path.is_file():
+                raise StudioImageError(404, "Файл не найден")
+            data = local_path.read_bytes()
+        elif _public_https(src):
+            resp = requests.get(src, timeout=30)
+            resp.raise_for_status()
+            data = resp.content or b""
+        else:
+            raise StudioImageError(400, "Недоступный адрес файла")
+        kind = image_kind(data)
+        if not kind:
+            raise StudioImageError(502, "Повреждённый файл изображения")
+        ctype, ext = kind
+        fname = f"songforge-art-{image_id[:8]}.{ext}"
+        return data, ctype, fname
 
     def _complete_from_job(
         self, image_id: str, job: dict, *, apply_to_track: bool
@@ -500,6 +566,16 @@ class StudioImageService:
                 content_type=content_type,
                 ext=ext,
             )
+            web_url = stored_url
+            thumb_bytes = _build_web_cover_jpeg(data, ext=ext)
+            if thumb_bytes:
+                web_url = self._store_result(
+                    user_id=str(row["user_id"]),
+                    image_id=f"{image_id}_web",
+                    data=thumb_bytes,
+                    content_type="image/jpeg",
+                    ext="jpg",
+                )
         except Exception as exc:
             log.warning("studio_image save failed id=%s err=%s", image_id, exc)
             if _age_sec(str(row["created_at"])) >= JOB_TIMEOUT_SEC:
@@ -516,7 +592,7 @@ class StudioImageService:
                 SET status = 'ready', image_url = ?, preview_url = ?, finished_at = ?, ref_file_ids_json = '[]'
                 WHERE id = ? AND status = 'drawing'
                 """,
-                (stored_url, stored_url, now, image_id),
+                (stored_url, web_url, now, image_id),
             )
             if cur.rowcount == 1 and apply_to_track and row.get("generation_id"):
                 gen = conn.execute(
@@ -527,7 +603,7 @@ class StudioImageService:
                     self._bind_cover_in_conn(
                         conn,
                         generation_id=str(row["generation_id"]),
-                        image_url=stored_url,
+                        image_url=web_url,
                         variant="both",
                     )
 
@@ -800,10 +876,29 @@ class StudioImageService:
             "used_free_cover": bool(row["used_free_cover"]),
             "status": row["status"],
             "image_url": row["image_url"] or "",
+            "preview_url": row.get("preview_url") or "",
             "error_message": row["error_message"] or "",
             "created_at": row["created_at"],
             "finished_at": row["finished_at"] or "",
         }
+
+
+def _build_web_cover_jpeg(data: bytes, *, ext: str) -> bytes | None:
+    """Компактная JPEG-копия для плеера/Фонотеки/OG, если оригинал GIF или тяжелее 1.2 МБ."""
+    if ext != "gif" and len(data) <= 1_200_000:
+        return None
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(data)) as im:
+            rgb = im.convert("RGB")
+            rgb.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            rgb.save(buf, format="JPEG", quality=88, optimize=True)
+            out = buf.getvalue()
+            return out if len(out) >= 500 else None
+    except Exception:
+        return None
 
 
 def _validate_reference_bytes(
