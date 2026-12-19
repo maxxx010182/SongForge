@@ -130,3 +130,28 @@ def test_enforce_style_prioritizes_vocal_and_russian_before_long_reference():
     assert "layered backing vocals" in low
     assert "100 bpm" in low
     assert low.index("male and female duet vocals") < low.index("late 1990s")
+
+
+def test_enforce_style_deduplicates_instruments_and_skips_long_prose_tail():
+    plan = ProductionPlan(
+        genre="Pop",
+        subgenre="Modern Pop",
+        mood="romantic",
+        bpm=104,
+        energy="medium",
+        instruments=["Piano", "Acoustic Guitar", "Deep Bass", "Pop Drums", "String Ensemble"],
+        atmosphere="Intimate warm dreamy celebration of love with personal memories",
+        production_style="Polished contemporary romantic pop production with warm analog textures",
+        vocal="female",
+    )
+    out = enforce_style(
+        "Pop, romantic, 104 BPM, delicate piano, acoustic guitar, deep smooth bass, gentle pop drums, subtle string ensemble, warm analog textures, spacious reverb",
+        plan,
+    )
+    low = out.lower()
+    # Инструменты и длинное предложение production_style не должны дублироваться в хвосте
+    assert low.count("piano") == 1
+    assert low.count("acoustic guitar") == 1
+    assert "with warm analog textures" not in low
+    assert "celebration of love" not in low
+    assert len(out) <= 450

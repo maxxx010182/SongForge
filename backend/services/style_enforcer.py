@@ -119,16 +119,42 @@ _GENRE_PROFILES: dict[str, dict[str, object]] = {
 
 
 def _contains(haystack: str, needle: str) -> bool:
-    return needle.lower() in haystack.lower()
+    low_h = haystack.lower()
+    low_n = needle.strip().lower()
+    if not low_n:
+        return True
+    if low_n in low_h:
+        return True
+    return False
+
+
+def _token_redundant(existing: str, tag: str) -> bool:
+    low_tag = tag.strip().lower()
+    if not low_tag:
+        return True
+    low_ex = existing.lower()
+    if low_tag in low_ex:
+        return True
+    # Если короткий тег (например, "piano" или "pop") уже присутствует как целое слово
+    # в более детальном теге (например, "soft piano" или "modern pop"), не дублируем его.
+    words = [w for w in re.findall(r"[a-zа-яё0-9]+", low_tag) if w not in {"and", "with", "of", "the", "a"}]
+    if words and len(words) <= 2:
+        if all(re.search(rf"(?<![a-zа-яё0-9]){re.escape(w)}(?![a-zа-яё0-9])", low_ex) for w in words):
+            return True
+    return False
 
 
 def _append_unique(style: str, fragment: str) -> str:
-    fragment = fragment.strip()
-    if not fragment or _contains(style, fragment):
+    clean = (fragment or "").strip()
+    if not clean:
         return style
-    if style.strip():
-        return f"{style}, {fragment}"
-    return fragment
+    out = style.strip(" ,")
+    for part in clean.split(","):
+        tag = part.strip()
+        if not tag or _token_redundant(out, tag):
+            continue
+        out = f"{out}, {tag}" if out else tag
+    return out
 
 
 def _genre_key(plan: ProductionPlan) -> str:
@@ -311,7 +337,7 @@ def enforce_style(
         )
         ordered = _append_unique(ordered, ref_tags)
 
-    # 5. Теги от AI + настроение, BPM, энергия, инструменты, продакшн, атмосфера
+    # 5. Теги от AI + настроение, BPM, энергия, недостающие инструменты (без длинных прозаических повторов)
     if base:
         ordered = _append_unique(ordered, base)
     if len(ordered) < _MIN_STYLE_LEN:
@@ -324,12 +350,12 @@ def enforce_style(
     if plan.energy:
         ordered = _append_unique(ordered, f"{plan.energy} energy")
 
-    instruments = ", ".join(plan.instruments) if plan.instruments else ""
+    instruments = ", ".join(plan.instruments[:6]) if plan.instruments else ""
     if instruments:
         ordered = _append_unique(ordered, instruments)
-    if plan.production_style:
+    if len(ordered) < 260 and plan.production_style:
         ordered = _append_unique(ordered, plan.production_style)
-    if plan.atmosphere:
+    if len(ordered) < 260 and plan.atmosphere:
         ordered = _append_unique(ordered, plan.atmosphere)
 
     atmosphere = (plan.atmosphere or "").lower()
