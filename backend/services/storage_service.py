@@ -146,6 +146,7 @@ class StorageService:
             Key=key,
             Body=data,
             ContentType=content_type or "application/octet-stream",
+            CacheControl="public, max-age=31536000, immutable",
         )
         log.info("S3 voice stored (%s bytes)", len(data))
         return self.public_url(key)
@@ -211,6 +212,7 @@ class StorageService:
             Key=key,
             Body=data,
             ContentType=content_type,
+            CacheControl="public, max-age=31536000, immutable",
         )
         public = self.public_url(key)
         log.info("S3 cover uploaded: %s (%s bytes)", key, len(data))

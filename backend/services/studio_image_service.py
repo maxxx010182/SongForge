@@ -918,17 +918,17 @@ class StudioImageService:
 
 
 def _build_web_cover_jpeg(data: bytes, *, ext: str) -> bytes | None:
-    """Компактная JPEG-копия для плеера/Фонотеки/OG, если оригинал GIF или тяжелее 1.2 МБ."""
-    if ext != "gif" and len(data) <= 1_200_000:
+    """Компактная прогрессивная JPEG-копия для галереи/Фонотеки/OG (GIF, не-JPEG или > 220 КБ)."""
+    if ext in ("jpg", "jpeg") and len(data) <= 220_000:
         return None
     try:
         from PIL import Image
 
         with Image.open(io.BytesIO(data)) as im:
             rgb = im.convert("RGB")
-            rgb.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+            rgb.thumbnail((768, 768), Image.Resampling.LANCZOS)
             buf = io.BytesIO()
-            rgb.save(buf, format="JPEG", quality=88, optimize=True)
+            rgb.save(buf, format="JPEG", quality=84, optimize=True, progressive=True)
             out = buf.getvalue()
             return out if len(out) >= 500 else None
     except Exception:
