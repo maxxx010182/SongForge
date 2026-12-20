@@ -58,8 +58,8 @@ class ImageTier:
 IMAGE_TIERS: tuple[ImageTier, ...] = (
     ImageTier(
         id="standard_1k",
-        title="Стандарт 1K",
-        subtitle="Оптимально для обложек, открыток и соцсетей (1024 px)",
+        title="Обычная картинка",
+        subtitle="Чёткое изображение для обложек, открыток и соцсетей",
         brushes=2,
         model="gpt-image-2.5",
         resolution="1K",
@@ -68,23 +68,13 @@ IMAGE_TIERS: tuple[ImageTier, ...] = (
     ),
     ImageTier(
         id="animated_gif",
-        title="Живая открытка GIF",
-        subtitle="Короткая плавная анимация для поздравлений и сторис",
-        brushes=3,
+        title="Живая анимация GIF",
+        subtitle="Короткая плавная анимация для открыток и сторис",
+        brushes=4,
         model="gpt-image-2.6",
         resolution="512",
         is_gif=True,
         formats=("gif",),
-    ),
-    ImageTier(
-        id="hd_2k",
-        title="Повышенное качество 2K",
-        subtitle="Высокая детализация для печати и крупных макетов",
-        brushes=4,
-        model="gpt-image-2.5-flare",
-        resolution="2K",
-        is_gif=False,
-        formats=("original", "png", "jpeg", "webp"),
     ),
 )
 
@@ -263,21 +253,30 @@ class StudioImageService:
         if clean_kind not in VALID_KINDS:
             raise StudioImageError(400, "Неизвестный тип генерации")
 
-        tier = _TIERS_BY_ID.get((tier_id or "standard_1k").strip())
-        if not tier:
-            raise StudioImageError(400, "Выбран недоступный режим качества")
-
-        clean_aspect = (aspect_ratio or "1:1").strip()
-        if clean_aspect not in VALID_ASPECTS:
-            raise StudioImageError(400, "Неподдерживаемое соотношение сторон")
-
-        clean_format = "gif" if tier.is_gif else (output_format or "original").strip().lower()
-        if clean_format not in tier.formats:
-            raise StudioImageError(400, "Неподдерживаемый формат файла для этого режима")
+        if clean_kind == "song_cover":
+            tier = _TIERS_BY_ID["standard_1k"]
+            clean_aspect = "1:1"
+            raw_fmt = (output_format or "original").strip().lower()
+            clean_format = raw_fmt if raw_fmt in tier.formats else "original"
+        else:
+            tier = _TIERS_BY_ID.get((tier_id or "standard_1k").strip())
+            if not tier:
+                raise StudioImageError(400, "Выбран недоступный режим качества")
+            clean_aspect = (aspect_ratio or "1:1").strip()
+            if clean_aspect not in VALID_ASPECTS:
+                raise StudioImageError(400, "Неподдерживаемое соотношение сторон")
+            clean_format = "gif" if tier.is_gif else (output_format or "original").strip().lower()
+            if clean_format not in tier.formats:
+                raise StudioImageError(400, "Неподдерживаемый формат файла для этого режима")
 
         clean_prompt = (prompt or "").strip()
         clean_card_text = (card_text or "").strip()
-        if len(clean_prompt) < 3 and not template_id.strip():
+        clean_gen_id = (generation_id or "").strip()
+        if (
+            len(clean_prompt) < 3
+            and not template_id.strip()
+            and not (clean_kind == "song_cover" and clean_gen_id)
+        ):
             raise StudioImageError(400, "Опишите идею или выберите шаблон")
         if len(clean_prompt) > 4000:
             raise StudioImageError(400, "Описание слишком длинное (до 4000 символов)")
@@ -303,7 +302,6 @@ class StudioImageService:
         if not self._souz.configured():
             raise StudioImageError(503, "Сервис генерации изображений временно недоступен")
 
-        clean_gen_id = (generation_id or "").strip()
         song_ctx = self._load_song_context(user_id=user_id, generation_id=clean_gen_id)
 
         if clean_gen_id and not song_ctx:
@@ -531,20 +529,26 @@ class StudioImageService:
             raise StudioImageError(404, "Изображение не найдено")
         if row["status"] != "ready" or not row["image_url"]:
             raise StudioImageError(400, "Изображение ещё не готово")
-        src = str(row["image_url"]).strip()
-        if src.startswith("/uploads/"):
-            rel = src[len("/uploads/") :].lstrip("/").replace("..", "")
-            local_path = (Path(UPLOADS_DIR) / rel).resolve()
-            uploads_root = Path(UPLOADS_DIR).resolve()
-            if not str(local_path).startswith(str(uploads_root)) or not local_path.is_file():
-                raise StudioImageError(404, "Файл не найден")
-            data = local_path.read_bytes()
-        elif _public_https(src):
-            resp = requests.get(src, timeout=30)
-            resp.raise_for_status()
-            data = resp.content or b""
+
+        cached = _read_dl_cache(image_id)
+        if cached is not None:
+            data = cached
         else:
-            raise StudioImageError(400, "Недоступный адрес файла")
+            src = str(row["image_url"]).strip()
+            if src.startswith("/uploads/"):
+                rel = src[len("/uploads/") :].lstrip("/").replace("..", "")
+                local_path = (Path(UPLOADS_DIR) / rel).resolve()
+                uploads_root = Path(UPLOADS_DIR).resolve()
+                if not str(local_path).startswith(str(uploads_root)) or not local_path.is_file():
+                    raise StudioImageError(404, "Файл не найден")
+                data = local_path.read_bytes()
+            elif _public_https(src):
+                resp = requests.get(src, timeout=30)
+                resp.raise_for_status()
+                data = resp.content or b""
+                _write_dl_cache(image_id, data)
+            else:
+                raise StudioImageError(400, "Недоступный адрес файла")
         kind = image_kind(data)
         if not kind:
             raise StudioImageError(502, "Повреждённый файл изображения")
@@ -559,6 +563,7 @@ class StudioImageService:
         if row["status"] == "drawing":
             raise StudioImageError(409, "Дождитесь завершения генерации перед удалением")
 
+        _drop_dl_cache(image_id)
         uploads_root = Path(UPLOADS_DIR).resolve()
         for col in ("image_url", "preview_url"):
             src = str(row.get(col) or "").strip()
@@ -587,6 +592,7 @@ class StudioImageService:
         source_url = str(job.get("url") or "").strip()
         try:
             data, content_type, ext = self._download_result(source_url)
+            _write_dl_cache(image_id, data)
             stored_url = self._store_result(
                 user_id=str(row["user_id"]),
                 image_id=image_id,
@@ -968,3 +974,54 @@ def _public_https(url: str) -> bool:
     except ValueError:
         return True
     return bool(address.is_global)
+
+
+def _dl_cache_dir() -> Path:
+    return Path(UPLOADS_DIR) / "_art_dl_cache"
+
+
+def _safe_cache_key(image_id: str) -> str:
+    return "".join(ch for ch in str(image_id or "") if ch.isalnum() or ch in "-_")[:64]
+
+
+def _read_dl_cache(image_id: str) -> bytes | None:
+    key = _safe_cache_key(image_id)
+    if not key:
+        return None
+    target = _dl_cache_dir() / f"{key}.bin"
+    try:
+        if target.is_file() and target.stat().st_size >= MIN_RESULT_BYTES:
+            return target.read_bytes()
+    except OSError:
+        return None
+    return None
+
+
+def _write_dl_cache(image_id: str, data: bytes) -> None:
+    key = _safe_cache_key(image_id)
+    if not key or not data or len(data) > MAX_RESULT_BYTES:
+        return
+    try:
+        root = _dl_cache_dir()
+        root.mkdir(parents=True, exist_ok=True)
+        (root / f"{key}.bin").write_bytes(data)
+        files = sorted(root.glob("*.bin"), key=lambda p: p.stat().st_mtime, reverse=True)
+        for stale in files[80:]:
+            try:
+                stale.unlink()
+            except OSError:
+                pass
+    except OSError:
+        pass
+
+
+def _drop_dl_cache(image_id: str) -> None:
+    key = _safe_cache_key(image_id)
+    if not key:
+        return
+    try:
+        target = _dl_cache_dir() / f"{key}.bin"
+        if target.is_file():
+            target.unlink()
+    except OSError:
+        pass

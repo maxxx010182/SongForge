@@ -510,7 +510,7 @@
         .art-shimmer{width:100%;height:100%;background:linear-gradient(110deg,rgba(255,255,255,.03) 20%,rgba(var(--sf-accent-rgb),.18) 50%,rgba(255,255,255,.03) 80%);background-size:200% 100%;animation:art-shimmer-move 1.6s linear infinite}
         @keyframes art-shimmer-move{to{background-position:-200% 0}}
         @media(prefers-reduced-motion:reduce){.art-shimmer{animation:none}}
-        #headerNavArtLink.hidden,#headerBrushesBtn.hidden,#profileBrushesCard.hidden,#profileArtActions.hidden{display:none!important}
+        #headerNavArtLink.hidden,#headerBrushesBtn.hidden,#profileBrushesCard.hidden,#profileArtActions.hidden,#mobileStudioSwitchBar.hidden{display:none!important}
     </style>
 </head>
 <body class="text-zinc-200">
@@ -534,7 +534,7 @@
     </nav>
     <div class="flex items-center flex-wrap gap-2 sm:gap-3 justify-self-end order-2 md:order-none">
         <button type="button" id="headerBrushesBtn" class="hidden bg-white/5 px-3 sm:px-3.5 py-2 rounded-3xl text-xs sm:text-sm border border-white/10 cursor-pointer hover:border-yellow-400/30 transition" onclick="switchToView('art')" title="Арт-студия: 1 нота = 20 кистей">
-            <i class="fa-solid fa-paintbrush text-yellow-400 mr-1.5"></i><span id="headerBrushes">0 кистей</span>
+            <i class="fa-solid fa-paintbrush text-yellow-400 mr-1.5"></i><span class="sm:hidden text-yellow-400 font-semibold mr-1">Арт ·</span><span id="headerBrushes">0 кистей</span>
         </button>
         <button type="button" class="bg-white/5 px-3 sm:px-4 py-2 rounded-3xl text-xs sm:text-sm border border-white/10 cursor-pointer hover:border-yellow-400/30 transition" onclick="switchToView('payment')" title="Ноты для генерации песен и обмена на кисти">
             <i class="fa-solid fa-music text-yellow-400 mr-1.5"></i><span id="headerBalance">0 нот</span>
@@ -602,6 +602,15 @@
 
     <!-- СТУДИЯ -->
     <div id="createPanel">
+
+        <div id="mobileStudioSwitchBar" class="hidden md:hidden mb-4 grid grid-cols-2 gap-2 p-1 rounded-2xl bg-white/5 border border-white/10">
+            <button type="button" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-yellow-400 text-black flex items-center justify-center gap-1.5 shadow-sm" aria-pressed="true">
+                <i class="fa-solid fa-music"></i><span>Студия песен</span>
+            </button>
+            <button type="button" id="mobileGoArtBtn" onclick="switchToView('art')" class="py-2.5 px-3 rounded-xl text-xs font-semibold text-zinc-200 hover:bg-white/5 flex items-center justify-center gap-1.5 transition" aria-pressed="false">
+                <i class="fa-solid fa-paintbrush text-yellow-400"></i><span>Арт-студия</span>
+            </button>
+        </div>
 
         <!-- Главный сценарий: идея → AI-продюсер / Расширенный -->
         <div id="studioMainPanel" class="glass-panel p-6 mb-6 border border-yellow-400/20">
@@ -771,9 +780,9 @@
     <div id="artPanel" class="hidden">
         <div class="art-topbar">
             <div class="min-w-0">
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-base sm:text-lg font-title font-bold text-white"><i class="fa-solid fa-paintbrush text-yellow-400 mr-1.5"></i>Арт-студия</span>
-                    <span id="artSongFreeChip" class="art-free-badge hidden"><i class="fa-solid fa-gift"></i> 1-я обложка бесплатно</span>
+                    <span id="artSongFreeChip" class="art-free-badge hidden"><i class="fa-solid fa-gift"></i> Подарок: первая обложка к песне бесплатно</span>
                 </div>
                 <p class="text-xs text-zinc-400 mt-0.5">Картинки, открытки с текстом, обложки к песням и живые GIF по описанию или фото</p>
             </div>
@@ -846,6 +855,7 @@
 
             <div class="art-composer-bar">
                 <div class="art-bar-controls">
+                    <span id="artCoverFixedTag" class="hidden art-select-pill text-zinc-200 pointer-events-none"><i class="fa-solid fa-compact-disc text-yellow-400 mr-1.5"></i>1:1 · Обложка к песне</span>
                     <select id="artTierSelect" name="tier_id" aria-label="Качество и модель" class="art-select-pill"></select>
                     <select id="artAspectSelect" name="aspect_ratio" aria-label="Формат кадра" class="art-select-pill"></select>
                     <button type="button" id="artTogglePhotoBtn" class="art-pill-toggle" aria-expanded="false" aria-controls="artPhotoWrap">
@@ -886,19 +896,51 @@
     </div>
 
     <!-- Просмотр изображения Арт-студии во весь экран -->
-    <div id="artLightboxModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="artLbTitle">
-        <div class="relative w-full max-w-3xl bg-zinc-950 border border-white/15 rounded-2xl overflow-hidden shadow-2xl max-h-[92vh] flex flex-col">
-            <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10">
+    <div id="artLightboxModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="artLbTitle">
+        <div class="relative w-full max-w-5xl bg-zinc-950 border border-white/15 rounded-2xl overflow-hidden shadow-2xl max-h-[92vh] flex flex-col">
+            <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10 shrink-0">
                 <div id="artLbTitle" class="text-sm font-semibold text-white truncate">Просмотр работы</div>
                 <button type="button" id="artLbCloseBtn" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 text-zinc-300 flex items-center justify-center" aria-label="Закрыть просмотр">✕</button>
             </div>
-            <div class="bg-black flex-1 min-h-0 flex items-center justify-center p-3 overflow-auto">
-                <img id="artLbImg" src="" alt="" class="max-w-full max-h-[60vh] object-contain rounded-lg">
+            <div class="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_340px] overflow-hidden">
+                <div class="bg-black flex-1 min-h-0 flex items-center justify-center p-3 sm:p-5 overflow-auto">
+                    <img id="artLbImg" src="" alt="" class="max-w-full max-h-[54vh] lg:max-h-[78vh] object-contain rounded-lg">
+                </div>
+                <div class="p-4 border-t lg:border-t-0 lg:border-l border-white/10 space-y-3 bg-zinc-900/70 flex flex-col justify-between overflow-y-auto">
+                    <div class="space-y-2">
+                        <div class="text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">Описание</div>
+                        <div id="artLbPrompt" class="text-xs text-zinc-200 leading-relaxed max-h-40 overflow-y-auto"></div>
+                    </div>
+                    <div class="space-y-3 pt-2">
+                        <div id="artLbActions" class="flex flex-wrap items-center gap-2"></div>
+                        <div id="artLbBindWrap" class="hidden flex flex-wrap items-center gap-2 pt-3 border-t border-white/10"></div>
+                    </div>
+                </div>
             </div>
-            <div class="p-4 border-t border-white/10 space-y-3 bg-zinc-900/70">
-                <div id="artLbPrompt" class="text-xs text-zinc-300 leading-relaxed max-h-16 overflow-y-auto"></div>
-                <div id="artLbActions" class="flex flex-wrap items-center gap-2"></div>
-                <div id="artLbBindWrap" class="hidden flex flex-wrap items-center gap-2 pt-2 border-t border-white/10"></div>
+        </div>
+    </div>
+
+    <!-- Подтверждение обмена Ноты на Кисти -->
+    <div id="artExchangeConfirmModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="artExModalTitle">
+        <div class="relative w-full max-w-md bg-zinc-950 border border-yellow-400/25 rounded-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-yellow-400/15 border border-yellow-400/30 flex items-center justify-center text-yellow-400 shrink-0">
+                        <i class="fa-solid fa-arrows-rotate"></i>
+                    </div>
+                    <div>
+                        <h3 id="artExModalTitle" class="text-base font-title font-bold text-white">Обменять 1 ноту на <span id="artExRateNum">20</span> кистей?</h3>
+                        <p class="text-xs text-zinc-400 mt-0.5">Спишется 1 нота, на баланс Арт-студии начислится <span id="artExRateDesc">20</span> кистей.</p>
+                    </div>
+                </div>
+                <button type="button" id="artExCloseBtn" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 text-zinc-400 flex items-center justify-center shrink-0" aria-label="Закрыть окно обмена">✕</button>
+            </div>
+            <div class="text-xs text-zinc-300 bg-white/5 border border-white/10 rounded-xl p-3 leading-relaxed">
+                Обратный обмен кистей в ноты невозможен. Кисти не сгорают и подходят для обложек, открыток и живых GIF.
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button type="button" id="artExCancelBtn" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/10 text-zinc-300 border border-white/10 transition">Отмена</button>
+                <button type="button" id="artExConfirmBtn" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-yellow-400 hover:bg-yellow-300 text-black transition shadow-lg shadow-yellow-500/20">Да, обменять</button>
             </div>
         </div>
     </div>
@@ -2508,12 +2550,12 @@ var faqs = [
     { cat:"how", q:"Как работает сервис?", a:"Всё просто — три шага: выбери стиль (жанр, вокал, настроение) → опиши идею своей песни → нажми «Создать песни». Студия напишет текст и создаст 2 полные песни, обычно около 4 минут. Сразу можно послушать отрывок 1 минута 30 секунд. Выбери вариант и забери полные версии." },
     { cat:"how", q:"Чем отличается AI-продюсер от Расширенного режима?", a:"AI-продюсер — быстрый старт: AI сам подбирает стиль и текст, результат «на пробу». Расширенный режим — для эфирного качества: вы задаёте жанр, BPM, инструменты, вокал и референсы. Чем подробнее бриф — тем точнее трек." },
     { cat:"how", q:"Что такое фонотека?", a:"Фонотека — ваши песни. Пока другой песни нет, некупленное демо видно сверху и на студии: нажмите «Послушать». Если создали другую песню и это демо не купили, оно лежит в «Истории». После оплаты 1 ноты оба варианта сохраняются целиком: слушать и скачивать MP3." },
-    { cat:"how", q:"Что такое «нота» и «кисть»?", a:"1 нота = 1 генерация = 2 полные песни (отрывок 1:30 бесплатно). Также 1 ноту можно обменять в Арт-студии на 20 «кистей» для создания обложек к песням, открыток и живых GIF (от 2 кистей за картинку). А для каждой выкупленной песни 1-я обложка создаётся бесплатно!" },
+    { cat:"how", q:"Что такое «нота» и «кисть»?", a:"1 нота = 1 генерация = 2 полные песни (отрывок 1:30 бесплатно). Также 1 ноту можно обменять в Арт-студии на 20 «кистей» для создания обложек к песням, открыток и живых GIF (обычная картинка — 2 кисти, живая GIF — 4 кисти). А для каждой выкупленной песни первая обложка создаётся бесплатно!" },
     { cat:"how", q:"Сколько времени занимает создание трека?", a:"Генерация текста — 5–15 секунд. Создание песни — около 3 минут. Картинка или открытка в Арт-студии рисуется за 15–40 секунд." },
     { cat:"how", q:"Можно ли редактировать текст перед созданием музыки?", a:"Да! После генерации текста есть кнопка «Редактировать»." },
     { cat:"how", q:"Сколько стоит превью?", a:"1 пробная генерация бесплатно: 2 полные песни, обычно около 4 минут. Послушать сразу можно отрывок 1:30. Целиком — за 1 ноту." },
     { cat:"how", q:"Чем демо-версия отличается от полной?", a:"Отрывок для прослушивания — 1 минута 30 секунд. Сама песня обычно около 4 минут и после выкупа остаётся в фонотеке. Если демо не выкупить за 14 дней, права на него переходят сервису." },
-    { cat:"price", q:"Сколько стоит создать песню или картинку?", a:"1 нота = 149₽ (2 варианта песни или 20 кистей в Арт-студии — до 10 картинок). Пакеты нот: 3=375₽, 5=599₽, 10=899₽." },
+    { cat:"price", q:"Сколько стоит создать песню или картинку?", a:"1 нота = 149₽ (2 варианта песни или 20 кистей в Арт-студии — до 10 картинок или 5 живых GIF). Пакеты нот: 3=375₽, 5=599₽, 10=899₽." },
     { cat:"price", q:"Как оплатить?", a:"В разделе «Пакеты» выберите пакет нот и нажмите «Перейти к оплате». Карты РФ и СБП." },
     { cat:"price", q:"Можно ли вернуть деньги?", a:"За неиспользованные ноты возможен возврат по правилам оферты, за уже созданные песни и обменянные кисти возврат не предусмотрен. При техническом сбое ноты и кисти возвращаются на баланс автоматически." },
     { cat:"price", q:"Баланс сгорит, если не использую?", a:"Нет, ни ноты, ни кисти не сгорают и хранятся без ограничения по времени." },
@@ -2741,6 +2783,8 @@ function applyArtVisibilityUI(){
   if(pCard)pCard.classList.toggle('hidden',!on);
   var pActs=document.getElementById('profileArtActions');
   if(pActs)pActs.classList.toggle('hidden',!on);
+  var mBar=document.getElementById('mobileStudioSwitchBar');
+  if(mBar)mBar.classList.toggle('hidden',!on);
   var pGrid=document.getElementById('profileBalancesGrid');
   if(pGrid){
     pGrid.classList.toggle('grid-cols-2',on);
@@ -2782,8 +2826,7 @@ function purchasedUniqueSongs(){
 function currentArtTierObj(){
   var tiers=(artState.config&&artState.config.tiers)||[
     {id:'standard_1k',title:'GPT Image 2.5',subtitle:'Быстро и качественно',brushes:2,is_gif:false},
-    {id:'animated_gif',title:'Живая GIF (Flare)',subtitle:'Плавная анимация',brushes:3,is_gif:true},
-    {id:'hd_2k',title:'GPT Image 2.6 HD',subtitle:'Высокая чёткость',brushes:4,is_gif:false}
+    {id:'animated_gif',title:'Живая GIF (Flare)',subtitle:'Плавная анимация',brushes:4,is_gif:true}
   ];
   return tiers.find(function(t){return t.id===artState.tierId;})||tiers[0];
 }
@@ -2861,10 +2904,10 @@ function updateArtSubmitLabel(){
   if(badgeWrap){
     if(artState.kind==='song_cover'&&artState.generationId){
       badgeWrap.textContent=artState.freeCoverEligible
-        ?'Первая стандартная обложка для этой песни — бесплатно (подарок к треку).'
-        :'Бесплатная обложка для этой песни уже создана — новая оплачивается Кистями.';
+        ?'Первая обложка для этой песни — бесплатно (подарок к треку). Можно не заполнять описание — студия придумает сама.'
+        :'Бесплатная обложка для этой песни уже создана — новая стоит 2 кисти.';
     }else if(artState.kind==='song_cover'){
-      badgeWrap.textContent='Выберите выкупленную песню сверху — 1-я обложка для неё бесплатна.';
+      badgeWrap.textContent='Выберите выкупленную песню сверху — первая обложка для неё бесплатна.';
     }else{
       badgeWrap.textContent=artState.enhance
         ?'AI-помощник включён: можно описать в 2–3 словах, свет и композицию он достроит сам.'
@@ -2878,7 +2921,7 @@ function updateArtSubmitLabel(){
     return;
   }
   if(freeNow){
-    labelEl.textContent='Создать бесплатно (1-я к песне)';
+    labelEl.textContent='Создать обложку бесплатно';
     return;
   }
   var tier=currentArtTierObj();
@@ -2965,7 +3008,7 @@ function renderArtSongsSelect(){
   }
   sel.innerHTML=songs.map(function(s){
     var selAttr=(String(s.generationId)===String(artState.generationId))?' selected':'';
-    var freeMark=(artState.songFreeMap[String(s.generationId)]===true)?' (1-я бесплатно)':'';
+    var freeMark=(artState.songFreeMap[String(s.generationId)]===true)?' (обложка бесплатно)':'';
     return'<option value="'+escHtml(s.generationId)+'"'+selAttr+'>🎵 '+escHtml(s.title)+freeMark+'</option>';
   }).join('');
   sel.value=artState.generationId;
@@ -3007,9 +3050,8 @@ function renderArtStyleSelect(){
 }
 
 var ART_TIER_SELECT_COPY={
-  standard_1k:'GPT Image 2.5 (Обычная)',
-  animated_gif:'Живая GIF (Анимация)',
-  hd_2k:'GPT Image 2.6 HD (Чёткая)'
+  standard_1k:'Обычная картинка',
+  animated_gif:'Живая анимация (GIF)'
 };
 
 function renderArtTierSelect(){
@@ -3017,9 +3059,11 @@ function renderArtTierSelect(){
   if(!sel)return;
   var tiers=(artState.config&&artState.config.tiers)||[
     {id:'standard_1k',title:'GPT Image 2.5',brushes:2,is_gif:false},
-    {id:'animated_gif',title:'Живая GIF',brushes:3,is_gif:true},
-    {id:'hd_2k',title:'GPT Image 2.6 HD',brushes:4,is_gif:false}
+    {id:'animated_gif',title:'Живая GIF',brushes:4,is_gif:true}
   ];
+  if(!tiers.some(function(t){return t.id===artState.tierId;})){
+    artState.tierId='standard_1k';
+  }
   sel.innerHTML=tiers.map(function(t){
     var name=ART_TIER_SELECT_COPY[t.id]||t.title;
     var costTxt=(artState.kind==='song_cover'&&t.id==='standard_1k'&&artState.generationId&&artState.freeCoverEligible)
@@ -3050,25 +3094,50 @@ function renderArtTemplates(){renderArtStyleSelect();}
 function renderArtTiers(){renderArtTierSelect();}
 function renderArtAspects(){renderArtAspectSelect();}
 
+function syncArtPromptPlaceholder(){
+  var pEl=document.getElementById('artPromptInput');
+  if(!pEl)return;
+  var all=(artState.config&&artState.config.templates)||[];
+  var tpl=all.find(function(x){return x.id===artState.templateId;});
+  if(artState.kind==='song_cover'){
+    pEl.placeholder='Необязательно: студия сама придумает обложку по смыслу песни (или опишите свою сцену)…';
+  }else if(tpl&&tpl.example_prompt){
+    pEl.placeholder='Например: '+tpl.example_prompt;
+  }else{
+    pEl.placeholder='Опишите своими словами, что нарисовать… (или выберите стиль сверху и нажмите «Пример»)';
+  }
+}
+
 function setArtKind(kind,opts){
   opts=opts||{};
   artState.kind=(kind==='song_cover'||kind==='gift_card')?kind:'general';
+  var isCover=artState.kind==='song_cover';
   var tabs=Array.prototype.slice.call(document.querySelectorAll('.art-tab-btn[data-art-kind]'));
   tabs.forEach(function(tab){
     tab.setAttribute('aria-selected',tab.getAttribute('data-art-kind')===artState.kind?'true':'false');
   });
-  if(!opts.keepAspect){
+  if(isCover){
+    artState.tierId='standard_1k';
+    artState.aspectRatio='1:1';
+  }else if(!opts.keepAspect){
     artState.aspectRatio=artDefaultAspectFor(artState.kind);
   }
   if(!opts.keepTemplate){
     artState.templateId='';
   }
+  var tierSel=document.getElementById('artTierSelect');
+  var aspectSel=document.getElementById('artAspectSelect');
+  var coverTag=document.getElementById('artCoverFixedTag');
+  if(tierSel)tierSel.classList.toggle('hidden',isCover);
+  if(aspectSel)aspectSel.classList.toggle('hidden',isCover);
+  if(coverTag)coverTag.classList.toggle('hidden',!isCover);
   populateArtSongSelect(opts.generationId!=null?opts.generationId:artState.generationId);
   renderArtStyleSelect();
   renderArtTierSelect();
   renderArtAspectSelect();
+  syncArtPromptPlaceholder();
   updateArtSubmitLabel();
-  if(artState.kind==='song_cover'&&artState.generationId){
+  if(isCover&&artState.generationId){
     fetchArtConfig(artState.generationId);
   }
   saveArtDraft();
@@ -3207,27 +3276,71 @@ async function exchangeNotesForBrushes(notes){
   }
 }
 
-function saveArtImageDownload(url,id,fmt){
-  var a=document.createElement('a');
-  if(id){
-    a.href='/api/images/'+encodeURIComponent(id)+'/download';
-    a.download='';
-  }else{
-    var ext=(fmt&&fmt!=='original')?fmt:(String(url||'').split('.').pop().split('?')[0]||'png');
-    a.href=url;
-    a.download='art-songforge.'+ext;
-    a.target='_blank';
-    a.rel='noopener noreferrer';
+var artPendingExchangeCb=null;
+
+function openArtExchangeConfirm(onConfirm){
+  if(!session.loggedIn){openAuthModal();return;}
+  if(getBalance()<1){
+    showToast('Недостаточно Нот — пополните в разделе «Пакеты»');
+    openCreditPurchaseModal();
+    return;
   }
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
+  var modal=document.getElementById('artExchangeConfirmModal');
+  if(!modal)return;
+  var rate=(artState.config&&artState.config.brushes_per_note)||20;
+  var rNum=document.getElementById('artExRateNum');
+  var rDesc=document.getElementById('artExRateDesc');
+  if(rNum)rNum.textContent=String(rate);
+  if(rDesc)rDesc.textContent=String(rate);
+  artPendingExchangeCb=typeof onConfirm==='function'?onConfirm:null;
+  modal.classList.remove('hidden');
+  var cancelBtn=document.getElementById('artExCancelBtn');
+  if(cancelBtn)cancelBtn.focus();
+}
+
+function closeArtExchangeConfirm(){
+  var modal=document.getElementById('artExchangeConfirmModal');
+  if(modal)modal.classList.add('hidden');
+  artPendingExchangeCb=null;
+}
+
+async function saveArtImageDownload(url,id,fmt,btn){
+  if(btn&&btn.dataset&&btn.dataset.dlBusy==='1')return;
+  var prevHtml=btn?btn.innerHTML:'';
+  if(btn){
+    if(btn.dataset)btn.dataset.dlBusy='1';
+    btn.disabled=true;
+    btn.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Скачиваем…';
+  }
+  showToast('Скачиваем картинку…');
+  try{
+    var dlUrl=id?('/api/images/'+encodeURIComponent(id)+'/download'):url;
+    var res=await fetch(dlUrl,id?fetchOpts:{});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    var blob=await res.blob();
+    var ct=String(blob.type||res.headers.get('content-type')||'').toLowerCase();
+    var ext=(fmt&&fmt!=='original')?String(fmt).toLowerCase():'png';
+    if(ct.indexOf('gif')!==-1)ext='gif';
+    else if(ct.indexOf('jpeg')!==-1||ct.indexOf('jpg')!==-1)ext='jpg';
+    else if(ct.indexOf('webp')!==-1)ext='webp';
+    else if(ct.indexOf('png')!==-1)ext='png';
+    var fname=(id?('songforge-'+String(id).slice(0,8)):'art-songforge')+'.'+ext;
+    saveBlobDownload(blob,fname);
+    showToast('Сохранено');
+  }catch(e){
+    showToast('Не удалось скачать — попробуйте ещё раз');
+  }finally{
+    if(btn){
+      if(btn.dataset)delete btn.dataset.dlBusy;
+      btn.disabled=false;
+      btn.innerHTML=prevHtml;
+    }
+  }
 }
 
 function tierIdFromItem(item){
   if(!item)return'standard_1k';
   if(item.output_format==='gif')return'animated_gif';
-  if(item.resolution==='2K')return'hd_2k';
   return'standard_1k';
 }
 
@@ -3346,7 +3459,7 @@ function renderArtSpotlight(item){
   var spotImg=document.getElementById('artSpotImg');
   if(spotImg)spotImg.addEventListener('click',function(){openArtLightbox(item);});
   var dlBtn=document.getElementById('artSpotlightDownloadBtn');
-  if(dlBtn)dlBtn.addEventListener('click',function(){saveArtImageDownload(item.image_url,item.id,item.output_format);});
+  if(dlBtn)dlBtn.addEventListener('click',function(){saveArtImageDownload(item.image_url,item.id,item.output_format,dlBtn);});
   var rmxBtn=document.getElementById('artSpotlightRemixBtn');
   if(rmxBtn)rmxBtn.addEventListener('click',function(){remixArtImage(item,{toGif:false});});
   var gifBtn=document.getElementById('artSpotlightGifBtn');
@@ -3398,7 +3511,7 @@ function openArtLightbox(item){
   if(promptEl)promptEl.textContent=item.user_prompt||'Без описания';
   if(actsEl){
     actsEl.innerHTML='<button type="button" id="artLbDlBtn" class="art-exchange-btn"><i class="fa-solid fa-download"></i> Скачать</button><button type="button" id="artLbRepeatBtn" class="art-exchange-btn"><i class="fa-solid fa-arrows-rotate"></i> Ещё вариант</button><button type="button" id="artLbRemixBtn" class="art-exchange-btn"><i class="fa-solid fa-pen-to-square"></i> Доработать</button>'+(item.output_format!=='gif'?'<button type="button" id="artLbGifBtn" class="art-exchange-btn"><i class="fa-solid fa-film"></i> Сделать GIF</button>':'')+'<button type="button" id="artLbDelBtn" class="art-work-action is-danger ml-auto py-2 px-3"><i class="fa-regular fa-trash-can"></i> Удалить</button>';
-    document.getElementById('artLbDlBtn').addEventListener('click',function(){saveArtImageDownload(item.image_url,item.id,item.output_format);});
+    document.getElementById('artLbDlBtn').addEventListener('click',function(){saveArtImageDownload(item.image_url,item.id,item.output_format,this);});
     document.getElementById('artLbRepeatBtn').addEventListener('click',function(){repeatArtImage(item);});
     document.getElementById('artLbRemixBtn').addEventListener('click',function(){remixArtImage(item,{toGif:false});});
     var lbGif=document.getElementById('artLbGifBtn');
@@ -3499,7 +3612,7 @@ function renderArtGallery(){
   grid.querySelectorAll('.art-work-dl').forEach(function(btn){
     btn.addEventListener('click',function(){
       var found=artState.items.find(function(x){return String(x.id)===String(btn.getAttribute('data-id'));});
-      if(found)saveArtImageDownload(found.image_url,found.id,found.output_format);
+      if(found)saveArtImageDownload(found.image_url,found.id,found.output_format,btn);
     });
   });
   grid.querySelectorAll('.art-work-remix').forEach(function(btn){
@@ -3593,7 +3706,8 @@ async function submitArtStudioForm(e){
 
   var promptEl=document.getElementById('artPromptInput');
   var promptVal=(promptEl?promptEl.value:'').trim();
-  if(promptVal.length<3&&!artState.templateId){
+  var coverReady=artState.kind==='song_cover'&&!!artState.generationId;
+  if(promptVal.length<3&&!artState.templateId&&!coverReady){
     if(promptEl)promptEl.setAttribute('aria-invalid','true');
     showArtError('Опишите идею изображения (минимум 3 символа) или выберите стиль вверху окна.',promptEl);
     return;
@@ -3610,30 +3724,30 @@ async function submitArtStudioForm(e){
   }
 
   var freeNow=isFreeCoverNow();
-  var tier=currentArtTierObj();
+  var tier=artState.kind==='song_cover'?{id:'standard_1k',brushes:2,is_gif:false}:currentArtTierObj();
   if(!freeNow&&getBrushes()<tier.brushes){
     if(getBalance()>=1){
-      artState.busy=true;
-      setArtGeneratingUI(true,'Обмениваем 1 ноту на кисти…','И сразу запускаем рисование.');
-      var exOk=await exchangeNotesForBrushes(1);
-      if(!exOk){
-        artState.busy=false;
-        setArtGeneratingUI(false);
-        return;
-      }
-    }else{
-      showToast('Пополните баланс на 1 Ноту — хватит на 20 Кистей');
-      openCreditPurchaseModal();
+      openArtExchangeConfirm(function(){executeArtGenerate();});
       return;
     }
+    showToast('Пополните баланс на 1 Ноту — хватит на 20 Кистей');
+    openCreditPurchaseModal();
+    return;
   }
+  await executeArtGenerate();
+}
 
+async function executeArtGenerate(){
+  if(artState.busy)return;
+  var promptEl=document.getElementById('artPromptInput');
+  var promptVal=(promptEl?promptEl.value:'').trim();
+  var tier=currentArtTierObj();
   var fmtVal=tier.is_gif?'gif':(artState.outputFormat||'original');
   var fd=new FormData();
   fd.append('prompt',promptVal);
   fd.append('kind',artState.kind);
-  fd.append('tier_id',tier.id);
-  fd.append('aspect_ratio',artState.aspectRatio);
+  fd.append('tier_id',artState.kind==='song_cover'?'standard_1k':tier.id);
+  fd.append('aspect_ratio',artState.kind==='song_cover'?'1:1':artState.aspectRatio);
   fd.append('output_format',fmtVal);
   fd.append('template_id',artState.templateId||'');
   fd.append('card_text',(document.getElementById('artCardTextInput')||{}).value||'');
@@ -3737,16 +3851,11 @@ function initArtStudio(){
     artState.templateId=styleSel.value||'';
     var all=(artState.config&&artState.config.templates)||[];
     var tpl=all.find(function(x){return x.id===artState.templateId;});
-    if(tpl&&tpl.default_aspect){
+    if(tpl&&tpl.default_aspect&&artState.kind!=='song_cover'){
       artState.aspectRatio=tpl.default_aspect;
       renderArtAspectSelect();
     }
-    var pEl=document.getElementById('artPromptInput');
-    if(tpl&&pEl&&tpl.example_prompt){
-      pEl.placeholder='Например: '+tpl.example_prompt;
-    }else if(pEl){
-      pEl.placeholder='Опишите своими словами, что нарисовать…';
-    }
+    syncArtPromptPlaceholder();
     clearArtFieldInvalid();
     saveArtDraft();
   });
@@ -3839,8 +3948,24 @@ function initArtStudio(){
 
   var exStudio=document.getElementById('artExchangeOneBtn');
   var exProf=document.getElementById('profileExchangeBtn');
-  if(exStudio)exStudio.addEventListener('click',function(){exchangeNotesForBrushes(1);});
-  if(exProf)exProf.addEventListener('click',function(){exchangeNotesForBrushes(1);});
+  if(exStudio)exStudio.addEventListener('click',function(){openArtExchangeConfirm();});
+  if(exProf)exProf.addEventListener('click',function(){openArtExchangeConfirm();});
+
+  var exModal=document.getElementById('artExchangeConfirmModal');
+  var exClose=document.getElementById('artExCloseBtn');
+  var exCancel=document.getElementById('artExCancelBtn');
+  var exConfirm=document.getElementById('artExConfirmBtn');
+  if(exClose)exClose.addEventListener('click',closeArtExchangeConfirm);
+  if(exCancel)exCancel.addEventListener('click',closeArtExchangeConfirm);
+  if(exModal)exModal.addEventListener('click',function(e){if(e.target===exModal)closeArtExchangeConfirm();});
+  if(exConfirm)exConfirm.addEventListener('click',async function(){
+    var cb=artPendingExchangeCb;
+    exConfirm.disabled=true;
+    var ok=await exchangeNotesForBrushes(1);
+    exConfirm.disabled=false;
+    closeArtExchangeConfirm();
+    if(ok&&typeof cb==='function')cb();
+  });
 
   var refreshBtn=document.getElementById('artRefreshGalleryBtn');
   if(refreshBtn)refreshBtn.addEventListener('click',function(){fetchArtGallery();});
@@ -3849,7 +3974,12 @@ function initArtStudio(){
   var lbModal=document.getElementById('artLightboxModal');
   if(lbClose)lbClose.addEventListener('click',closeArtLightbox);
   if(lbModal)lbModal.addEventListener('click',function(e){if(e.target===lbModal)closeArtLightbox();});
-  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&artState.lightboxId)closeArtLightbox();});
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'){
+      if(exModal&&!exModal.classList.contains('hidden')){closeArtExchangeConfirm();return;}
+      if(artState.lightboxId)closeArtLightbox();
+    }
+  });
 
   var form=document.getElementById('artStudioForm');
   if(form)form.addEventListener('submit',submitArtStudioForm);

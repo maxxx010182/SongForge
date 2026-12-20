@@ -160,12 +160,11 @@ def test_config_has_no_4k_and_correct_tiers():
     data = resp.json()
     assert data["brushes_per_note"] == 20
     tier_ids = [t["id"] for t in data["tiers"]]
-    assert tier_ids == ["standard_1k", "animated_gif", "hd_2k"]
-    assert all("4K" not in t["resolution"] for t in data["tiers"])
+    assert tier_ids == ["standard_1k", "animated_gif"]
+    assert all("4K" not in t["resolution"] and "2K" not in t["resolution"] for t in data["tiers"])
     assert {t["id"]: t["brushes"] for t in data["tiers"]} == {
         "standard_1k": 2,
-        "animated_gif": 3,
-        "hd_2k": 4,
+        "animated_gif": 4,
     }
     assert len(data["templates"]) >= 10
 
@@ -325,7 +324,7 @@ def test_async_gif_and_reference_152fz_cleanup():
         assert no_consent.status_code == 400
         assert _balances(user_id) == (0, 5)
 
-        # С согласием: списывает 3 кисти, грузит референс, создаёт задачу, при опросе сохраняет GIF и удаляет файл из СОЮЗ
+        # С согласием: списывает 4 кисти, грузит референс, создаёт задачу, при опросе сохраняет GIF и удаляет файл из СОЮЗ
         ok_resp = client.post(
             "/api/images/generate",
             data={
@@ -341,7 +340,7 @@ def test_async_gif_and_reference_152fz_cleanup():
         )
         assert ok_resp.status_code == 200
         created = ok_resp.json()
-        assert created["brushes"] == 2
+        assert created["brushes"] == 1
         assert created["image"]["status"] == "drawing"
         assert fake_souz.created_calls[0]["model"] == "gpt-image-2.6"
         assert fake_souz.created_calls[0]["output_format"] == "gif"
@@ -374,10 +373,10 @@ def test_failed_job_refunds_brushes_and_free_cover():
     studio_images._director = FakeDirector()
 
     try:
-        # 1. Сбой 2K генерации — кисти должны вернуться полностью
+        # 1. Сбой GIF генерации — кисти должны вернуться полностью (4 -> 0 -> 4)
         r1 = client.post(
             "/api/images/generate",
-            data={"kind": "general", "tier_id": "hd_2k", "prompt": "Космонавт с гитарой"},
+            data={"kind": "general", "tier_id": "animated_gif", "prompt": "Космонавт с гитарой"},
             cookies={AuthService.COOKIE_NAME: token},
         )
         assert r1.status_code == 200
@@ -575,20 +574,20 @@ def test_download_endpoint_settle_pending_rescue_and_web_cover(monkeypatch):
         studio_images._download_result = fake_dl
         studio_images._store_result = fake_store
 
-        # Запускаем GIF-обложку (списывается 3 кисти: 10 -> 7)
+        # Запускаем GIF-открытку (списывается 4 кисти: 10 -> 6)
         gen = client.post(
             "/api/images/generate",
             data={
-                "kind": "song_cover",
+                "kind": "gift_card",
                 "tier_id": "animated_gif",
-                "generation_id": gen_id,
+                "aspect_ratio": "3:4",
                 "prompt": "Снежинки кружатся у окна",
             },
             cookies={AuthService.COOKIE_NAME: token},
         )
         assert gen.status_code == 200
         img_id = gen.json()["image"]["id"]
-        assert _balances(user_id) == (1, 7)
+        assert _balances(user_id) == (1, 6)
 
         # Искусственно состарим задачу до 15 минут (старше JOB_TIMEOUT_SEC),
         # но так как СОЮЗ отвечает completed — фоновый settle_pending должен СПАСТИ её, а не рефандить!
@@ -600,16 +599,45 @@ def test_download_endpoint_settle_pending_rescue_and_web_cover(monkeypatch):
 
         settled = studio_images.settle_pending(limit=10)
         assert settled >= 1
-        assert _balances(user_id) == (1, 7)
+        assert _balances(user_id) == (1, 6)
 
         status_resp = client.get(f"/api/images/{img_id}", cookies={AuthService.COOKIE_NAME: token})
         item = status_resp.json()["image"]
         assert item["status"] == "ready"
         assert item["image_url"].endswith(".gif")
-        # Для GIF должна сохраняться компактная JPEG-обложка в preview_url и на треке
+        # Для GIF должна сохраняться компактная JPEG-обложка в preview_url
         assert item["preview_url"].endswith("_web.jpg")
 
-        # Мокаем requests.get для /download и проверяем заголовок Content-Disposition
+        # Привязываем готовую GIF к песне — превью остаётся компактным _web.jpg
+        apply_resp = client.post(
+            f"/api/images/{img_id}/apply-cover",
+            json={"generation_id": gen_id},
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        assert apply_resp.status_code == 200
+
+        # Бесплатная обложка для песни работает с пустым промптом и принудительно ставит 1:1 + standard_1k
+        cover_resp = client.post(
+            "/api/images/generate",
+            data={
+                "kind": "song_cover",
+                "tier_id": "animated_gif",
+                "aspect_ratio": "9:16",
+                "generation_id": gen_id,
+                "prompt": "",
+            },
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        assert cover_resp.status_code == 200
+        cover_item = cover_resp.json()["image"]
+        assert cover_item["aspect_ratio"] == "1:1"
+        assert cover_item["output_format"] != "gif"
+        assert studio_images._souz.created_calls[-1]["model"] == "gpt-image-2.5"
+        assert _balances(user_id) == (1, 6)
+
+        # Мокаем requests.get для /download и проверяем локальный кэш: второй запрос НЕ ходит в сеть!
+        dl_calls = {"count": 0}
+
         class FakeResp:
             status_code = 200
             content = real_gif
@@ -617,12 +645,32 @@ def test_download_endpoint_settle_pending_rescue_and_web_cover(monkeypatch):
             def raise_for_status(self):
                 return None
 
-        monkeypatch.setattr("backend.services.studio_image_service.requests.get", lambda *a, **k: FakeResp())
+        def counted_get(*a, **k):
+            dl_calls["count"] += 1
+            return FakeResp()
+
+        monkeypatch.setattr("backend.services.studio_image_service.requests.get", counted_get)
 
         dl = client.get(f"/api/images/{img_id}/download", cookies={AuthService.COOKIE_NAME: token})
         assert dl.status_code == 200
         assert "attachment;" in dl.headers.get("content-disposition", "")
         assert dl.content == real_gif
+        # _complete_from_job прогрел локальный кэш, поэтому первое скачивание вообще без похода в сеть!
+        assert dl_calls["count"] == 0
+
+        # Если кэш сбросить — один раз сходит в S3 и заново закэширует для последующих запросов
+        from backend.services import studio_image_service as _sis
+
+        _sis._drop_dl_cache(img_id)
+        dl_miss = client.get(f"/api/images/{img_id}/download", cookies={AuthService.COOKIE_NAME: token})
+        assert dl_miss.status_code == 200
+        assert dl_miss.content == real_gif
+        assert dl_calls["count"] == 1
+
+        dl_cached = client.get(f"/api/images/{img_id}/download", cookies={AuthService.COOKIE_NAME: token})
+        assert dl_cached.status_code == 200
+        assert dl_cached.content == real_gif
+        assert dl_calls["count"] == 1
 
         # Чужой пользователь не может скачать чужую картинку
         dl_other = client.get(f"/api/images/{img_id}/download", cookies={AuthService.COOKIE_NAME: other_token})
