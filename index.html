@@ -563,10 +563,16 @@
         .sf-holiday-bg{display:none;position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,rgba(7,12,20,.16) 0%,rgba(7,12,20,.46) 55%,rgba(6,10,16,.84) 100%),url('/assets/ny-bg.webp') center top/cover no-repeat}
         html[data-holiday="newyear"] .sf-holiday-bg{display:block}
         html[data-holiday="newyear"] .glass-panel{background:rgba(10,15,24,.60);border-color:rgba(250,204,21,.16)}
-        .sf-snow-layer{display:none;position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+        .sf-snow-layer{display:none;position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:12;-webkit-transform:translateZ(0);transform:translateZ(0)}
         html[data-holiday="newyear"] .sf-snow-layer{display:block}
-        .sf-flake{position:absolute;top:-28px;left:var(--x,50%);width:var(--s,16px);height:var(--s,16px);opacity:var(--o,.48);background-repeat:no-repeat;background-position:center;background-size:contain;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f8fafc' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07M9.5 4.2L12 6.8l2.5-2.6M9.5 19.8L12 17.2l2.5 2.6M4.2 9.5L6.8 12l-2.6 2.5M19.8 9.5L17.2 12l2.6 2.5'/%3E%3C/svg%3E");filter:drop-shadow(0 0 4px rgba(254,240,138,.45));will-change:transform;animation:sf-snow-fall var(--d,16s) linear var(--delay,0s) infinite}
-        .sf-flake:nth-child(even){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fef3c7' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M12 2v20M3.34 7l17.32 10M20.66 7L3.34 17M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5M5.2 6.5l1.6 3.1-3.4.3M18.8 17.5l-1.6-3.1 3.4-.3M18.8 6.5l-1.6 3.1 3.4.3M5.2 17.5l1.6-3.1-3.4-.3'/%3E%3C/svg%3E")}
+        .sf-flake{position:absolute;top:-28px;left:var(--x,50%);width:var(--s,16px);height:var(--s,16px);opacity:var(--o,.5);color:#f8fafc;pointer-events:none;-webkit-animation:sf-snow-fall var(--d,16s) linear var(--delay,0s) infinite;animation:sf-snow-fall var(--d,16s) linear var(--delay,0s) infinite}
+        .sf-flake:nth-child(even){color:#fef3c7}
+        .sf-flake svg{width:100%;height:100%;display:block}
+        @-webkit-keyframes sf-snow-fall{
+            0%{-webkit-transform:translate3d(0,-32px,0) rotate(0deg)}
+            50%{-webkit-transform:translate3d(var(--drift,22px),52vh,0) rotate(180deg)}
+            100%{-webkit-transform:translate3d(calc(var(--drift,22px) * -0.45),108vh,0) rotate(360deg)}
+        }
         @keyframes sf-snow-fall{
             0%{transform:translate3d(0,-32px,0) rotate(0deg)}
             50%{transform:translate3d(var(--drift,22px),52vh,0) rotate(180deg)}
@@ -577,12 +583,12 @@
         @keyframes sf-garland-twinkle{0%,100%{opacity:.82;filter:brightness(.95)}50%{opacity:1;filter:brightness(1.18)}}
         html[data-holiday="newyear"] #headerBrand::after{content:"✦";font-size:.82rem;color:#fde047;margin-left:.28rem;vertical-align:super;text-shadow:0 0 12px rgba(250,204,21,.85);pointer-events:none}
         html[data-holiday="newyear"] #mainHero{border-color:rgba(250,204,21,.28)!important;background:linear-gradient(135deg,rgba(16,44,36,.34),rgba(12,20,38,.52) 55%,rgba(52,14,24,.28)),radial-gradient(ellipse at 85% 15%,rgba(250,204,21,.16),transparent 58%);box-shadow:0 16px 48px rgba(0,0,0,.42),inset 0 1px 0 rgba(254,240,138,.18)}
-        html[data-holiday="newyear"] #mainHero::before{content:"";position:absolute;top:-2px;right:-2px;width:240px;height:150px;pointer-events:none;opacity:.85;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='150' viewBox='0 0 240 150'%3E%3Cpath d='M130 0 C165 18 195 28 240 24 L240 0 Z' fill='rgba(16,66,48,0.45)'/%3E%3Cg stroke='rgba(34,139,94,0.48)' stroke-width='1.3' stroke-linecap='round' fill='none'%3E%3Cpath d='M154 6l12 18M170 5l9 22M188 7l5 25M206 10l-4 26M222 14l-12 24'/%3E%3C/g%3E%3Cg%3E%3Cline x1='196' y1='18' x2='196' y2='42' stroke='rgba(253,224,71,0.55)' stroke-width='1'/%3E%3Ccircle cx='196' cy='51' r='10' fill='%23dc2626' opacity='.88'/%3E%3Ccircle cx='193' cy='48' r='2.8' fill='%23fecaca' opacity='.7'/%3E%3Cline x1='164' y1='12' x2='164' y2='30' stroke='rgba(253,224,71,0.5)' stroke-width='1'/%3E%3Ccircle cx='164' cy='37' r='7.5' fill='%23eab308' opacity='.9'/%3E%3Ccircle cx='162' cy='35' r='2.2' fill='%23fef9c3' opacity='.75'/%3E%3C/g%3E%3Cg fill='none' stroke='rgba(254,240,138,0.48)' stroke-width='1.1' stroke-linecap='round'%3E%3Cpath d='M132 32v14M125 39h14M127 34l10 10M137 34l-10 10'/%3E%3Ccircle cx='222' cy='56' r='2' fill='%23fde047' stroke='none' opacity='.75'/%3E%3Ccircle cx='144' cy='62' r='1.5' fill='%23fef08a' stroke='none' opacity='.6'/%3E%3C/g%3E%3C/svg%3E");background-repeat:no-repeat;background-position:top right}
+        html[data-holiday="newyear"] #mainHero::before{content:"";position:absolute;top:-2px;right:-2px;width:240px;height:140px;pointer-events:none;opacity:.85;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='140' viewBox='0 0 240 140'%3E%3Cpath d='M92 0 C138 18 185 26 240 20 L240 0 Z' fill='rgba(16,66,48,0.45)'/%3E%3Cg stroke='rgba(34,139,94,0.48)' stroke-width='1.3' stroke-linecap='round' fill='none'%3E%3Cpath d='M114 6l12 18M132 5l9 22M152 7l5 25M172 10l-4 24M194 12l-10 22'/%3E%3C/g%3E%3Cg%3E%3Cline x1='154' y1='14' x2='154' y2='36' stroke='rgba(253,224,71,0.58)' stroke-width='1'/%3E%3Ccircle cx='154' cy='45' r='9.5' fill='%23dc2626' opacity='.88'/%3E%3Ccircle cx='151' cy='42' r='2.6' fill='%23fecaca' opacity='.72'/%3E%3Cline x1='122' y1='10' x2='122' y2='27' stroke='rgba(253,224,71,0.52)' stroke-width='1'/%3E%3Ccircle cx='122' cy='34' r='7.2' fill='%23eab308' opacity='.9'/%3E%3Ccircle cx='120' cy='32' r='2' fill='%23fef9c3' opacity='.75'/%3E%3C/g%3E%3Cg fill='none' stroke='rgba(254,240,138,0.48)' stroke-width='1.1' stroke-linecap='round'%3E%3Cpath d='M92 28v14M85 35h14M87 30l10 10M97 30l-10 10'/%3E%3Ccircle cx='178' cy='28' r='1.8' fill='%23fde047' stroke='none' opacity='.75'/%3E%3Ccircle cx='104' cy='56' r='1.4' fill='%23fef08a' stroke='none' opacity='.6'/%3E%3C/g%3E%3C/svg%3E");background-repeat:no-repeat;background-position:top right}
         @media(max-width:767px){
-            html[data-holiday="newyear"] #mainHero::before{width:170px;height:110px;opacity:.65}
+            html[data-holiday="newyear"] #mainHero::before{width:190px;height:110px;opacity:.72}
         }
         @media(prefers-reduced-motion:reduce){
-            .sf-snow-layer{display:none!important}
+            .sf-flake{-webkit-animation:none;animation:none;top:var(--ry,18%)}
             html[data-holiday="newyear"] header.site-header::after{animation:none}
         }
     </style>
@@ -867,7 +873,7 @@
             <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-base sm:text-lg font-title font-bold text-white"><i class="fa-solid fa-paintbrush text-yellow-400 mr-1.5"></i>Арт-студия</span>
-                    <span id="artSongFreeChip" class="art-free-badge hidden"><i class="fa-solid fa-gift"></i> Подарок: первая обложка к песне бесплатно</span>
+                    <span id="artSongFreeChip" class="art-free-badge hidden"><i class="fa-solid fa-gift"></i> Бесплатная обложка для этой песни</span>
                 </div>
                 <p class="text-xs text-zinc-400 mt-0.5">Картинки, открытки с текстом, обложки к песням и живые GIF по описанию или фото</p>
             </div>
@@ -1960,17 +1966,19 @@ function applyHolidayTheme(mode){
     var layer=document.getElementById('sfSnowLayer');
     if(layer&&!layer.childElementCount){
       var flakes=[
-        {x:5,s:16,d:16,delay:-4,o:.44,drift:22},{x:12,s:22,d:19,delay:-11,o:.52,drift:-26},
-        {x:19,s:13,d:14,delay:-2,o:.38,drift:18},{x:27,s:18,d:17,delay:-9,o:.46,drift:-20},
-        {x:35,s:14,d:15,delay:-6,o:.34,drift:24},{x:44,s:20,d:20,delay:-14,o:.48,drift:-26},
-        {x:53,s:15,d:16,delay:-7,o:.36,drift:20},{x:62,s:18,d:18,delay:-3,o:.44,drift:-18},
-        {x:70,s:13,d:13,delay:-10,o:.38,drift:22},{x:78,s:21,d:19,delay:-13,o:.5,drift:-24},
-        {x:85,s:16,d:15,delay:-5,o:.44,drift:16},{x:92,s:14,d:14,delay:-8,o:.4,drift:-18},
-        {x:16,s:14,d:21,delay:-15,o:.32,drift:16},{x:67,s:15,d:20,delay:-12,o:.34,drift:-20},
-        {x:88,s:19,d:18,delay:-16,o:.45,drift:-22},{x:41,s:13,d:17,delay:-1,o:.32,drift:18}
+        {x:5,s:16,d:16,delay:-4,o:.46,drift:22,ry:14},{x:12,s:22,d:19,delay:-11,o:.54,drift:-26,ry:38},
+        {x:19,s:13,d:14,delay:-2,o:.4,drift:18,ry:66},{x:27,s:18,d:17,delay:-9,o:.48,drift:-20,ry:22},
+        {x:35,s:14,d:15,delay:-6,o:.38,drift:24,ry:52},{x:44,s:20,d:20,delay:-14,o:.5,drift:-26,ry:80},
+        {x:53,s:15,d:16,delay:-7,o:.4,drift:20,ry:18},{x:62,s:18,d:18,delay:-3,o:.46,drift:-18,ry:44},
+        {x:70,s:13,d:13,delay:-10,o:.4,drift:22,ry:72},{x:78,s:21,d:19,delay:-13,o:.52,drift:-24,ry:30},
+        {x:85,s:16,d:15,delay:-5,o:.46,drift:16,ry:58},{x:92,s:14,d:14,delay:-8,o:.42,drift:-18,ry:12},
+        {x:16,s:14,d:21,delay:-15,o:.36,drift:16,ry:86},{x:67,s:15,d:20,delay:-12,o:.38,drift:-20,ry:28},
+        {x:88,s:19,d:18,delay:-16,o:.48,drift:-22,ry:76},{x:41,s:13,d:17,delay:-1,o:.36,drift:18,ry:40}
       ];
-      layer.innerHTML=flakes.map(function(f){
-        return'<span class="sf-flake" style="--x:'+f.x+'%;--s:'+f.s+'px;--d:'+f.d+'s;--delay:'+f.delay+'s;--o:'+f.o+';--drift:'+f.drift+'px"></span>';
+      var svgA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07M9.5 4.2L12 6.8l2.5-2.6M9.5 19.8L12 17.2l2.5 2.6M4.2 9.5L6.8 12l-2.6 2.5M19.8 9.5L17.2 12l2.6 2.5"/></svg>';
+      var svgB='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 2v20M3.34 7l17.32 10M20.66 7L3.34 17M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5M5.2 6.5l1.6 3.1-3.4.3M18.8 17.5l-1.6-3.1 3.4-.3M18.8 6.5l-1.6 3.1 3.4.3M5.2 17.5l1.6-3.1-3.4-.3"/></svg>';
+      layer.innerHTML=flakes.map(function(f,idx){
+        return'<span class="sf-flake" style="--x:'+f.x+'%;--s:'+f.s+'px;--d:'+f.d+'s;--delay:'+f.delay+'s;--o:'+f.o+';--drift:'+f.drift+'px;--ry:'+f.ry+'%">'+(idx%2===0?svgA:svgB)+'</span>';
       }).join('');
     }
   }else{
@@ -3011,14 +3019,14 @@ function updateArtSubmitLabel(){
   if(badgeWrap){
     if(artState.kind==='song_cover'&&artState.generationId){
       badgeWrap.textContent=artState.freeCoverEligible
-        ?'Первая обложка для этой песни — бесплатно (подарок к треку). Можно не заполнять описание — студия придумает сама.'
-        :'Бесплатная обложка для этой песни уже создана — новая стоит 2 кисти.';
+        ?'Подарок: для каждой купленной песни — 1 бесплатная обложка. Можно не писать текст — студия придумает по песне.'
+        :'Бесплатная обложка для этой песни уже создана — следующая стоит 2 кисти.';
     }else if(artState.kind==='song_cover'){
-      badgeWrap.textContent='Выберите выкупленную песню сверху — первая обложка для неё бесплатна.';
+      badgeWrap.textContent='К каждой выкупленной песне мы дарим 1 бесплатную обложку (следующие — по 2 кисти).';
     }else{
       badgeWrap.textContent=artState.enhance
-        ?'AI-помощник включён: можно описать в 2–3 словах, свет и композицию он достроит сам.'
-        :'Режим точного текста: запрос передаётся модели напрямую без авто-дополнений.';
+        ?'AI-помощник включён: можно описать идею в 2–3 словах, свет и детали он додумает сам.'
+        :'Точный текст: запрос уйдёт нейросети без доработки AI — удобно, если у вас уже готов точный промпт.';
     }
   }
   updateArtPillBadges();
@@ -3115,7 +3123,7 @@ function renderArtSongsSelect(){
   }
   sel.innerHTML=songs.map(function(s){
     var selAttr=(String(s.generationId)===String(artState.generationId))?' selected':'';
-    var freeMark=(artState.songFreeMap[String(s.generationId)]===true)?' (обложка бесплатно)':'';
+    var freeMark=(artState.songFreeMap[String(s.generationId)]===true)?' (1 обложка в подарок)':'';
     return'<option value="'+escHtml(s.generationId)+'"'+selAttr+'>🎵 '+escHtml(s.title)+freeMark+'</option>';
   }).join('');
   sel.value=artState.generationId;
