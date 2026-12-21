@@ -125,10 +125,12 @@ def test_holiday_ui_and_art_polish_present():
 
     # Новогодний слой, снег и идеи во «Вдохновении»
     assert 'id="sfSnowLayer"' in index_html
+    assert "/assets/ny-bg.webp" in index_html
     assert "applyHolidayTheme" in index_html
     assert "holidayIdeas" in index_html
     assert 'data-holiday="newyear"' in index_html
     assert 'name="holidayThemeMode"' in admin_html
+    assert client.get("/assets/ny-bg.webp").status_code == 200
 
     # Две правки Арт-студии применены
     assert "artCoverFixedTag" not in index_html
