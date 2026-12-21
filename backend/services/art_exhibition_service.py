@@ -7,6 +7,7 @@ import io
 import json
 import logging
 import re
+import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -526,6 +527,36 @@ def _save_webp_bytes(raw: bytes, dest_path: Path, *, max_side: int = 840) -> Non
         rgb.save(dest_path, format="WEBP", quality=86, method=6)
 
 
+def _generate_souz_image_bytes(souz: Any, *, prompt: str, aspect_ratio: str) -> bytes:
+    """Синхронно или с коротким поллингом получить байты изображения от СОЮЗ."""
+    job = souz.create_image_job(
+        model="gpt-image-2.5",
+        prompt=prompt,
+        aspect_ratio=aspect_ratio,
+        resolution="1K",
+        output_format="original",
+        async_mode=False,
+    )
+    url = str(job.get("url") or "").strip()
+    if not url and job.get("job_id") and job.get("status") not in ("failed", "canceled"):
+        deadline = time.monotonic() + 120.0
+        while time.monotonic() < deadline:
+            time.sleep(2.5)
+            polled = souz.get_job(str(job["job_id"]))
+            url = str(polled.get("url") or "").strip()
+            if url:
+                break
+            if polled.get("status") in ("failed", "canceled"):
+                raise RuntimeError(
+                    str(polled.get("error_message") or polled.get("status"))
+                )
+    if not url:
+        raise RuntimeError(f"empty url status={job.get('status')}")
+    resp = requests.get(url, timeout=60)
+    resp.raise_for_status()
+    return resp.content or b""
+
+
 class ArtExhibitionService:
     def ensure_seeded(self) -> None:
         ex_dir = _exhibition_dir()
@@ -648,21 +679,12 @@ class ArtExhibitionService:
                 skipped.append(slug)
                 continue
             try:
-                job = souz.create_image_job(
-                    model="gpt-image-2.5",
+                raw = _generate_souz_image_bytes(
+                    souz,
                     prompt=spec["souz_prompt"],
                     aspect_ratio=spec["aspect_ratio"],
-                    resolution="1K",
-                    output_format="original",
-                    async_mode=False,
-                    timeout=180,
                 )
-                url = str(job.get("url") or "").strip()
-                if not url:
-                    raise RuntimeError(f"empty url status={job.get('status')}")
-                resp = requests.get(url, timeout=60)
-                resp.raise_for_status()
-                _save_webp_bytes(resp.content, dest)
+                _save_webp_bytes(raw, dest)
                 generated.append(slug)
             except Exception as exc:
                 errors.append(f"{slug}: {exc}")
@@ -1088,21 +1110,11 @@ class ArtExhibitionService:
             if clean_card:
                 full_prompt += f". Crisp legible Russian Cyrillic text on card: «{clean_card}»"
             try:
-                job = souz.create_image_job(
-                    model="gpt-image-2.5",
+                raw = _generate_souz_image_bytes(
+                    souz,
                     prompt=full_prompt or clean_title,
                     aspect_ratio=clean_aspect,
-                    resolution="1K",
-                    output_format="original",
-                    async_mode=False,
-                    timeout=180,
                 )
-                url = str(job.get("url") or "").strip()
-                if not url:
-                    raise RuntimeError("Пустой URL от СОЮЗ")
-                r = requests.get(url, timeout=60)
-                r.raise_for_status()
-                raw = r.content or b""
             except Exception as exc:
                 raise ExhibitionError(502, f"Ошибка генерации СОЮЗ: {exc}") from exc
         else:

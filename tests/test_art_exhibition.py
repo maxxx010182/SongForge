@@ -304,6 +304,60 @@ def test_exhibition_admin_edit_likes_and_create(tmp_path, monkeypatch):
     )
 
 
+def test_seed_masterpieces_via_souz_uses_valid_signature(tmp_path, monkeypatch):
+    from backend.services import souz_image_client
+
+    monkeypatch.setattr(art_exhibition_service, "UPLOADS_DIR", tmp_path / "uploads")
+    calls: list[dict] = []
+
+    class StrictFakeSouz:
+        def configured(self) -> bool:
+            return True
+
+        def create_image_job(
+            self,
+            *,
+            model: str,
+            prompt: str,
+            aspect_ratio: str = "1:1",
+            resolution: str = "1K",
+            output_format: str = "original",
+            references: list[str] | None = None,
+            idempotency_key: str = "",
+            async_mode: bool = True,
+        ) -> dict:
+            calls.append({"model": model, "aspect_ratio": aspect_ratio, "async_mode": async_mode})
+            return {"job_id": "j1", "status": "completed", "url": "https://cdn.example.test/art.png"}
+
+        def get_job(self, job_id: str) -> dict:
+            return {"job_id": job_id, "status": "completed", "url": "https://cdn.example.test/art.png"}
+
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), (10, 120, 200)).save(buf, format="PNG")
+    png_bytes = buf.getvalue()
+
+    class _Resp:
+        content = png_bytes
+
+        def raise_for_status(self) -> None:
+            return None
+
+    monkeypatch.setattr(souz_image_client, "SouzImageClient", StrictFakeSouz)
+    monkeypatch.setattr(art_exhibition_service.requests, "get", lambda *a, **kw: _Resp())
+
+    svc = art_exhibition_service.ArtExhibitionService()
+    res = svc.seed_masterpieces_via_souz()
+    assert res["errors"] == []
+    assert len(res["generated"]) == 10
+    assert len(calls) == 10
+    assert all(c["async_mode"] is False for c in calls)
+
+    # Второй запуск без overwrite пропускает уже готовые
+    res2 = svc.seed_masterpieces_via_souz()
+    assert len(res2["skipped"]) == 10
+    assert res2["generated"] == []
+
+
 def test_exhibition_3x3_6tabs_and_admin_ui():
     root = Path(__file__).resolve().parent.parent
     html = (root / "index.html").read_text(encoding="utf-8")
