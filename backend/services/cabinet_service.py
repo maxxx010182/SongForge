@@ -569,6 +569,15 @@ class CabinetService:
         for i in range(2):
             if not urls[i]:
                 continue
+            existing = conn.execute(
+                """
+                SELECT id FROM user_library
+                WHERE generation_id = ? AND UPPER(variant) = ?
+                """,
+                (gen["id"], labels[i]),
+            ).fetchone()
+            if existing:
+                continue
             lib_id = str(uuid.uuid4())
             conn.execute(
                 """
@@ -656,51 +665,60 @@ class CabinetService:
             ).fetchone()
         return int(row["c"]) if row else 0
 
-    def sync_library_audio_from_generation(self, generation_id: str) -> bool:
-        """Обновить MP3 в фонотеке, если повторная генерация на том же production_id."""
+    def _sync_library_in_conn(self, conn, generation_id: str) -> bool:
         from backend.services.storage_service import cover_keep_params, cover_keep_sql
 
         keep_image = cover_keep_sql("image_url")
-        with get_connection() as conn:
-            gen = conn.execute(
-                "SELECT * FROM generations WHERE id = ?",
-                (generation_id,),
-            ).fetchone()
-            if not gen or gen["status"] != "success":
-                return False
-            if self.library_entry_count(generation_id) == 0:
-                return False
-            updated = False
-            pairs = [
-                ("A", gen["music_url_a"], gen["image_url_a"], gen["duration_a"]),
-                ("B", gen["music_url_b"], gen["image_url_b"], gen["duration_b"]),
-            ]
-            for variant, url, image, duration in pairs:
-                if not url:
-                    continue
-                cur = conn.execute(
-                    f"""
-                    UPDATE user_library
-                    SET audio_url = ?,
-                        image_url = {keep_image},
-                        duration = ?
-                    WHERE generation_id = ? AND variant = ?
-                    """,
-                    (
-                        url,
-                        *cover_keep_params(image),
-                        duration,
-                        generation_id,
-                        variant,
-                    ),
-                )
-                if cur.rowcount:
-                    updated = True
+        gen = conn.execute(
+            "SELECT * FROM generations WHERE id = ?",
+            (generation_id,),
+        ).fetchone()
+        if not gen or gen["status"] != "success":
+            return False
+        count_row = conn.execute(
+            "SELECT COUNT(*) AS c FROM user_library WHERE generation_id = ?",
+            (generation_id,),
+        ).fetchone()
+        if not count_row or int(count_row["c"] or 0) == 0:
+            return False
+        updated = False
+        pairs = [
+            ("A", gen["music_url_a"], gen["image_url_a"], gen["duration_a"]),
+            ("B", gen["music_url_b"], gen["image_url_b"], gen["duration_b"]),
+        ]
+        for variant, url, image, duration in pairs:
+            if not url:
+                continue
+            cur = conn.execute(
+                f"""
+                UPDATE user_library
+                SET audio_url = ?,
+                    image_url = {keep_image},
+                    duration = ?
+                WHERE generation_id = ? AND variant = ?
+                """,
+                (
+                    url,
+                    *cover_keep_params(image),
+                    duration,
+                    generation_id,
+                    variant,
+                ),
+            )
+            if cur.rowcount:
+                updated = True
         return updated
+
+    def sync_library_audio_from_generation(self, generation_id: str) -> bool:
+        """Обновить MP3 в фонотеке, если повторная генерация на том же production_id."""
+        with get_connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            return self._sync_library_in_conn(conn, generation_id)
 
     def ensure_library_from_generation(self, generation_id: str) -> bool:
         """Дописать фонотеку, если success и URL есть, а user_library пуст."""
         with get_connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
             gen = conn.execute(
                 "SELECT * FROM generations WHERE id = ?",
                 (generation_id,),
@@ -709,7 +727,11 @@ class CabinetService:
                 return False
             if not (gen["music_url_a"] or gen["music_url_b"]):
                 return False
-            if self.library_entry_count(generation_id) > 0:
+            count_row = conn.execute(
+                "SELECT COUNT(*) AS c FROM user_library WHERE generation_id = ?",
+                (generation_id,),
+            ).fetchone()
+            if count_row and int(count_row["c"] or 0) > 0:
                 return False
             self._save_generation_to_library(conn, gen=gen, user_id=gen["user_id"])
             if gen["note_charged"] or gen["purchased"]:
@@ -720,8 +742,9 @@ class CabinetService:
         return True
 
     def complete_prepaid_generation(self, generation_id: str) -> bool:
-        """После успешной музыки: нота уже списана при старте — кладём в фонотеку."""
+        """После успешной музыки: нота уже списана при старте — кладём в фонотеку атомарно (без дублей при гонке)."""
         with get_connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
             gen = conn.execute(
                 "SELECT * FROM generations WHERE id = ?",
                 (generation_id,),
@@ -730,8 +753,12 @@ class CabinetService:
                 return False
             if gen["status"] != "success":
                 return False
-            if self.library_entry_count(generation_id) > 0:
-                return self.sync_library_audio_from_generation(generation_id)
+            count_row = conn.execute(
+                "SELECT COUNT(*) AS c FROM user_library WHERE generation_id = ?",
+                (generation_id,),
+            ).fetchone()
+            if count_row and int(count_row["c"] or 0) > 0:
+                return self._sync_library_in_conn(conn, generation_id)
             self._save_generation_to_library(conn, gen=gen, user_id=gen["user_id"])
             conn.execute(
                 "UPDATE generations SET purchased = 1, showcase_eligible = 0 WHERE id = ?",
@@ -749,6 +776,7 @@ class CabinetService:
         except Exception:
             log.exception("copy before purchase failed: %s", generation_id)
         with get_connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
             user = conn.execute(
                 "SELECT balance FROM users WHERE id = ?",
                 (user_id,),
@@ -771,6 +799,13 @@ class CabinetService:
                     "Срок выкупа прошёл. Права на это демо перешли сервису."
                 )
 
+            claim_cur = conn.execute(
+                "UPDATE generations SET purchased = 1, showcase_eligible = 0 WHERE id = ? AND purchased = 0",
+                (generation_id,),
+            )
+            if claim_cur.rowcount != 1:
+                raise ValueError("Уже куплено")
+
             charge_balance = not bool(gen["note_charged"])
             if charge_balance:
                 cur = conn.execute(
@@ -782,10 +817,6 @@ class CabinetService:
 
             saved_ids = self._save_generation_to_library(
                 conn, gen=gen, user_id=user_id
-            )
-            conn.execute(
-                "UPDATE generations SET purchased = 1, showcase_eligible = 0 WHERE id = ?",
-                (generation_id,),
             )
 
             new_balance = conn.execute(

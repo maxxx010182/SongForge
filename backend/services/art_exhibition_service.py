@@ -567,16 +567,24 @@ class ArtExhibitionService:
         ]
         with get_connection() as conn:
             now = utc_now()
-            # Удаляем устаревшие seed-записи, чьи файлы в /assets/exhibition/ были удалены
+            # Удаляем устаревшие seed-записи, чьи локальные файлы были удалены
             existing_seeds = conn.execute(
                 "SELECT id, image_url FROM art_exhibition WHERE is_seed = 1"
             ).fetchall()
             assets_root = (Path(ROOT_DIR) / "assets").resolve()
+            uploads_root = Path(UPLOADS_DIR).resolve()
             for r in existing_seeds:
                 url = str(r["image_url"] or "")
+                target: Path | None = None
+                base_root: Path | None = None
                 if url.startswith("/assets/exhibition/"):
-                    fpath = (Path(ROOT_DIR) / url.lstrip("/")).resolve()
-                    if not (fpath.is_file() and str(fpath).startswith(str(assets_root))):
+                    target = (Path(ROOT_DIR) / url.lstrip("/")).resolve()
+                    base_root = assets_root
+                elif url.startswith("/uploads/exhibition/"):
+                    target = (uploads_root / url[len("/uploads/") :].lstrip("/")).resolve()
+                    base_root = uploads_root
+                if target is not None and base_root is not None:
+                    if not (target.is_file() and str(target).startswith(str(base_root))):
                         conn.execute("DELETE FROM art_exhibition WHERE id = ?", (r["id"],))
 
             if ready_masterpieces:

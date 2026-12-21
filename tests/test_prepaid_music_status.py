@@ -109,3 +109,53 @@ def test_complete_prepaid_sets_purchased_without_second_charge():
         conn.execute("DELETE FROM user_library WHERE generation_id = ?", (production_id,))
         conn.execute("DELETE FROM generations WHERE id = ?", (production_id,))
         conn.execute("DELETE FROM users WHERE id = ?", ("user-lib",))
+
+
+def test_complete_prepaid_generation_concurrent_no_duplicates():
+    from concurrent.futures import ThreadPoolExecutor
+
+    init_db()
+    production_id = "prod-concurrent-dedup"
+    user_id = "user-concurrent-dedup"
+    with get_connection() as conn:
+        conn.execute("DELETE FROM user_library WHERE generation_id = ?", (production_id,))
+        conn.execute("DELETE FROM generations WHERE id = ?", (production_id,))
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        conn.execute(
+            "INSERT INTO users (id, email, display_name, balance, created_at) VALUES (?, ?, ?, ?, ?)",
+            (user_id, "dedup@example.com", "ДедупАвтор", 1, "2026-07-05T12:00:00"),
+        )
+        conn.execute(
+            """
+            INSERT INTO generations (
+                id, created_at, status, note_charged, purchased, user_id, title,
+                music_url_a, music_url_b, lyrics, style
+            ) VALUES (?, ?, ?, 1, 0, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                production_id,
+                "2026-07-05T12:00:00",
+                "success",
+                user_id,
+                "Instrumental Track",
+                "https://cdn.example/a.mp3",
+                "https://cdn.example/b.mp3",
+                "",
+                "pop",
+            ),
+        )
+
+    cabinet = CabinetService()
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(pool.map(lambda _: cabinet.complete_prepaid_generation(production_id), range(6)))
+
+    with get_connection() as conn:
+        lib_count = conn.execute(
+            "SELECT COUNT(*) AS c FROM user_library WHERE generation_id = ?",
+            (production_id,),
+        ).fetchone()["c"]
+        conn.execute("DELETE FROM user_library WHERE generation_id = ?", (production_id,))
+        conn.execute("DELETE FROM generations WHERE id = ?", (production_id,))
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+
+    assert lib_count == 2

@@ -361,7 +361,7 @@ class SunoApiOrgClient:
     def _progress_hint(raw_status: str) -> str:
         hints = {
             "pending": "Задача в очереди...",
-            "text_success": "Текст готов, создаём музыку...",
+            "text_success": "План готов, создаём музыку...",
             "first_success": "Первый вариант почти готов...",
             "generating": "Создаём твой лучший трек...",
             "success": "Финальная обработка...",
