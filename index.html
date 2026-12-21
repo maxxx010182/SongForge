@@ -570,13 +570,13 @@
         .sf-flake svg{width:100%;height:100%;display:block}
         @-webkit-keyframes sf-snow-fall{
             0%{-webkit-transform:translate3d(0,-32px,0) rotate(0deg)}
-            50%{-webkit-transform:translate3d(var(--drift,22px),52vh,0) rotate(180deg)}
-            100%{-webkit-transform:translate3d(calc(var(--drift,22px) * -0.45),108vh,0) rotate(360deg)}
+            50%{-webkit-transform:translate3d(var(--drift,18px),54vh,0) rotate(180deg)}
+            100%{-webkit-transform:translate3d(0,108vh,0) rotate(360deg)}
         }
         @keyframes sf-snow-fall{
             0%{transform:translate3d(0,-32px,0) rotate(0deg)}
-            50%{transform:translate3d(var(--drift,22px),52vh,0) rotate(180deg)}
-            100%{transform:translate3d(calc(var(--drift,22px) * -0.45),108vh,0) rotate(360deg)}
+            50%{transform:translate3d(var(--drift,18px),54vh,0) rotate(180deg)}
+            100%{transform:translate3d(0,108vh,0) rotate(360deg)}
         }
         html[data-holiday="newyear"] header.site-header{position:relative;border-color:rgba(250,204,21,.28)!important}
         html[data-holiday="newyear"] header.site-header::after{content:"";position:absolute;left:0;right:0;bottom:-22px;height:26px;pointer-events:none;z-index:5;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='26' viewBox='0 0 220 26'%3E%3Cpath d='M0 3 Q 27 14 55 3 T 110 3 T 165 3 T 220 3' fill='none' stroke='rgba(250,204,21,0.34)' stroke-width='1.2'/%3E%3Ccircle cx='28' cy='12' r='8' fill='%23fde047' opacity='.22'/%3E%3Cellipse cx='28' cy='12.5' rx='3' ry='4.2' fill='%23fde047'/%3E%3Ccircle cx='83' cy='12' r='7.5' fill='%23fb7185' opacity='.22'/%3E%3Cellipse cx='83' cy='12.5' rx='2.8' ry='4' fill='%23f43f5e'/%3E%3Ccircle cx='138' cy='12' r='8' fill='%23f59e0b' opacity='.22'/%3E%3Cellipse cx='138' cy='12.5' rx='3' ry='4.2' fill='%23fbbf24'/%3E%3Ccircle cx='193' cy='12' r='7.5' fill='%2334d399' opacity='.2'/%3E%3Cellipse cx='193' cy='12.5' rx='2.8' ry='4' fill='%2310b981'/%3E%3C/svg%3E");background-repeat:repeat-x;background-position:top center;animation:sf-garland-twinkle 3.6s ease-in-out infinite}
@@ -588,7 +588,6 @@
             html[data-holiday="newyear"] #mainHero::before{width:190px;height:110px;opacity:.72}
         }
         @media(prefers-reduced-motion:reduce){
-            .sf-flake{-webkit-animation:none;animation:none;top:var(--ry,18%)}
             html[data-holiday="newyear"] header.site-header::after{animation:none}
         }
     </style>
@@ -873,7 +872,7 @@
             <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-base sm:text-lg font-title font-bold text-white"><i class="fa-solid fa-paintbrush text-yellow-400 mr-1.5"></i>Арт-студия</span>
-                    <span id="artSongFreeChip" class="art-free-badge hidden"><i class="fa-solid fa-gift"></i> Бесплатная обложка для этой песни</span>
+                    <span id="artSongFreeChip" class="art-free-badge hidden"><i class="fa-solid fa-gift"></i> К каждой песне — обложка бесплатно!</span>
                 </div>
                 <p class="text-xs text-zinc-400 mt-0.5">Картинки, открытки с текстом, обложки к песням и живые GIF по описанию или фото</p>
             </div>
@@ -916,7 +915,7 @@
                 <button type="button" id="artPromptInspireBtn" class="art-inspire-btn"><i class="fa-solid fa-wand-magic-sparkles"></i> Пример</button>
             </div>
             <div id="artPromptHelp" class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 mt-1.5 px-0.5">
-                <span id="artSongFreeStatus">Достаточно 1–2 простых фраз — при включённом AI-помощнике студия сама продумает свет и детали.</span>
+                <span id="artSongFreeStatus">Доработка идеи включена: опишите замысел в 2–3 словах, а свет, стиль и детали студия додумает сама.</span>
             </div>
 
             <div id="artCardTextWrap" class="art-subdrawer hidden">
@@ -954,8 +953,8 @@
                     <button type="button" id="artToggleTextBtn" class="art-pill-toggle" aria-expanded="false" aria-controls="artCardTextWrap">
                         <i class="fa-solid fa-signature text-yellow-400"></i><span>Надпись</span><span id="artTextPillBadge" class="art-pill-badge hidden"></span>
                     </button>
-                    <button type="button" id="artEnhanceToggle" class="art-pill-toggle" aria-pressed="true" title="Автоматически усиливает свет, стиль и детали вашего описания">
-                        <i class="fa-solid fa-wand-magic text-yellow-400"></i><span id="artEnhanceLabel">AI-помощник: вкл</span>
+                    <button type="button" id="artEnhanceToggle" class="art-pill-toggle" aria-pressed="true" title="Когда включено — студия сама дополнит короткое описание деталями, светом и стилем. Выключите, чтобы рисовать строго по вашему тексту.">
+                        <i class="fa-solid fa-wand-magic text-yellow-400"></i><span id="artEnhanceLabel">Доработка идеи: вкл</span>
                     </button>
                 </div>
 
@@ -2988,7 +2987,7 @@ function updateArtPillBadges(){
   var eBtn=document.getElementById('artEnhanceToggle');
   var eLbl=document.getElementById('artEnhanceLabel');
   if(eBtn)eBtn.setAttribute('aria-pressed',artState.enhance?'true':'false');
-  if(eLbl)eLbl.textContent=artState.enhance?'AI-помощник: вкл':'Точный текст: вкл';
+  if(eLbl)eLbl.textContent=artState.enhance?'Доработка идеи: вкл':'Доработка идеи: выкл';
 }
 
 function toggleArtTextDrawer(forceOpen){
@@ -3019,14 +3018,14 @@ function updateArtSubmitLabel(){
   if(badgeWrap){
     if(artState.kind==='song_cover'&&artState.generationId){
       badgeWrap.textContent=artState.freeCoverEligible
-        ?'Подарок: для каждой купленной песни — 1 бесплатная обложка. Можно не писать текст — студия придумает по песне.'
-        :'Бесплатная обложка для этой песни уже создана — следующая стоит 2 кисти.';
+        ?'К каждой песне можешь сделать свою обложку бесплатно! Можно не писать описание — студия придумает сама.'
+        :'Для этой песни бесплатная обложка уже создана — следующая стоит 2 кисти.';
     }else if(artState.kind==='song_cover'){
-      badgeWrap.textContent='К каждой выкупленной песне мы дарим 1 бесплатную обложку (следующие — по 2 кисти).';
+      badgeWrap.textContent='К каждой купленной песне можешь сделать свою обложку бесплатно! (Следующие — по 2 кисти.)';
     }else{
       badgeWrap.textContent=artState.enhance
-        ?'AI-помощник включён: можно описать идею в 2–3 словах, свет и детали он додумает сам.'
-        :'Точный текст: запрос уйдёт нейросети без доработки AI — удобно, если у вас уже готов точный промпт.';
+        ?'Доработка идеи включена: опишите в 2–3 словах — свет, стиль и детали студия додумает сама.'
+        :'Доработка идеи выключена: рисуем строго по вашему описанию, без додумывания от AI.';
     }
   }
   updateArtPillBadges();
@@ -3123,7 +3122,7 @@ function renderArtSongsSelect(){
   }
   sel.innerHTML=songs.map(function(s){
     var selAttr=(String(s.generationId)===String(artState.generationId))?' selected':'';
-    var freeMark=(artState.songFreeMap[String(s.generationId)]===true)?' (1 обложка в подарок)':'';
+    var freeMark=(artState.songFreeMap[String(s.generationId)]===true)?' (бесплатно)':'';
     return'<option value="'+escHtml(s.generationId)+'"'+selAttr+'>🎵 '+escHtml(s.title)+freeMark+'</option>';
   }).join('');
   sel.value=artState.generationId;
