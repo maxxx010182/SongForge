@@ -175,7 +175,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.206", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.207", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -667,19 +667,27 @@ async def studio_images_generate(
         window_sec=60,
         detail="Слишком много запросов на генерацию изображений. Подождите минуту.",
     )
-    if len(references) > 10:
-        raise HTTPException(status_code=400, detail="Можно приложить не более 10 фото")
+    if len(references) > 5:
+        raise HTTPException(status_code=400, detail="Можно приложить не более 5 фото")
 
     ref_payloads: list[tuple[str, bytes]] = []
-    max_ref = 10 * 1024 * 1024
+    max_ref = 5 * 1024 * 1024
+    max_total_ref = 15 * 1024 * 1024
+    total_ref_bytes = 0
     for upload in references:
         chunk = await upload.read(max_ref + 1)
         if len(chunk) > max_ref:
             raise HTTPException(
                 status_code=400,
-                detail="Размер каждого фото-референса — не более 10 МБ",
+                detail="Размер каждого фото-референса — не более 5 МБ",
             )
         if chunk:
+            total_ref_bytes += len(chunk)
+            if total_ref_bytes > max_total_ref:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Суммарный размер приложенных фото — не более 15 МБ",
+                )
             ref_payloads.append((upload.filename or "reference.png", chunk))
 
     try:

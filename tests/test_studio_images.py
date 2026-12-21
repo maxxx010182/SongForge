@@ -707,3 +707,108 @@ def test_download_endpoint_settle_pending_rescue_and_web_cover(monkeypatch):
         _cleanup(user_id)
         _cleanup(other_id)
 
+
+def test_public_launch_hardening_limits_and_s3_cleanup():
+    user_id, token = _create_user(balance=0, brushes=20)
+    gen_id, _ = _create_song(user_id=user_id, purchased=1)
+
+    orig_souz, orig_dir, orig_dl, orig_st = (
+        studio_images._souz,
+        studio_images._director,
+        studio_images._download_result,
+        studio_images._store_result,
+    )
+
+    class CleanupStorage:
+        def __init__(self):
+            self.deleted_keys = []
+
+        def enabled(self):
+            return True
+
+        def public_url(self, key: str) -> str:
+            return "https://s3.example.test/" + key.lstrip("/")
+
+        def delete_key(self, key: str) -> None:
+            self.deleted_keys.append(key)
+
+    fake_storage = CleanupStorage()
+    fake_souz = FakeSouz(mode="async", final_status="waiting")
+    studio_images._souz = fake_souz
+    studio_images._director = FakeDirector()
+    studio_images._download_result = lambda url: (JPEG_BYTES, "image/jpeg", "jpg")
+    studio_images._store_result = lambda *, user_id, image_id, data, content_type, ext: (
+        f"https://s3.example.test/art/{user_id}/{image_id}.{ext}"
+    )
+
+    orig_service_storage = studio_images._storage
+    studio_images._storage = fake_storage
+
+    try:
+        # 1. Более 5 фото-референсов запрещено
+        too_many = client.post(
+            "/api/images/generate",
+            data={
+                "kind": "general",
+                "tier_id": "standard_1k",
+                "prompt": "Сцена с фото",
+                "reference_consent": "true",
+            },
+            files=[("references", (f"r{i}.jpg", JPEG_BYTES, "image/jpeg")) for i in range(6)],
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        assert too_many.status_code == 400
+        assert _balances(user_id) == (0, 20)
+
+        # 2. Не более 3 одновременных задач в статусе drawing на пользователя
+        for i in range(3):
+            r = client.post(
+                "/api/images/generate",
+                data={"kind": "general", "tier_id": "standard_1k", "prompt": f"Кадр {i}"},
+                cookies={AuthService.COOKIE_NAME: token},
+            )
+            assert r.status_code == 200
+        assert _balances(user_id) == (0, 14)
+
+        calls_before = len(fake_souz.created_calls)
+        fourth = client.post(
+            "/api/images/generate",
+            data={"kind": "general", "tier_id": "standard_1k", "prompt": "Лишний 4-й кадр"},
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        assert fourth.status_code == 429
+        assert len(fake_souz.created_calls) == calls_before
+        assert _balances(user_id) == (0, 14)
+
+        # 3. Завершаем задачи: непривязанный арт при delete_image чистится в S3,
+        # а арт, привязанный как обложка песни, в S3 сохраняется!
+        fake_souz.final_status = "completed"
+        items = client.get("/api/images", cookies={AuthService.COOKIE_NAME: token}).json()["items"]
+        assert len(items) == 3
+        unlinked_id = items[0]["id"]
+        linked_id = items[1]["id"]
+
+        apply_resp = client.post(
+            f"/api/images/{linked_id}/apply-cover",
+            json={"generation_id": gen_id},
+            cookies={AuthService.COOKIE_NAME: token},
+        )
+        assert apply_resp.status_code == 200
+
+        del_unlinked = client.delete(f"/api/images/{unlinked_id}", cookies={AuthService.COOKIE_NAME: token})
+        assert del_unlinked.status_code == 200
+        assert any(unlinked_id in k for k in fake_storage.deleted_keys)
+
+        before_linked_del = len(fake_storage.deleted_keys)
+        del_linked = client.delete(f"/api/images/{linked_id}", cookies={AuthService.COOKIE_NAME: token})
+        assert del_linked.status_code == 200
+        assert len(fake_storage.deleted_keys) == before_linked_del
+    finally:
+        studio_images._souz = orig_souz
+        studio_images._director = orig_dir
+        studio_images._download_result = orig_dl
+        studio_images._store_result = orig_st
+        studio_images._storage = orig_service_storage
+        _cleanup(user_id)
+
+

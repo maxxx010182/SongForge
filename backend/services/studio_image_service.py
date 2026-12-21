@@ -25,8 +25,10 @@ VALID_KINDS = frozenset({"song_cover", "gift_card", "general"})
 VALID_ASPECTS = frozenset({"1:1", "3:4", "4:3", "9:16", "16:9", "2:3", "3:2"})
 VALID_OUTPUT_FORMATS = frozenset({"original", "png", "jpeg", "webp"})
 
-MAX_REFERENCES = 10
-MAX_REFERENCE_BYTES = 10 * 1024 * 1024
+MAX_REFERENCES = 5
+MAX_REFERENCE_BYTES = 5 * 1024 * 1024
+MAX_TOTAL_REFERENCE_BYTES = 15 * 1024 * 1024
+MAX_CONCURRENT_DRAWING = 3
 MIN_RESULT_BYTES = 500
 MAX_RESULT_BYTES = 25 * 1024 * 1024
 JOB_TIMEOUT_SEC = 600
@@ -302,6 +304,14 @@ class StudioImageService:
         if not self._souz.configured():
             raise StudioImageError(503, "Сервис генерации изображений временно недоступен")
 
+        if self._count_drawing(user_id) >= MAX_CONCURRENT_DRAWING:
+            self.settle_pending(limit=10)
+            if self._count_drawing(user_id) >= MAX_CONCURRENT_DRAWING:
+                raise StudioImageError(
+                    429,
+                    f"Дождитесь завершения текущих генераций (максимум {MAX_CONCURRENT_DRAWING} одновременно)",
+                )
+
         song_ctx = self._load_song_context(user_id=user_id, generation_id=clean_gen_id)
 
         if clean_gen_id and not song_ctx:
@@ -565,8 +575,11 @@ class StudioImageService:
 
         _drop_dl_cache(image_id)
         uploads_root = Path(UPLOADS_DIR).resolve()
+        candidate_urls: list[str] = []
         for col in ("image_url", "preview_url"):
             src = str(row.get(col) or "").strip()
+            if src:
+                candidate_urls.append(src)
             if src.startswith("/uploads/"):
                 rel = src[len("/uploads/") :].lstrip("/").replace("..", "")
                 local_path = (uploads_root / rel).resolve()
@@ -581,7 +594,56 @@ class StudioImageService:
                 "DELETE FROM studio_images WHERE id = ? AND user_id = ?",
                 (image_id, user_id),
             )
+        self._cleanup_unused_s3_art(user_id=str(user_id), urls=candidate_urls)
         return {"success": True, "deleted_id": image_id}
+
+    def _count_drawing(self, user_id: str) -> int:
+        with get_connection() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM studio_images WHERE user_id = ? AND status = 'drawing'",
+                (user_id,),
+            ).fetchone()
+        return int(row["cnt"] or 0) if row else 0
+
+    def _extract_art_s3_key(self, *, user_id: str, url: str) -> str:
+        raw = (url or "").strip()
+        if not raw or raw.startswith("/uploads/"):
+            return ""
+        marker = f"/art/{user_id}/"
+        idx = raw.find(marker)
+        if idx == -1:
+            return ""
+        if self._storage.enabled():
+            pub_base = self._storage.public_url("").rstrip("/")
+            if pub_base and not raw.startswith(pub_base + "/"):
+                return ""
+        return raw[idx + 1 :].split("?", 1)[0]
+
+    def _cleanup_unused_s3_art(self, *, user_id: str, urls: list[str]) -> None:
+        if not urls or not self._storage.enabled() or not hasattr(self._storage, "delete_key"):
+            return
+        seen: set[str] = set()
+        for url in urls:
+            if url in seen:
+                continue
+            seen.add(url)
+            key = self._extract_art_s3_key(user_id=user_id, url=url)
+            if not key:
+                continue
+            with get_connection() as conn:
+                used = conn.execute(
+                    """
+                    SELECT 1 FROM generations WHERE image_url_a = ? OR image_url_b = ?
+                    UNION ALL
+                    SELECT 1 FROM user_library WHERE image_url = ?
+                    UNION ALL
+                    SELECT 1 FROM studio_images WHERE image_url = ? OR preview_url = ?
+                    LIMIT 1
+                    """,
+                    (url, url, url, url, url),
+                ).fetchone()
+            if not used:
+                self._storage.delete_key(key)
 
     def _complete_from_job(
         self, image_id: str, job: dict, *, apply_to_track: bool
@@ -939,11 +1001,15 @@ def _validate_reference_bytes(
     refs: list[tuple[str, bytes]],
 ) -> list[tuple[str, bytes, str]]:
     validated: list[tuple[str, bytes, str]] = []
+    total_bytes = 0
     for filename, data in refs:
         if not data:
             continue
         if len(data) > MAX_REFERENCE_BYTES:
-            raise StudioImageError(400, "Размер каждого фото-референса — не более 10 МБ")
+            raise StudioImageError(400, "Размер каждого фото-референса — не более 5 МБ")
+        total_bytes += len(data)
+        if total_bytes > MAX_TOTAL_REFERENCE_BYTES:
+            raise StudioImageError(400, "Суммарный размер приложенных фото — не более 15 МБ")
         kind = image_kind(data)
         if kind is None or kind[1] == "gif":
             raise StudioImageError(
