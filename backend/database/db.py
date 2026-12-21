@@ -538,6 +538,8 @@ def init_db() -> None:
                 output_format TEXT NOT NULL DEFAULT 'original',
                 brushes_spent INTEGER NOT NULL DEFAULT 0,
                 used_free_cover INTEGER NOT NULL DEFAULT 0,
+                has_references INTEGER NOT NULL DEFAULT 0,
+                card_text TEXT NOT NULL DEFAULT '',
                 ref_file_ids_json TEXT NOT NULL DEFAULT '[]',
                 status TEXT NOT NULL DEFAULT 'drawing',
                 souz_job_id TEXT NOT NULL DEFAULT '',
@@ -549,6 +551,7 @@ def init_db() -> None:
             )
             """
         )
+        _migrate_studio_images_columns(conn)
         conn.execute(
             """
             CREATE INDEX IF NOT EXISTS idx_studio_images_user
@@ -559,6 +562,82 @@ def init_db() -> None:
             """
             CREATE INDEX IF NOT EXISTS idx_studio_images_generation
             ON studio_images(generation_id)
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS art_exhibition (
+                id TEXT PRIMARY KEY,
+                studio_image_id TEXT UNIQUE,
+                user_id TEXT NOT NULL DEFAULT '',
+                is_seed INTEGER NOT NULL DEFAULT 0,
+                seed_slug TEXT UNIQUE,
+                author_name TEXT NOT NULL DEFAULT 'Мастерская',
+                title TEXT NOT NULL DEFAULT '',
+                kind TEXT NOT NULL DEFAULT 'gift_card',
+                template_id TEXT NOT NULL DEFAULT '',
+                aspect_ratio TEXT NOT NULL DEFAULT '3:4',
+                prompt TEXT NOT NULL DEFAULT '',
+                card_text TEXT NOT NULL DEFAULT '',
+                image_url TEXT NOT NULL,
+                preview_url TEXT NOT NULL DEFAULT '',
+                is_gif INTEGER NOT NULL DEFAULT 0,
+                moderation_status TEXT NOT NULL DEFAULT 'approved',
+                moderation_reason TEXT NOT NULL DEFAULT '',
+                moderation_tier TEXT NOT NULL DEFAULT '',
+                likes INTEGER NOT NULL DEFAULT 0,
+                reports_count INTEGER NOT NULL DEFAULT 0,
+                featured_order INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                published_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_art_exhibition_status_pub
+            ON art_exhibition(moderation_status, featured_order DESC, published_at DESC)
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_art_exhibition_user
+            ON art_exhibition(user_id)
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS art_exhibition_likes (
+                id TEXT PRIMARY KEY,
+                exhibition_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                UNIQUE(exhibition_id, user_id)
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_art_exhibition_likes_ex
+            ON art_exhibition_likes(exhibition_id)
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS art_exhibition_reports (
+                id TEXT PRIMARY KEY,
+                exhibition_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                reason TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                UNIQUE(exhibition_id, user_id)
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_art_exhibition_reports_ex
+            ON art_exhibition_reports(exhibition_id)
             """
         )
         conn.execute(
@@ -580,6 +659,18 @@ def init_db() -> None:
             ON brush_transactions(user_id, created_at)
             """
         )
+
+def _migrate_studio_images_columns(conn: sqlite3.Connection) -> None:
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(studio_images)")}
+    if "has_references" not in existing:
+        conn.execute(
+            "ALTER TABLE studio_images ADD COLUMN has_references INTEGER NOT NULL DEFAULT 0"
+        )
+    if "card_text" not in existing:
+        conn.execute(
+            "ALTER TABLE studio_images ADD COLUMN card_text TEXT NOT NULL DEFAULT ''"
+        )
+
 
 def _migrate_user_library_columns(conn: sqlite3.Connection) -> None:
     existing = {row[1] for row in conn.execute("PRAGMA table_info(user_library)")}

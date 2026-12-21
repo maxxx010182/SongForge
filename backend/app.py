@@ -62,6 +62,11 @@ from backend.models import (
     AdminUpdateAuthorNameRequest,
     AdminBoostTrackRequest,
     AdminPublishUnclaimedRequest,
+    ArtExhibitionItem,
+    ArtExhibitionLikeResponse,
+    ArtExhibitionModerateRequest,
+    ArtExhibitionPublishRequest,
+    ArtExhibitionReportRequest,
     AdminSiteNoticeRequest,
     AdminMeResponse,
     GiftLinkRequest,
@@ -78,6 +83,7 @@ from backend.models import (
 from backend.services.admin_service import AdminService
 from backend.services.image_card_service import ImageCardError, ImageCardService
 from backend.services.studio_image_service import StudioImageError, StudioImageService
+from backend.services.art_exhibition_service import ArtExhibitionService, ExhibitionError
 from backend.services.gift_service import GiftService, OCCASION_DEFAULTS
 from backend.services import art_studio_gate, holiday_theme_gate
 from backend.services import site_notice as site_notice_service
@@ -159,6 +165,7 @@ payment_service = PaymentService()
 admin_service = AdminService()
 image_cards = ImageCardService()
 studio_images = StudioImageService()
+art_exhibition = ArtExhibitionService()
 showcase_admin = ShowcaseAdminService()
 job_queue = JobQueue()
 music_poll_service = MusicPollService()
@@ -175,7 +182,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.207", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.208", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -789,6 +796,123 @@ def studio_images_delete(
         raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
 
 
+@app.get("/api/art-exhibition", response_model=list[ArtExhibitionItem])
+async def get_art_exhibition(
+    category: str = "all",
+    sort: str = "featured",
+    limit: int = 50,
+    user: dict | None = Depends(get_optional_user),
+):
+    user_id = str(user["id"]) if user else None
+    return await run_in_threadpool(
+        art_exhibition.list_public,
+        category=category,
+        sort=sort,
+        limit=limit,
+        user_id=user_id,
+    )
+
+
+@app.post("/api/images/{image_id}/publish-exhibition")
+async def publish_image_to_exhibition(
+    image_id: str,
+    req: ArtExhibitionPublishRequest,
+    user: dict | None = Depends(get_optional_user),
+):
+    if not user:
+        raise HTTPException(status_code=401, detail="Войдите в аккаунт")
+    _assert_art_access(user)
+    _rate_or_429(
+        f"exhibition-pub:{user['id']}",
+        limit=10,
+        window_sec=60,
+        detail="Слишком много публикаций на выставку. Подождите минуту.",
+    )
+    try:
+        return await run_in_threadpool(
+            art_exhibition.publish_user_image,
+            user_id=str(user["id"]),
+            image_id=image_id,
+            title=req.title,
+            author_name=req.author_name,
+        )
+    except ExhibitionError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+
+
+@app.delete("/api/images/{image_id}/unpublish-exhibition")
+def unpublish_image_from_exhibition(
+    image_id: str,
+    user: dict | None = Depends(get_optional_user),
+):
+    if not user:
+        raise HTTPException(status_code=401, detail="Войдите в аккаунт")
+    _assert_art_access(user)
+    try:
+        return art_exhibition.unpublish_user_image(
+            user_id=str(user["id"]),
+            image_id=image_id,
+        )
+    except ExhibitionError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+
+
+@app.post("/api/art-exhibition/{item_id}/like", response_model=ArtExhibitionLikeResponse)
+def like_art_exhibition_item(
+    item_id: str,
+    user: dict | None = Depends(get_optional_user),
+):
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="Лайки могут ставить только зарегистрированные пользователи",
+        )
+    try:
+        return art_exhibition.like_item(user_id=str(user["id"]), item_id=item_id)
+    except ExhibitionError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+
+
+@app.delete("/api/art-exhibition/{item_id}/like", response_model=ArtExhibitionLikeResponse)
+def unlike_art_exhibition_item(
+    item_id: str,
+    user: dict | None = Depends(get_optional_user),
+):
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="Лайки могут ставить только зарегистрированные пользователи",
+        )
+    try:
+        return art_exhibition.unlike_item(user_id=str(user["id"]), item_id=item_id)
+    except ExhibitionError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+
+
+@app.post("/api/art-exhibition/{item_id}/report")
+def report_art_exhibition_item(
+    item_id: str,
+    req: ArtExhibitionReportRequest,
+    user: dict | None = Depends(get_optional_user),
+):
+    if not user:
+        raise HTTPException(status_code=401, detail="Войдите в аккаунт, чтобы отправить жалобу")
+    _rate_or_429(
+        f"exhibition-rep:{user['id']}",
+        limit=10,
+        window_sec=300,
+        detail="Слишком много жалоб за короткое время.",
+    )
+    try:
+        return art_exhibition.report_item(
+            user_id=str(user["id"]),
+            item_id=item_id,
+            reason=req.reason,
+        )
+    except ExhibitionError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+
+
 def _public_site_base(request: Request) -> str:
     """Домен из запроса (https://sozdaipesnu.ru), иначе SITE_URL из .env."""
     try:
@@ -1284,6 +1408,50 @@ async def admin_set_art_studio(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     log.info("Art studio mode=%s by %s", mode, role)
     return ArtStudioModeResponse(mode=mode)
+
+
+@app.get("/api/admin/art-exhibition")
+async def admin_list_art_exhibition(
+    status: str = "all",
+    limit: int = 100,
+    admin_user: dict = Depends(require_admin_user),
+):
+    try:
+        admin_service.assert_permission(admin_user["admin_role"], "moderation:write")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    items = await run_in_threadpool(
+        art_exhibition.admin_list, status_filter=status, limit=limit
+    )
+    return {"items": items}
+
+
+@app.post("/api/admin/art-exhibition/{item_id}/moderate")
+async def admin_moderate_art_exhibition(
+    item_id: str,
+    req: ArtExhibitionModerateRequest,
+    request: Request,
+    admin_user: dict = Depends(require_admin_user),
+):
+    try:
+        admin_service.assert_permission(admin_user["admin_role"], "moderation:write")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    try:
+        result = art_exhibition.admin_moderate(
+            item_id=item_id, action=req.action, reason=req.reason
+        )
+    except ExhibitionError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+    _log_showcase_action(
+        admin_user=admin_user,
+        request=request,
+        action=f"art_exhibition.{req.action}",
+        target_type="art_exhibition",
+        target_id=item_id,
+        details={"reason": req.reason or ""},
+    )
+    return result
 
 
 @app.get("/api/admin/holiday-theme", response_model=HolidayThemeResponse)

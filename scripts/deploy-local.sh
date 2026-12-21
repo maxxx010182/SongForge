@@ -4,7 +4,7 @@ set -e
 
 DIR="${HOME}/SongForge"
 ARCHIVE="${1:-/tmp/songforge-update.tar.gz}"
-EXPECTED_VERSION="2.11.207"
+EXPECTED_VERSION="2.11.208"
 
 strip_crlf() {
   local f="$1"

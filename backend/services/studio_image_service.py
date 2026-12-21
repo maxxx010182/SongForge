@@ -215,6 +215,23 @@ class StudioImageService:
                 (user_id, safe_limit),
             ).fetchall()
         out = []
+        image_ids = [str(r["id"]) for r in rows]
+        ex_map: dict[str, tuple[str, str]] = {}
+        if image_ids:
+            placeholders = ",".join("?" for _ in image_ids)
+            with get_connection() as conn:
+                ex_rows = conn.execute(
+                    f"""
+                    SELECT studio_image_id, id, moderation_status
+                    FROM art_exhibition
+                    WHERE studio_image_id IN ({placeholders})
+                    """,
+                    tuple(image_ids),
+                ).fetchall()
+            ex_map = {
+                str(r["studio_image_id"]): (str(r["id"]), str(r["moderation_status"]))
+                for r in ex_rows
+            }
         for row in rows:
             item = dict(row)
             if item["status"] == "drawing":
@@ -222,7 +239,8 @@ class StudioImageService:
                 fresh = self._get(item["id"])
                 if fresh:
                     item = fresh
-            out.append(self._public(item))
+            ex_id, ex_status = ex_map.get(str(item["id"]), ("", ""))
+            out.append(self._public(item, exhibition_id=ex_id, exhibition_status=ex_status))
         return out
 
     def get_image(self, *, user_id: str, image_id: str) -> dict:
@@ -232,7 +250,14 @@ class StudioImageService:
         if row["status"] == "drawing":
             self.settle(image_id)
             row = self._get(image_id) or row
-        return self._public(row)
+        with get_connection() as conn:
+            ex = conn.execute(
+                "SELECT id, moderation_status FROM art_exhibition WHERE studio_image_id = ?",
+                (image_id,),
+            ).fetchone()
+        ex_id = str(ex["id"]) if ex else ""
+        ex_status = str(ex["moderation_status"]) if ex else ""
+        return self._public(row, exhibition_id=ex_id, exhibition_status=ex_status)
 
     def generate(
         self,
@@ -355,6 +380,8 @@ class StudioImageService:
             aspect_ratio=clean_aspect,
             output_format=clean_format,
             try_free_cover=use_free,
+            has_references=bool(validated_refs),
+            card_text=clean_card_text,
         )
 
         uploaded_ref_ids: list[str] = []
@@ -590,6 +617,15 @@ class StudioImageService:
                         pass
 
         with get_connection() as conn:
+            ex_row = conn.execute(
+                "SELECT id FROM art_exhibition WHERE studio_image_id = ?",
+                (image_id,),
+            ).fetchone()
+            if ex_row:
+                ex_id = str(ex_row["id"])
+                conn.execute("DELETE FROM art_exhibition_likes WHERE exhibition_id = ?", (ex_id,))
+                conn.execute("DELETE FROM art_exhibition_reports WHERE exhibition_id = ?", (ex_id,))
+                conn.execute("DELETE FROM art_exhibition WHERE id = ?", (ex_id,))
             conn.execute(
                 "DELETE FROM studio_images WHERE id = ? AND user_id = ?",
                 (image_id, user_id),
@@ -777,6 +813,8 @@ class StudioImageService:
         aspect_ratio: str,
         output_format: str,
         try_free_cover: bool,
+        has_references: bool = False,
+        card_text: str = "",
     ) -> tuple[int, bool]:
         now = utc_now()
         claimed_free = False
@@ -825,9 +863,10 @@ class StudioImageService:
                     id, user_id, kind, generation_id, template_id,
                     user_prompt, enhanced_prompt, model, aspect_ratio,
                     resolution, output_format, brushes_spent, used_free_cover,
+                    has_references, card_text,
                     ref_file_ids_json, status, souz_job_id, image_url, preview_url,
                     error_message, created_at, finished_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', 'drawing', '', '', '', '', ?, '')
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', 'drawing', '', '', '', '', ?, '')
                 """,
                 (
                     image_id,
@@ -843,6 +882,8 @@ class StudioImageService:
                     output_format,
                     spent,
                     1 if claimed_free else 0,
+                    1 if has_references else 0,
+                    card_text,
                     now,
                 ),
             )
@@ -957,19 +998,25 @@ class StudioImageService:
         return dict(row) if row else None
 
     @staticmethod
-    def _public(row: dict) -> dict:
+    def _public(
+        row: dict, *, exhibition_id: str = "", exhibition_status: str = ""
+    ) -> dict:
         return {
             "id": row["id"],
             "kind": row["kind"],
             "generation_id": row["generation_id"] or "",
             "template_id": row["template_id"] or "",
             "user_prompt": row["user_prompt"] or "",
+            "card_text": row.get("card_text") or "",
             "model": row["model"],
             "aspect_ratio": row["aspect_ratio"],
             "resolution": row["resolution"],
             "output_format": row["output_format"],
             "brushes_spent": int(row["brushes_spent"] or 0),
             "used_free_cover": bool(row["used_free_cover"]),
+            "has_references": bool(int(row.get("has_references") or 0)),
+            "exhibition_id": exhibition_id,
+            "exhibition_status": exhibition_status,
             "status": row["status"],
             "image_url": row["image_url"] or "",
             "preview_url": row.get("preview_url") or "",

@@ -512,6 +512,40 @@
         .art-shimmer{width:100%;height:100%;background:linear-gradient(110deg,rgba(255,255,255,.03) 20%,rgba(var(--sf-accent-rgb),.18) 50%,rgba(255,255,255,.03) 80%);background-size:200% 100%;animation:art-shimmer-move 1.6s linear infinite}
         @keyframes art-shimmer-move{to{background-position:-200% 0}}
         @media(prefers-reduced-motion:reduce){.art-shimmer{animation:none}}
+
+        /* Арт-выставка */
+        .art-view-switcher{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;padding:.32rem;margin-bottom:1rem;border-radius:1rem;background:rgba(0,0,0,.44);border:1px solid rgba(255,255,255,.1)}
+        .art-view-btn{display:flex;align-items:center;justify-content:center;gap:.45rem;min-height:40px;padding:.45rem .8rem;border-radius:.75rem;border:none;background:transparent;color:#d4d4d8;font-size:.84rem;font-weight:600;cursor:pointer;transition:background .15s,color .15s}
+        .art-view-btn:hover{color:#fff;background:rgba(255,255,255,.05)}
+        .art-view-btn.is-active{background:var(--sf-accent);color:var(--sf-accent-on);font-weight:700;box-shadow:0 2px 12px rgba(var(--sf-accent-rgb),.28)}
+        .art-ex-count-pill{padding:.1rem .45rem;border-radius:999px;font-size:.68rem;font-weight:700;background:rgba(0,0,0,.22);color:inherit}
+        .art-ex-hero{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;padding:.85rem 1rem;border-radius:1.1rem;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.09);margin-bottom:.85rem}
+        .art-ex-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.95rem}
+        .art-ex-filters{display:flex;flex-wrap:wrap;gap:.35rem}
+        .art-ex-filter-btn{min-height:32px;padding:.3rem .72rem;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#d4d4d8;font-size:.76rem;font-weight:600;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+        .art-ex-filter-btn.is-active{border-color:rgba(var(--sf-accent-rgb),.55);background:rgba(var(--sf-accent-rgb),.2);color:var(--sf-accent)}
+        .art-ex-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}
+        @media(min-width:640px){.art-ex-grid{grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:.9rem}}
+        .art-ex-card{border-radius:1.15rem;overflow:hidden;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;transition:border-color .15s,transform .15s}
+        .art-ex-card:hover{border-color:rgba(var(--sf-accent-rgb),.45);transform:translateY(-1px)}
+        .art-ex-media{position:relative;aspect-ratio:3/4;background:#0d0e13;overflow:hidden}
+        .art-ex-card[data-ratio="1:1"] .art-ex-media{aspect-ratio:1/1}
+        .art-ex-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .28s}
+        .art-ex-card:hover .art-ex-media img{transform:scale(1.03)}
+        .art-ex-badge{position:absolute;top:.45rem;left:.45rem;padding:.18rem .52rem;border-radius:999px;font-size:.66rem;font-weight:700;background:rgba(0,0,0,.74);color:#f4f4f5;border:1px solid rgba(255,255,255,.16);pointer-events:none}
+        .art-ex-card-body{padding:.68rem .72rem;display:flex;flex-direction:column;gap:.45rem;flex:1}
+        .art-ex-title{font-size:.82rem;font-weight:700;color:#fafafa;line-height:1.25;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+        .art-ex-meta{display:flex;align-items:center;justify-content:space-between;gap:.4rem;font-size:.7rem;color:#a1a1aa}
+        .art-ex-actions{display:flex;align-items:center;gap:.35rem;margin-top:auto;padding-top:.2rem}
+        .art-ex-like-btn{display:inline-flex;align-items:center;gap:.28rem;min-height:30px;padding:.24rem .55rem;border-radius:.65rem;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#d4d4d8;font-size:.72rem;font-weight:600;cursor:pointer}
+        .art-ex-like-btn.is-liked{border-color:rgba(244,63,94,.55);background:rgba(244,63,94,.16);color:#fda4af}
+        .art-ex-repeat-btn{flex:1;min-height:30px;display:inline-flex;align-items:center;justify-content:center;gap:.32rem;padding:.26rem .58rem;border-radius:.65rem;border:1px solid rgba(var(--sf-accent-rgb),.45);background:rgba(var(--sf-accent-rgb),.18);color:var(--sf-accent);font-size:.72rem;font-weight:700;cursor:pointer;white-space:nowrap}
+        .art-ex-repeat-btn:hover{background:rgba(var(--sf-accent-rgb),.3)}
+        .art-ex-rep-btn{min-height:30px;min-width:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:.6rem;border:1px solid transparent;background:transparent;color:#71717a;font-size:.72rem;cursor:pointer}
+        .art-ex-rep-btn:hover{color:#fca5a5;border-color:rgba(248,113,113,.35)}
+        .art-status-pill{display:inline-flex;align-items:center;gap:.25rem;padding:.18rem .52rem;border-radius:999px;font-size:.66rem;font-weight:700}
+        .art-status-pill.is-approved{background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(16,185,129,.4)}
+        .art-status-pill.is-pending{background:rgba(245,158,11,.18);color:#fcd34d;border:1px solid rgba(245,158,11,.4)}
         #headerNavArtLink.hidden,#headerBrushesBtn.hidden,#profileBrushesCard.hidden,#profileArtActions.hidden,#mobileStudioSwitchBar.hidden,#mobileArtSwitchBar.hidden{display:none!important}
         .sf-mobile-only-inline{display:inline}
         .sf-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:.45rem;flex-wrap:wrap;white-space:nowrap}
@@ -882,6 +916,17 @@
             </div>
         </div>
 
+        <div class="art-view-switcher" role="tablist" aria-label="Разделы Арт-студии">
+            <button type="button" id="artSubViewCreateBtn" role="tab" aria-selected="true" class="art-view-btn is-active">
+                <i class="fa-solid fa-paintbrush"></i><span>Создать</span>
+            </button>
+            <button type="button" id="artSubViewExhibitionBtn" role="tab" aria-selected="false" class="art-view-btn">
+                <i class="fa-solid fa-images"></i><span>Арт-выставка</span>
+                <span id="artExhibitionCountBadge" class="art-ex-count-pill">10</span>
+            </button>
+        </div>
+
+        <div id="artCreateSection">
         <form id="artStudioForm" class="art-composer" novalidate>
             <div id="artErrorSummary" class="art-error-banner hidden" role="alert" aria-live="polite" tabindex="-1"></div>
 
@@ -905,7 +950,7 @@
             </div>
 
             <div id="artNoSongsHint" class="hidden mb-2.5 text-xs text-zinc-400 flex items-center justify-between gap-2 bg-white/5 border border-white/10 rounded-xl px-3 py-2">
-                <span>Обложку можно привязать к любой выкупленной песне из Фонотеки (первая — бесплатно).</span>
+                <span>Обложку можно привязать к любой выкупленной песне из Фонотеки (1 обложка — бесплатно).</span>
                 <button type="button" id="artGoStudioBtn" class="text-yellow-400 font-semibold hover:underline shrink-0">Создать песню →</button>
             </div>
 
@@ -981,6 +1026,31 @@
                 <button type="button" id="artRefreshGalleryBtn" class="text-xs text-zinc-400 hover:text-yellow-400 transition"><i class="fa-solid fa-arrows-rotate mr-1"></i>Обновить</button>
             </div>
             <div id="artGalleryGrid" class="art-gallery-grid"></div>
+        </div>
+        </div>
+
+        <div id="artExhibitionSection" class="hidden">
+            <div class="art-ex-hero">
+                <div class="min-w-0">
+                    <div class="text-sm sm:text-base font-title font-bold text-white">Арт-выставка работ и открыток</div>
+                    <p class="text-xs text-zinc-400 mt-0.5">Готовые идеи от мастеров и пользователей. Нажмите «Сделать такую же» — шаблон и описание подставятся сразу в форму.</p>
+                </div>
+                <button type="button" id="artExhibitionCreateOwnBtn" class="art-exchange-btn shrink-0"><i class="fa-solid fa-plus"></i> Создать свою</button>
+            </div>
+            <div class="art-ex-toolbar">
+                <div class="art-ex-filters" role="group" aria-label="Категории Арт-выставки">
+                    <button type="button" class="art-ex-filter-btn is-active" data-ex-cat="all">Все</button>
+                    <button type="button" class="art-ex-filter-btn" data-ex-cat="gift_card">Открытки</button>
+                    <button type="button" class="art-ex-filter-btn" data-ex-cat="song_cover">Обложки</button>
+                    <button type="button" class="art-ex-filter-btn" data-ex-cat="general">Арты</button>
+                </div>
+                <select id="artExhibitionSortSelect" class="art-select-pill" aria-label="Сортировка выставки">
+                    <option value="featured">Лучшие идеи</option>
+                    <option value="popular">По лайкам</option>
+                    <option value="newest">Сначала новые</option>
+                </select>
+            </div>
+            <div id="artExhibitionGrid" class="art-ex-grid"></div>
         </div>
     </div>
 
@@ -2829,6 +2899,11 @@ var artState={
   refFiles:[],
   refUrls:[],
   items:[],
+  subView:'create',
+  exhibitionItems:[],
+  exhibitionCategory:'all',
+  exhibitionSort:'featured',
+  exhibitionLoaded:false,
   pollTimer:null,
   busy:false,
   lightboxId:''
@@ -3541,6 +3616,233 @@ async function deleteArtImage(imageId){
   }
 }
 
+function artExhibitionBadgeHtml(item){
+  if(!item||item.status!=='ready')return'';
+  if(item.exhibition_status==='approved')return'<span class="art-status-pill is-approved"><i class="fa-solid fa-globe"></i> На Выставке</span>';
+  if(item.exhibition_status==='pending')return'<span class="art-status-pill is-pending"><i class="fa-regular fa-clock"></i> На проверке</span>';
+  return'';
+}
+
+function artExhibitionPublishBtnHtml(item,idPrefix){
+  if(!item||item.status!=='ready'||!item.image_url)return'';
+  if(item.has_references){
+    return'<span class="text-[11px] text-zinc-400" title="Работы по личным фото не публикуются на общую выставку (152-ФЗ)"><i class="fa-solid fa-shield-halved mr-1"></i>Личное фото (без выставки)</span>';
+  }
+  if(item.exhibition_status==='approved'){
+    return'<button type="button" id="'+idPrefix+'ExPubBtn" class="art-exchange-btn"><i class="fa-solid fa-eye-slash"></i> Снять с выставки</button>';
+  }
+  if(item.exhibition_status==='pending'){
+    return'<button type="button" id="'+idPrefix+'ExPubBtn" class="art-exchange-btn"><i class="fa-regular fa-clock"></i> Отменить проверку</button>';
+  }
+  return'<button type="button" id="'+idPrefix+'ExPubBtn" class="art-exchange-btn"><i class="fa-solid fa-share-from-square"></i> На Выставку</button>';
+}
+
+async function handleArtExhibitionAction(item,btn){
+  if(!item||!item.id)return;
+  if(!session.loggedIn){openAuthModal();return;}
+  if(item.has_references){showToast('Работы с личными фото-референсами нельзя публиковать на выставку');return;}
+  var removing=(item.exhibition_status==='approved'||item.exhibition_status==='pending');
+  var prev=btn?btn.innerHTML:'';
+  if(btn){btn.disabled=true;btn.textContent=removing?'Снимаем…':'Проверяем…';}
+  try{
+    var url='/api/images/'+encodeURIComponent(item.id)+(removing?'/unpublish-exhibition':'/publish-exhibition');
+    var opts=removing?{method:'DELETE',...fetchOpts}:{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({title:'',author_name:(session.user&&session.user.display_name)||''}),
+      ...fetchOpts
+    };
+    var res=await fetch(url,opts);
+    var data=await res.json().catch(function(){return{};});
+    if(!res.ok){
+      showToast(apiErrorDetail(data,'Не удалось выполнить действие'));
+      if(btn){btn.disabled=false;btn.innerHTML=prev;}
+      return;
+    }
+    if(removing){
+      item.exhibition_status='';
+      item.exhibition_id='';
+      showToast('Работа снята с Арт-выставки');
+    }else{
+      item.exhibition_status=data.moderation_status||'pending';
+      item.exhibition_id=data.id||'';
+      if(item.exhibition_status==='approved')showToast('Работа опубликована на Арт-выставке!');
+      else showToast('Работа отправлена на быструю проверку модератором');
+    }
+    await Promise.all([fetchArtGallery(),fetchArtExhibition()]);
+    var spot=document.getElementById('artSpotlightCard');
+    if(spot&&spot.getAttribute('data-spot-id')===String(item.id))renderArtSpotlight(item);
+    if(artState.lightboxId===String(item.id))openArtLightbox(item);
+  }catch(e){
+    showToast('Ошибка сети');
+    if(btn){btn.disabled=false;btn.innerHTML=prev;}
+  }
+}
+
+function setArtSubView(view){
+  var next=view==='exhibition'?'exhibition':'create';
+  artState.subView=next;
+  var cSec=document.getElementById('artCreateSection');
+  var eSec=document.getElementById('artExhibitionSection');
+  var cBtn=document.getElementById('artSubViewCreateBtn');
+  var eBtn=document.getElementById('artSubViewExhibitionBtn');
+  if(cSec)cSec.classList.toggle('hidden',next!=='create');
+  if(eSec)eSec.classList.toggle('hidden',next!=='exhibition');
+  if(cBtn){cBtn.classList.toggle('is-active',next==='create');cBtn.setAttribute('aria-selected',next==='create'?'true':'false');}
+  if(eBtn){eBtn.classList.toggle('is-active',next==='exhibition');eBtn.setAttribute('aria-selected',next==='exhibition'?'true':'false');}
+  if(next==='exhibition'){
+    fetchArtExhibition();
+  }
+}
+
+async function fetchArtExhibition(){
+  try{
+    var qs='?category='+encodeURIComponent(artState.exhibitionCategory||'all')+'&sort='+encodeURIComponent(artState.exhibitionSort||'featured')+'&limit=50';
+    var res=await fetch('/api/art-exhibition'+qs,fetchOpts);
+    if(!res.ok)return;
+    var items=await res.json();
+    artState.exhibitionItems=Array.isArray(items)?items:[];
+    artState.exhibitionLoaded=true;
+    var badge=document.getElementById('artExhibitionCountBadge');
+    if(badge&&artState.exhibitionCategory==='all')badge.textContent=String(artState.exhibitionItems.length);
+    renderArtExhibition();
+  }catch(e){}
+}
+
+function useExhibitionPreset(item){
+  if(!item)return;
+  closeArtLightbox();
+  var targetKind=(item.kind==='song_cover'||item.kind==='gift_card'||item.kind==='general')?item.kind:'gift_card';
+  artState.tierId=item.is_gif?'animated_gif':'standard_1k';
+  artState.aspectRatio=item.aspect_ratio||(targetKind==='song_cover'?'1:1':'3:4');
+  artState.templateId=item.template_id||'';
+  setArtSubView('create');
+  setArtKind(targetKind,{keepAspect:true,keepTemplate:true});
+  var pEl=document.getElementById('artPromptInput');
+  if(pEl){pEl.value=item.prompt||'';pEl.focus();}
+  var cEl=document.getElementById('artCardTextInput');
+  if(cEl)cEl.value=item.card_text||'';
+  if(item.card_text){toggleArtTextDrawer(true);}
+  clearArtFieldInvalid();
+  updateArtPillBadges();
+  saveArtDraft();
+  var form=document.getElementById('artStudioForm');
+  if(form&&form.scrollIntoView)try{form.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}
+  showToast('Идея подставлена — можно поправить текст и нажать «Создать»');
+}
+
+async function toggleExhibitionLike(item,btn){
+  if(!item||!item.id)return;
+  if(!session.loggedIn){openAuthModal();return;}
+  var liked=!!item.liked_by_me;
+  if(btn)btn.disabled=true;
+  try{
+    var res=await fetch('/api/art-exhibition/'+encodeURIComponent(item.id)+'/like',{method:liked?'DELETE':'POST',...fetchOpts});
+    var data=await res.json().catch(function(){return{};});
+    if(!res.ok){showToast(apiErrorDetail(data,'Не удалось поставить лайк'));return;}
+    item.likes=Number(data.likes||0);
+    item.liked_by_me=!!data.liked_by_me;
+    renderArtExhibition();
+    if(artState.lightboxId==='ex:'+item.id)openExhibitionLightbox(item);
+  }catch(e){showToast('Ошибка сети');}
+  finally{if(btn)btn.disabled=false;}
+}
+
+async function reportExhibitionItem(item){
+  if(!item||!item.id)return;
+  if(!session.loggedIn){openAuthModal();return;}
+  var reason=prompt('Укажите причину жалобы (спам, оскорбление, персональные данные):','');
+  if(reason===null)return;
+  try{
+    var res=await fetch('/api/art-exhibition/'+encodeURIComponent(item.id)+'/report',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({reason:String(reason||'').trim()}),
+      ...fetchOpts
+    });
+    var data=await res.json().catch(function(){return{};});
+    if(!res.ok){showToast(apiErrorDetail(data,'Не удалось отправить жалобу'));return;}
+    if(data.auto_hidden){
+      closeArtLightbox();
+      showToast('Спасибо! Работа скрыта на проверку модератором');
+      fetchArtExhibition();
+    }else{
+      showToast('Жалоба принята — модератор проверит работу');
+    }
+  }catch(e){showToast('Ошибка сети');}
+}
+
+function openExhibitionLightbox(item){
+  if(!item||!item.image_url)return;
+  var modal=document.getElementById('artLightboxModal');
+  if(!modal)return;
+  artState.lightboxId='ex:'+String(item.id);
+  var imgEl=document.getElementById('artLbImg');
+  var titleEl=document.getElementById('artLbTitle');
+  var promptEl=document.getElementById('artLbPrompt');
+  var actsEl=document.getElementById('artLbActions');
+  var bindEl=document.getElementById('artLbBindWrap');
+  if(imgEl)imgEl.src=item.image_url;
+  var kindLbl=item.kind==='song_cover'?'Обложка':(item.kind==='gift_card'?'Открытка':'Арт');
+  if(titleEl)titleEl.textContent=String(item.title||'Работа')+' · '+kindLbl;
+  if(promptEl){
+    var parts=[];
+    if(item.author_name)parts.push('Автор: '+item.author_name);
+    if(item.card_text)parts.push('Надпись: «'+item.card_text+'»');
+    if(item.prompt)parts.push(item.prompt);
+    promptEl.textContent=parts.join('\n')||'Пример с Арт-выставки';
+  }
+  if(actsEl){
+    actsEl.innerHTML='<button type="button" id="artLbExRepeatBtn" class="upgrade-btn py-2 px-4 text-xs"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Сделать такую же</button><button type="button" id="artLbExLikeBtn" class="art-ex-like-btn'+(item.liked_by_me?' is-liked':'')+'"><i class="fa-'+(item.liked_by_me?'solid':'regular')+' fa-heart"></i> <span>'+Number(item.likes||0)+'</span></button>'+(!item.is_mine?'<button type="button" id="artLbExReportBtn" class="art-work-action is-danger ml-auto py-2 px-3" title="Пожаловаться"><i class="fa-regular fa-flag"></i> Пожаловаться</button>':'');
+    document.getElementById('artLbExRepeatBtn').addEventListener('click',function(){useExhibitionPreset(item);});
+    document.getElementById('artLbExLikeBtn').addEventListener('click',function(){toggleExhibitionLike(item,this);});
+    var rep=document.getElementById('artLbExReportBtn');
+    if(rep)rep.addEventListener('click',function(){reportExhibitionItem(item);});
+  }
+  if(bindEl){bindEl.classList.add('hidden');bindEl.innerHTML='';}
+  modal.classList.remove('hidden');
+}
+
+function renderArtExhibition(){
+  var grid=document.getElementById('artExhibitionGrid');
+  if(!grid)return;
+  var items=artState.exhibitionItems||[];
+  if(!items.length){
+    grid.innerHTML='<div class="col-span-full text-center text-xs text-zinc-400 py-8">В этой категории пока пусто — выберите «Все» или создайте свою работу!</div>';
+    return;
+  }
+  grid.innerHTML=items.map(function(item){
+    var kindBadge=item.kind==='song_cover'?'Обложка':(item.kind==='gift_card'?'Открытка':'Арт');
+    var thumb=item.preview_url||item.image_url;
+    return'<article class="art-ex-card" data-ratio="'+escHtml(item.aspect_ratio||'3:4')+'"><div class="art-ex-media"><span class="art-ex-badge">'+escHtml(kindBadge)+'</span><button type="button" class="art-work-preview-btn" data-ex-open="'+escHtml(item.id)+'" aria-label="Открыть работу крупно"><img src="'+escHtml(thumb)+'" alt="'+escHtml(item.title||'')+'" loading="lazy" decoding="async"></button></div><div class="art-ex-card-body"><div class="art-ex-title" title="'+escHtml(item.title||'')+'">'+escHtml(item.title||'Работа')+'</div><div class="art-ex-meta"><span class="truncate">'+escHtml(item.author_name||'Мастерская')+'</span>'+(item.card_text?'<span class="truncate text-yellow-400/90">«'+escHtml(item.card_text)+'»</span>':'')+'</div><div class="art-ex-actions"><button type="button" class="art-ex-like-btn'+(item.liked_by_me?' is-liked':'')+'" data-ex-like="'+escHtml(item.id)+'" aria-label="Лайк"><i class="fa-'+(item.liked_by_me?'solid':'regular')+' fa-heart"></i><span>'+Number(item.likes||0)+'</span></button><button type="button" class="art-ex-repeat-btn" data-ex-repeat="'+escHtml(item.id)+'"><i class="fa-solid fa-wand-magic-sparkles"></i> Сделать такую же</button>'+(!item.is_mine?'<button type="button" class="art-ex-rep-btn" data-ex-report="'+escHtml(item.id)+'" title="Пожаловаться" aria-label="Пожаловаться"><i class="fa-regular fa-flag"></i></button>':'')+'</div></div></article>';
+  }).join('');
+
+  grid.querySelectorAll('[data-ex-open]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var found=items.find(function(x){return String(x.id)===String(btn.getAttribute('data-ex-open'));});
+      if(found)openExhibitionLightbox(found);
+    });
+  });
+  grid.querySelectorAll('[data-ex-like]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var found=items.find(function(x){return String(x.id)===String(btn.getAttribute('data-ex-like'));});
+      if(found)toggleExhibitionLike(found,btn);
+    });
+  });
+  grid.querySelectorAll('[data-ex-repeat]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var found=items.find(function(x){return String(x.id)===String(btn.getAttribute('data-ex-repeat'));});
+      if(found)useExhibitionPreset(found);
+    });
+  });
+  grid.querySelectorAll('[data-ex-report]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var found=items.find(function(x){return String(x.id)===String(btn.getAttribute('data-ex-report'));});
+      if(found)reportExhibitionItem(found);
+    });
+  });
+}
+
 function findLibraryTrackForGen(generationId){
   if(!generationId)return null;
   return(session.serverLibrary||[]).find(function(t){return String(t.generation_id)===String(generationId);})||null;
@@ -3567,7 +3869,9 @@ function renderArtSpotlight(item){
     applyHtml='<div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-white/10"><select id="artBindSongSelect" class="art-select-pill flex-1 min-w-[160px]">'+opts+'</select><button type="button" id="artBindCoverBtn" class="art-exchange-btn"><i class="fa-solid fa-compact-disc"></i> Поставить обложкой</button>'+(linkedTrack?'<button type="button" id="artSpotlightGiftBtn" class="art-exchange-btn"><i class="fa-solid fa-gift"></i> Подарить песню</button>':'')+'</div>';
   }
   box.classList.remove('hidden');
-  box.innerHTML='<div class="art-spotlight-media"><img id="artSpotImg" src="'+escHtml(item.image_url)+'" alt="'+escHtml(item.user_prompt||'Готовое изображение')+'"></div><div class="p-4"><div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs text-emerald-400 font-semibold"><i class="fa-solid fa-check mr-1"></i>Готово</span><div class="flex flex-wrap gap-2"><button type="button" id="artSpotlightDownloadBtn" class="art-exchange-btn"><i class="fa-solid fa-download"></i> Скачать</button><button type="button" id="artSpotlightRemixBtn" class="art-exchange-btn"><i class="fa-solid fa-pen-to-square"></i> Доработать</button>'+(item.output_format!=='gif'?'<button type="button" id="artSpotlightGifBtn" class="art-exchange-btn"><i class="fa-solid fa-film"></i> В GIF</button>':'')+'<button type="button" id="artSpotlightRepeatBtn" class="art-exchange-btn"><i class="fa-solid fa-arrows-rotate"></i> Ещё вариант</button></div></div>'+applyHtml+'</div>';
+  var exBadge=artExhibitionBadgeHtml(item);
+  var exBtnHtml=artExhibitionPublishBtnHtml(item,'artSpotlight');
+  box.innerHTML='<div class="art-spotlight-media"><img id="artSpotImg" src="'+escHtml(item.image_url)+'" alt="'+escHtml(item.user_prompt||'Готовое изображение')+'"></div><div class="p-4"><div class="flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-2 flex-wrap"><span class="text-xs text-emerald-400 font-semibold"><i class="fa-solid fa-check mr-1"></i>Готово</span>'+exBadge+'</div><div class="flex flex-wrap gap-2"><button type="button" id="artSpotlightDownloadBtn" class="art-exchange-btn"><i class="fa-solid fa-download"></i> Скачать</button><button type="button" id="artSpotlightRemixBtn" class="art-exchange-btn"><i class="fa-solid fa-pen-to-square"></i> Доработать</button>'+(item.output_format!=='gif'?'<button type="button" id="artSpotlightGifBtn" class="art-exchange-btn"><i class="fa-solid fa-film"></i> В GIF</button>':'')+'<button type="button" id="artSpotlightRepeatBtn" class="art-exchange-btn"><i class="fa-solid fa-arrows-rotate"></i> Ещё вариант</button>'+exBtnHtml+'</div></div>'+applyHtml+'</div>';
 
   var spotImg=document.getElementById('artSpotImg');
   if(spotImg)spotImg.addEventListener('click',function(){openArtLightbox(item);});
@@ -3579,6 +3883,8 @@ function renderArtSpotlight(item){
   if(gifBtn)gifBtn.addEventListener('click',function(){remixArtImage(item,{toGif:true});});
   var repBtn=document.getElementById('artSpotlightRepeatBtn');
   if(repBtn)repBtn.addEventListener('click',function(){repeatArtImage(item);});
+  var exPub=document.getElementById('artSpotlightExPubBtn');
+  if(exPub)exPub.addEventListener('click',function(){handleArtExhibitionAction(item,exPub);});
   var giftBtn=document.getElementById('artSpotlightGiftBtn');
   if(giftBtn&&linkedTrack)giftBtn.addEventListener('click',function(){openGiftComposer(linkedTrack.id,linkedTrack.title||'');});
   var bindBtn=document.getElementById('artBindCoverBtn');
@@ -3623,12 +3929,15 @@ function openArtLightbox(item){
   if(titleEl)titleEl.textContent=(item.output_format==='gif'?'Живая открытка GIF':'Готовая работа')+' · '+String(item.aspect_ratio||'1:1');
   if(promptEl)promptEl.textContent=item.user_prompt||'Без описания';
   if(actsEl){
-    actsEl.innerHTML='<button type="button" id="artLbDlBtn" class="art-exchange-btn"><i class="fa-solid fa-download"></i> Скачать</button><button type="button" id="artLbRepeatBtn" class="art-exchange-btn"><i class="fa-solid fa-arrows-rotate"></i> Ещё вариант</button><button type="button" id="artLbRemixBtn" class="art-exchange-btn"><i class="fa-solid fa-pen-to-square"></i> Доработать</button>'+(item.output_format!=='gif'?'<button type="button" id="artLbGifBtn" class="art-exchange-btn"><i class="fa-solid fa-film"></i> Сделать GIF</button>':'')+'<button type="button" id="artLbDelBtn" class="art-work-action is-danger ml-auto py-2 px-3"><i class="fa-regular fa-trash-can"></i> Удалить</button>';
+    var exBtnHtml=artExhibitionPublishBtnHtml(item,'artLb');
+    actsEl.innerHTML='<button type="button" id="artLbDlBtn" class="art-exchange-btn"><i class="fa-solid fa-download"></i> Скачать</button><button type="button" id="artLbRepeatBtn" class="art-exchange-btn"><i class="fa-solid fa-arrows-rotate"></i> Ещё вариант</button><button type="button" id="artLbRemixBtn" class="art-exchange-btn"><i class="fa-solid fa-pen-to-square"></i> Доработать</button>'+(item.output_format!=='gif'?'<button type="button" id="artLbGifBtn" class="art-exchange-btn"><i class="fa-solid fa-film"></i> Сделать GIF</button>':'')+exBtnHtml+'<button type="button" id="artLbDelBtn" class="art-work-action is-danger ml-auto py-2 px-3"><i class="fa-regular fa-trash-can"></i> Удалить</button>';
     document.getElementById('artLbDlBtn').addEventListener('click',function(){saveArtImageDownload(item.image_url,item.id,item.output_format,this);});
     document.getElementById('artLbRepeatBtn').addEventListener('click',function(){repeatArtImage(item);});
     document.getElementById('artLbRemixBtn').addEventListener('click',function(){remixArtImage(item,{toGif:false});});
     var lbGif=document.getElementById('artLbGifBtn');
     if(lbGif)lbGif.addEventListener('click',function(){remixArtImage(item,{toGif:true});});
+    var lbExPub=document.getElementById('artLbExPubBtn');
+    if(lbExPub)lbExPub.addEventListener('click',function(){handleArtExhibitionAction(item,lbExPub);});
     document.getElementById('artLbDelBtn').addEventListener('click',function(){deleteArtImage(item.id);});
   }
   if(bindEl){
@@ -3704,13 +4013,19 @@ function renderArtGallery(){
   if(heading)heading.textContent='Мои работы ('+artState.items.length+')';
   grid.className='art-gallery-grid';
   grid.innerHTML=artState.items.map(function(item){
-    var statusLabel=item.status==='ready'?(item.output_format==='gif'?'GIF':'Готово'):(item.status==='drawing'?'Рисуем…':'Ошибка');
+    var statusLabel=item.status==='ready'?(item.exhibition_status==='approved'?'На Выставке':(item.exhibition_status==='pending'?'На проверке':(item.output_format==='gif'?'GIF':'Готово'))):(item.status==='drawing'?'Рисуем…':'Ошибка');
     var thumbSrc=item.preview_url||item.image_url;
     var mediaHtml=item.status==='ready'&&item.image_url
       ?'<button type="button" class="art-work-preview-btn" data-open-id="'+escHtml(item.id)+'" aria-label="Открыть работу крупно"><img src="'+escHtml(thumbSrc)+'" alt="" loading="lazy" decoding="async"></button>'
       :(item.status==='drawing'?'<div class="art-shimmer"></div>':'<i class="fa-solid fa-triangle-exclamation text-zinc-600 text-2xl"></i>');
+    var pubBtn='';
+    if(item.status==='ready'&&item.image_url&&!item.has_references){
+      if(item.exhibition_status==='approved')pubBtn='<button type="button" class="art-work-action art-work-pub text-emerald-300" data-id="'+escHtml(item.id)+'" title="Снять с Арт-выставки"><i class="fa-solid fa-globe"></i></button>';
+      else if(item.exhibition_status==='pending')pubBtn='<button type="button" class="art-work-action art-work-pub text-amber-300" data-id="'+escHtml(item.id)+'" title="На проверке модератором"><i class="fa-regular fa-clock"></i></button>';
+      else pubBtn='<button type="button" class="art-work-action art-work-pub" data-id="'+escHtml(item.id)+'" title="Опубликовать на Арт-выставку"><i class="fa-solid fa-share-from-square"></i> Выставка</button>';
+    }
     var actions=item.status==='ready'&&item.image_url
-      ?'<button type="button" class="art-work-action art-work-dl" data-id="'+escHtml(item.id)+'"><i class="fa-solid fa-download"></i> Скачать</button><button type="button" class="art-work-action art-work-remix" data-id="'+escHtml(item.id)+'"><i class="fa-solid fa-pen-to-square"></i> Доработать</button><button type="button" class="art-work-action is-danger art-work-del ml-auto" data-id="'+escHtml(item.id)+'" aria-label="Удалить"><i class="fa-regular fa-trash-can"></i></button>'
+      ?'<button type="button" class="art-work-action art-work-dl" data-id="'+escHtml(item.id)+'"><i class="fa-solid fa-download"></i> Скачать</button><button type="button" class="art-work-action art-work-remix" data-id="'+escHtml(item.id)+'"><i class="fa-solid fa-pen-to-square"></i> Доработать</button>'+pubBtn+'<button type="button" class="art-work-action is-danger art-work-del ml-auto" data-id="'+escHtml(item.id)+'" aria-label="Удалить"><i class="fa-regular fa-trash-can"></i></button>'
       :(item.status==='drawing'
         ?'<span class="text-[11px] text-zinc-400">Ожидаем ответ модели…</span>'
         :'<span class="text-[11px] text-red-300 truncate flex-1">'+escHtml(item.error_message||'Ошибка')+'</span><button type="button" class="art-work-action is-danger art-work-del" data-id="'+escHtml(item.id)+'" aria-label="Удалить"><i class="fa-regular fa-trash-can"></i></button>');
@@ -3733,6 +4048,12 @@ function renderArtGallery(){
     btn.addEventListener('click',function(){
       var found=artState.items.find(function(x){return String(x.id)===String(btn.getAttribute('data-id'));});
       if(found)remixArtImage(found,{toGif:false});
+    });
+  });
+  grid.querySelectorAll('.art-work-pub').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var found=artState.items.find(function(x){return String(x.id)===String(btn.getAttribute('data-id'));});
+      if(found)handleArtExhibitionAction(found,btn);
     });
   });
   grid.querySelectorAll('.art-work-del').forEach(function(btn){
@@ -3919,6 +4240,7 @@ async function executeArtGenerate(){
 
 async function enterArtStudio(opts){
   opts=opts||{};
+  if(opts.subView){setArtSubView(opts.subView);}
   if(session.loggedIn&&(!session.serverLibrary||!session.serverLibrary.length)){
     try{await fetchServerLibrary();}catch(e){}
   }
@@ -3929,11 +4251,31 @@ async function enterArtStudio(opts){
   }
   await fetchArtConfig(artState.generationId);
   await fetchArtGallery();
+  if(!artState.exhibitionLoaded||artState.subView==='exhibition'){
+    fetchArtExhibition();
+  }
   syncArtWalletUI();
 }
 
 function initArtStudio(){
   restoreArtDraft();
+
+  var subCreate=document.getElementById('artSubViewCreateBtn');
+  var subEx=document.getElementById('artSubViewExhibitionBtn');
+  var exOwn=document.getElementById('artExhibitionCreateOwnBtn');
+  var exSort=document.getElementById('artExhibitionSortSelect');
+  if(subCreate)subCreate.addEventListener('click',function(){setArtSubView('create');});
+  if(subEx)subEx.addEventListener('click',function(){setArtSubView('exhibition');});
+  if(exOwn)exOwn.addEventListener('click',function(){setArtSubView('create');});
+  if(exSort)exSort.addEventListener('change',function(){artState.exhibitionSort=exSort.value||'featured';fetchArtExhibition();});
+  document.querySelectorAll('.art-ex-filter-btn[data-ex-cat]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      document.querySelectorAll('.art-ex-filter-btn[data-ex-cat]').forEach(function(b){b.classList.remove('is-active');});
+      btn.classList.add('is-active');
+      artState.exhibitionCategory=btn.getAttribute('data-ex-cat')||'all';
+      fetchArtExhibition();
+    });
+  });
 
   var tablist=document.querySelector('.art-tablist');
   var tabs=Array.prototype.slice.call(document.querySelectorAll('.art-tab-btn[data-art-kind]'));

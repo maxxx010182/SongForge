@@ -551,3 +551,43 @@ class AdminPublishUnclaimedRequest(BaseModel):
     author_name: str = ""
     persona_id: str = ""
     title: str = ""
+
+
+class ArtExhibitionPublishRequest(BaseModel):
+    title: str = ""
+    author_name: str = ""
+
+
+class ArtExhibitionReportRequest(BaseModel):
+    reason: str = ""
+
+
+class ArtExhibitionModerateRequest(BaseModel):
+    action: str
+    reason: str = ""
+
+
+class ArtExhibitionItem(BaseModel):
+    id: str
+    studio_image_id: str = ""
+    is_seed: bool = False
+    is_mine: bool = False
+    author_name: str
+    title: str
+    kind: str
+    template_id: str = ""
+    aspect_ratio: str = "3:4"
+    prompt: str = ""
+    card_text: str = ""
+    image_url: str
+    preview_url: str
+    is_gif: bool = False
+    likes: int = 0
+    liked_by_me: bool = False
+    published_at: str = ""
+
+
+class ArtExhibitionLikeResponse(BaseModel):
+    id: str
+    likes: int
+    liked_by_me: bool

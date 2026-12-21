@@ -176,6 +176,20 @@ pre{font-size:.72rem;overflow:auto;max-height:200px;background:#09090b;padding:1
       </div>
       <div style="overflow-x:auto"><table><thead><tr><th>Трек</th><th>Автор</th><th>Лайки</th><th>Комменты</th><th>Действия</th></tr></thead><tbody id="showcaseBody"></tbody></table></div>
     </div>
+    <div id="panelArtExhibition" class="panel sec">
+      <h2>Арт-выставка — модерация</h2>
+      <p class="muted" style="font-size:.82rem;margin-bottom:12px">Очередь пользовательских открыток и обложек после автоматической проверки + работы с жалобами. Стартовые примеры тоже видны здесь.</p>
+      <div class="row" style="margin-bottom:14px">
+        <select id="artExStatusFilter" style="width:auto;min-width:190px">
+          <option value="pending">На проверке</option>
+          <option value="all">Все работы</option>
+          <option value="approved">Одобренные</option>
+          <option value="rejected">Отклонённые / скрытые</option>
+        </select>
+        <button class="btn" type="button" id="artExReload">Обновить</button>
+      </div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Превью</th><th>Название и текст</th><th>Автор</th><th>Статус</th><th>Действия</th></tr></thead><tbody id="artExBody"></tbody></table></div>
+    </div>
     <div id="panelUnclaimed" class="panel sec">
       <h2>Песни без выкупа 14 дней</h2>
       <p class="muted" style="font-size:.9rem;line-height:1.45;margin-bottom:14px">Сами на МузПлощадку не попадают. Здесь песня, которую не выкупили за 14 дней. Послушайте отрывок и решите: опубликовать, чтобы другие увидели, что умеет студия, или удалить совсем. Пока вы не нажмёте, на площадке её нет. Перед публикацией убедитесь, что в тексте нет ФИО, телефонов, персональных подробностей или чужих стихов.</p>
@@ -482,6 +496,48 @@ async function loadShowcase(){await loadPersonas();var d=await api('/api/admin/s
     return'<tr><td>'+esc(t.title)+'</td><td>'+esc(t.author_name)+'</td><td>'+likes+'</td><td>'+comments+'</td><td style="white-space:nowrap">'+showcaseActionButtons(t)+'</td></tr>';
   }).join('')||'<tr><td colspan="5" class="muted">Нет опубликованных треков. Опубликуйте песню на МузПлощадке.</td></tr>';
   document.querySelectorAll('#showcaseBody button').forEach(function(btn){btn.onclick=function(){handleShowcaseAction(btn);};});
+}
+
+async function loadArtExhibitionAdmin(){
+  var sel=document.getElementById('artExStatusFilter');
+  var st=sel?sel.value:'pending';
+  var d=await api('/api/admin/art-exhibition?status='+encodeURIComponent(st)+'&limit=100');
+  var items=d.items||[];
+  var body=document.getElementById('artExBody');
+  if(!body)return;
+  body.innerHTML=items.map(function(it){
+    var stBadge=it.moderation_status==='approved'?'<span class="badge">одобрено</span>':(it.moderation_status==='pending'?'<span class="badge" style="color:#fcd34d;border-color:#78350f">проверка</span>':'<span class="badge" style="color:#fca5a5;border-color:#7f1d1d">'+esc(it.moderation_status)+'</span>');
+    var rep=it.reports_count?(' <span class="muted">(жалоб: '+it.reports_count+')</span>'):'';
+    var imgTag='<img src="'+esc(it.preview_url||it.image_url)+'" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px;background:#09090b">';
+    var info='<div><strong>'+esc(it.title)+'</strong>'+(it.is_seed?' <span class="muted">[seed]</span>':'')+'</div>'
+      +(it.card_text?'<div class="muted" style="font-size:.75rem">Надпись: «'+esc(it.card_text)+'»</div>':'')
+      +'<div class="muted" style="font-size:.74rem;max-width:340px;white-space:normal">'+esc((it.prompt||'').slice(0,140))+'</div>';
+    var who=esc(it.author_name||'')+(it.user_email?('<div class="muted" style="font-size:.72rem">'+esc(it.user_email)+'</div>'):'');
+    var statusCol=stBadge+rep+(it.moderation_reason?('<div class="muted" style="font-size:.72rem;max-width:190px;white-space:normal">'+esc(it.moderation_reason)+'</div>'):'');
+    var btns='<button class="btn" type="button" data-ex-act="approve" data-ex-id="'+esc(it.id)+'">Одобрить</button> '
+      +'<button class="btn" type="button" data-ex-act="hide" data-ex-id="'+esc(it.id)+'">Скрыть</button> '
+      +'<button class="btn danger" type="button" data-ex-act="delete" data-ex-id="'+esc(it.id)+'">Удалить</button>';
+    return'<tr><td>'+imgTag+'</td><td>'+info+'</td><td>'+who+'</td><td>'+statusCol+'</td><td style="white-space:nowrap">'+btns+'</td></tr>';
+  }).join('')||'<tr><td colspan="5" class="muted">В этом фильтре пусто.</td></tr>';
+  body.querySelectorAll('[data-ex-act]').forEach(function(btn){
+    btn.onclick=async function(){
+      var act=btn.getAttribute('data-ex-act');
+      var id=btn.getAttribute('data-ex-id');
+      if(act==='delete'&&!confirm('Удалить работу с Арт-выставки?'))return;
+      btn.disabled=true;
+      try{
+        await api('/api/admin/art-exhibition/'+encodeURIComponent(id)+'/moderate',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({action:act,reason:''})
+        });
+        await loadArtExhibitionAdmin();
+      }catch(e){
+        alert(e.message||'Ошибка');
+        btn.disabled=false;
+      }
+    };
+  });
 }
 
 var adminAudioPlayer=null;
@@ -802,6 +858,7 @@ function buildNav(){
   if(has('broadcast:write'))tabs.push({id:'panelMail',label:'Рассылка',load:loadMail});
   if(has('generations:read'))tabs.push({id:'panelGen',label:'Генерации',load:loadGen});
   if(has('showcase:write'))tabs.push({id:'panelShowcase',label:'Витрина',load:loadShowcase});
+  if(has('moderation:write'))tabs.push({id:'panelArtExhibition',label:'Арт-выставка',load:loadArtExhibitionAdmin});
   if(has('showcase:write'))tabs.push({id:'panelUnclaimed',label:'Демо 14 дней',load:loadUnclaimed});
   if(has('users:read'))tabs.push({id:'panelUsers',label:'Пользователи'});
   if(has('admins:manage'))tabs.push({id:'panelAdmins',label:'Команда',load:loadAdmins});
@@ -826,6 +883,10 @@ async function init(){
   document.getElementById('app').classList.remove('hidden');
   document.getElementById('roleBadge').textContent=me.role;
   document.getElementById('adminWho').textContent=(me.display_name||'')+(me.email?' · '+me.email:'');
+  var artExReloadBtn=document.getElementById('artExReload');
+  var artExFilterSel=document.getElementById('artExStatusFilter');
+  if(artExReloadBtn)artExReloadBtn.onclick=function(){loadArtExhibitionAdmin();};
+  if(artExFilterSel)artExFilterSel.onchange=function(){loadArtExhibitionAdmin();};
   buildNav();
   loadDash();
   loadNotice();
