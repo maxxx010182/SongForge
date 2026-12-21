@@ -49,6 +49,8 @@ from backend.models import (
     AdminArtStudioRequest,
     ApplyCoverRequest,
     ArtStudioModeResponse,
+    HolidayThemeResponse,
+    AdminHolidayThemeRequest,
     ExchangeBrushesRequest,
     PostcardDrawRequest,
     AdminDashboardResponse,
@@ -77,7 +79,7 @@ from backend.services.admin_service import AdminService
 from backend.services.image_card_service import ImageCardError, ImageCardService
 from backend.services.studio_image_service import StudioImageError, StudioImageService
 from backend.services.gift_service import GiftService, OCCASION_DEFAULTS
-from backend.services import art_studio_gate
+from backend.services import art_studio_gate, holiday_theme_gate
 from backend.services import site_notice as site_notice_service
 from backend.services.demo_claim import UNCLAIMED_HOURS
 from backend.services.showcase_admin_service import ShowcaseAdminService
@@ -173,7 +175,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.202", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.203", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -1276,6 +1278,31 @@ async def admin_set_art_studio(
     return ArtStudioModeResponse(mode=mode)
 
 
+@app.get("/api/admin/holiday-theme", response_model=HolidayThemeResponse)
+async def admin_get_holiday_theme(admin_user: dict = Depends(require_admin_user)):
+    try:
+        admin_service.assert_permission(admin_user["admin_role"], "dashboard:read")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    return HolidayThemeResponse(theme=holiday_theme_gate.get_holiday_theme())
+
+
+@app.post("/api/admin/holiday-theme", response_model=HolidayThemeResponse)
+async def admin_set_holiday_theme(
+    req: AdminHolidayThemeRequest,
+    admin_user: dict = Depends(require_admin_user),
+):
+    role = admin_user.get("admin_role") or ""
+    if role not in {"super_admin", "admin"}:
+        raise HTTPException(status_code=403, detail="Недостаточно прав")
+    try:
+        theme = holiday_theme_gate.set_holiday_theme(req.theme)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    log.info("Holiday theme=%s by %s", theme, role)
+    return HolidayThemeResponse(theme=theme)
+
+
 @app.get("/api/admin/provider-balances")
 async def admin_provider_balances(admin_user: dict = Depends(require_admin_user)):
     """Актуальные кредиты Kie + sunoapi.org (для админки)."""
@@ -2079,6 +2106,7 @@ async def get_me(
         guest_limit=GUEST_GENERATION_LIMIT,
         payment_provider=PAYMENT_PROVIDER,
         art_studio_enabled=_user_art_enabled(user),
+        holiday_theme=holiday_theme_gate.get_holiday_theme(),
         messenger_brief=handoff.get("brief") or "",
         messenger_own_lyrics=handoff.get("own_lyrics") or "",
         messenger_genre=handoff.get("genre") or "",

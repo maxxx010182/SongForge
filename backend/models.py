@@ -297,6 +297,7 @@ class MeResponse(BaseModel):
     guest_limit: int = 1
     payment_provider: str = "stub"
     art_studio_enabled: bool = False
+    holiday_theme: str = "off"
     messenger_brief: str = ""
     messenger_own_lyrics: str = ""
     messenger_genre: str = ""
@@ -474,6 +475,14 @@ class ArtStudioModeResponse(BaseModel):
 
 class AdminArtStudioRequest(BaseModel):
     mode: str
+
+
+class HolidayThemeResponse(BaseModel):
+    theme: str = "newyear"
+
+
+class AdminHolidayThemeRequest(BaseModel):
+    theme: str
 
 
 class AdminGrantRequest(BaseModel):

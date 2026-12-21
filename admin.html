@@ -99,6 +99,19 @@ pre{font-size:.72rem;overflow:auto;max-height:200px;background:#09090b;padding:1
         <span class="muted" id="artStudioMsg"></span>
       </div>
     </div>
+    <div class="sec" id="holidayThemeAdminSec">
+      <h2>Новогоднее оформление сайта</h2>
+      <p class="muted" style="font-size:.8rem;margin-bottom:12px">Включает праздничную гирлянду под шапкой, лёгкий снег на фоне и новогодние идеи в кнопке «Вдохновение».</p>
+      <fieldset style="border:0;padding:0;margin:0 0 10px 0;display:flex;flex-wrap:wrap;gap:14px">
+        <legend class="muted" style="font-size:.75rem;margin-bottom:8px">Режим оформления</legend>
+        <label style="display:inline-flex;gap:6px;align-items:center;font-size:.9rem;cursor:pointer"><input type="radio" name="holidayThemeMode" value="newyear" style="accent-color:#eab308"> Включено (Новый год)</label>
+        <label style="display:inline-flex;gap:6px;align-items:center;font-size:.9rem;cursor:pointer"><input type="radio" name="holidayThemeMode" value="off" style="accent-color:#eab308"> Выключено (обычный вид)</label>
+      </fieldset>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" type="button" id="holidayThemeSave">Сохранить оформление</button>
+        <span class="muted" id="holidayThemeMsg"></span>
+      </div>
+    </div>
     <div class="grid" id="stats"></div>
     <div class="sec" id="providerBalSec">
       <h2>Балансы провайдеров <button class="btn" type="button" id="balReload" style="margin-left:8px">Обновить</button></h2>
@@ -400,6 +413,31 @@ async function saveArtStudioMode(){
       body:JSON.stringify({mode:mode})
     });
     if(msg)msg.textContent=d.mode==='public'?'Сохранено: открыта для всех.':(d.mode==='admins'?'Сохранено: только админам (тест).':'Сохранено: выключена.');
+  }catch(e){
+    if(msg)msg.textContent=e.message||'Не удалось сохранить';
+  }
+}
+async function loadHolidayTheme(){
+  try{
+    var d=await api('/api/admin/holiday-theme');
+    var theme=d.theme||'newyear';
+    document.querySelectorAll('input[name="holidayThemeMode"]').forEach(function(r){r.checked=(r.value===theme);});
+    var msg=document.getElementById('holidayThemeMsg');
+    if(msg)msg.textContent=theme==='newyear'?'Включено (Новый год)':'Выключено (обычный вид)';
+  }catch(e){}
+}
+async function saveHolidayTheme(){
+  var msg=document.getElementById('holidayThemeMsg');
+  var sel=document.querySelector('input[name="holidayThemeMode"]:checked');
+  var theme=sel?sel.value:'newyear';
+  if(msg)msg.textContent='Сохраняем…';
+  try{
+    var d=await api('/api/admin/holiday-theme',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({theme:theme})
+    });
+    if(msg)msg.textContent=d.theme==='newyear'?'Сохранено: новогоднее оформление включено.':'Сохранено: обычный вид сайта.';
   }catch(e){
     if(msg)msg.textContent=e.message||'Не удалось сохранить';
   }
@@ -792,8 +830,10 @@ async function init(){
   loadDash();
   loadNotice();
   loadArtStudioMode();
+  loadHolidayTheme();
   document.getElementById('noticeSave').onclick=saveNotice;
   document.getElementById('artStudioSave').onclick=saveArtStudioMode;
+  document.getElementById('holidayThemeSave').onclick=saveHolidayTheme;
   if(!has('admins:manage'))document.getElementById('panelAdmins').innerHTML='<p class="muted">Раздел только для super_admin</p>';
   document.getElementById('genReload').onclick=loadGen;
   document.getElementById('balReload').onclick=loadProviderBal;
