@@ -939,6 +939,17 @@ class StudioImageService:
                     (row["generation_id"], row["user_id"]),
                 )
         log.info("studio_image refunded id=%s", image_id)
+        try:
+            from backend.services.art_notify import notify_admin_art
+
+            notify_admin_art(
+                f"⚠️ Сбой Арт-студии (ресурсы возвращены пользователю)\n"
+                f"ID: {image_id}\n"
+                f"Пользователь: {row['user_id']}\n"
+                f"Причина: {(error_message or 'Неизвестная ошибка')[:300]}"
+            )
+        except Exception:
+            pass
 
     def _cleanup_row_files(self, row: dict) -> None:
         raw = row.get("ref_file_ids_json") or "[]"

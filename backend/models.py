@@ -556,6 +556,7 @@ class AdminPublishUnclaimedRequest(BaseModel):
 class ArtExhibitionPublishRequest(BaseModel):
     title: str = ""
     author_name: str = ""
+    consent_accepted: bool = False
 
 
 class ArtExhibitionReportRequest(BaseModel):
@@ -567,11 +568,22 @@ class ArtExhibitionModerateRequest(BaseModel):
     reason: str = ""
 
 
+class ArtExhibitionAdminUpdateRequest(BaseModel):
+    title: str = ""
+    author_name: str = ""
+
+
+class ArtExhibitionBoostLikesRequest(BaseModel):
+    count: int = 10
+
+
 class ArtExhibitionItem(BaseModel):
     id: str
     studio_image_id: str = ""
     is_seed: bool = False
     is_mine: bool = False
+    has_references: bool = False
+    suggest_photo: bool = False
     author_name: str
     title: str
     kind: str

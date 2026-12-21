@@ -143,6 +143,54 @@ class KieClient:
         log.info("Kie/%s response received (%s chars)", slug, len(text))
         return text
 
+    def complete_with_image(
+        self,
+        system_prompt: str,
+        user_text: str,
+        image_data_url: str,
+        *,
+        max_tokens: int = 220,
+        temperature: float = 0.0,
+        model: str = MODEL_LITE,
+        timeout: int = 45,
+    ) -> str:
+        """Vision-запрос (текст + data:image/... base64) в OpenAI-совместимом формате."""
+        if not KIE_API_KEY:
+            raise RuntimeError("KIE_API_KEY is not configured")
+        slug = self._resolve_slug(model)
+        url = self._chat_url(slug)
+        headers = {
+            "Authorization": f"Bearer {KIE_API_KEY}",
+            "Content-Type": "application/json",
+        }
+        body: dict[str, Any] = {
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": user_text},
+                        {"type": "image_url", "image_url": {"url": image_data_url}},
+                    ],
+                },
+            ],
+            "stream": False,
+            "include_thoughts": False,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+        }
+        if "pro" in slug:
+            body["reasoning_effort"] = "low"
+        response = requests.post(url, headers=headers, json=body, timeout=timeout)
+        if response.status_code >= 400:
+            raise RuntimeError(
+                f"Kie Vision {slug} error {response.status_code}: {response.text[:300]}"
+            )
+        text = self._extract_text(response.json())
+        if not text:
+            raise RuntimeError("Empty Kie Vision response")
+        return text
+
     @staticmethod
     def _extract_text(data: dict[str, Any]) -> str:
         # OpenAI chat.completion

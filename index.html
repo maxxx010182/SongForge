@@ -111,6 +111,8 @@
         .sf-select{width:100%;background:rgba(0,0,0,0.5);border:1px solid rgb(39,39,42);border-radius:0.75rem;padding:0.625rem 2.25rem 0.625rem 1rem;font-size:0.875rem;color:#fff;outline:none;transition:border-color 0.2s;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23a1a1aa' d='M3 4.5L6 8l3-3.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 0.75rem center}
         .sf-select:focus{border-color:rgba(var(--sf-accent-rgb),0.5)}
         .bottom-nav{display:grid;grid-template-columns:repeat(5,1fr);align-items:stretch;padding:.5rem 0 max(.5rem,env(safe-area-inset-bottom,0px))}
+        .bottom-nav.has-art{grid-template-columns:repeat(6,1fr)}
+        @media(max-width:460px){.bottom-nav.has-art a span{font-size:9px;letter-spacing:-0.025em}}
         .demo-card{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
         .demo-card img{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:0 0 auto}
         .demo-actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -498,22 +500,23 @@
         .art-spotlight{border-radius:1.35rem;overflow:hidden;background:rgba(0,0,0,.42);border:1px solid rgba(var(--sf-accent-rgb),.32);margin-top:1rem}
         .art-spotlight-media{position:relative;max-height:420px;background:#09090b;display:flex;align-items:center;justify-content:center}
         .art-spotlight-media img{max-width:100%;max-height:420px;object-fit:contain;display:block;cursor:zoom-in}
-        .art-gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:.85rem}
-        .art-work-card{border-radius:1.15rem;overflow:hidden;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;transition:border-color .15s}
+        .art-gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+        @media(min-width:640px){.art-gallery-grid{gap:.85rem}}
+        .art-work-card{border-radius:1rem;overflow:hidden;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;transition:border-color .15s}
         .art-work-card:hover{border-color:rgba(var(--sf-accent-rgb),.35)}
         .art-work-media{position:relative;aspect-ratio:1/1;background:#121216;overflow:hidden;display:flex;align-items:center;justify-content:center}
         .art-work-preview-btn{width:100%;height:100%;padding:0;border:none;background:transparent;cursor:zoom-in;display:block}
-        .art-work-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .25s}
+        .art-work-media img{width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block;transition:transform .25s}
         .art-work-card:hover .art-work-media img{transform:scale(1.03)}
-        .art-work-badge{position:absolute;top:.45rem;left:.45rem;padding:.18rem .5rem;border-radius:999px;font-size:.66rem;font-weight:700;background:rgba(0,0,0,.76);color:#fafafa;border:1px solid rgba(255,255,255,.16);pointer-events:none}
-        .art-work-action{display:inline-flex;align-items:center;gap:.25rem;padding:.24rem .48rem;border-radius:.55rem;font-size:.7rem;font-weight:600;color:#d4d4d8;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);cursor:pointer;transition:border-color .15s,color .15s}
+        .art-work-badge{position:absolute;top:.35rem;left:.35rem;padding:.15rem .45rem;border-radius:999px;font-size:.62rem;font-weight:700;background:rgba(0,0,0,.76);color:#fafafa;border:1px solid rgba(255,255,255,.16);pointer-events:none}
+        .art-work-action{display:inline-flex;align-items:center;gap:.2rem;padding:.22rem .4rem;border-radius:.5rem;font-size:.68rem;font-weight:600;color:#d4d4d8;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);cursor:pointer;transition:border-color .15s,color .15s}
         .art-work-action:hover{border-color:rgba(var(--sf-accent-rgb),.45);color:var(--sf-accent)}
         .art-work-action.is-danger:hover{border-color:rgba(248,113,113,.6);color:#f87171}
         .art-shimmer{width:100%;height:100%;background:linear-gradient(110deg,rgba(255,255,255,.03) 20%,rgba(var(--sf-accent-rgb),.18) 50%,rgba(255,255,255,.03) 80%);background-size:200% 100%;animation:art-shimmer-move 1.6s linear infinite}
         @keyframes art-shimmer-move{to{background-position:-200% 0}}
         @media(prefers-reduced-motion:reduce){.art-shimmer{animation:none}}
 
-        /* Арт-выставка */
+        /* Арт-выставка (сетка 3x3 как на МузПлощадке) */
         .art-view-switcher{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;padding:.32rem;margin-bottom:1rem;border-radius:1rem;background:rgba(0,0,0,.44);border:1px solid rgba(255,255,255,.1)}
         .art-view-btn{display:flex;align-items:center;justify-content:center;gap:.45rem;min-height:40px;padding:.45rem .8rem;border-radius:.75rem;border:none;background:transparent;color:#d4d4d8;font-size:.84rem;font-weight:600;cursor:pointer;transition:background .15s,color .15s}
         .art-view-btn:hover{color:#fff;background:rgba(255,255,255,.05)}
@@ -524,24 +527,26 @@
         .art-ex-filters{display:flex;flex-wrap:wrap;gap:.35rem}
         .art-ex-filter-btn{min-height:32px;padding:.3rem .72rem;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#d4d4d8;font-size:.76rem;font-weight:600;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
         .art-ex-filter-btn.is-active{border-color:rgba(var(--sf-accent-rgb),.55);background:rgba(var(--sf-accent-rgb),.2);color:var(--sf-accent)}
-        .art-ex-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}
-        @media(min-width:640px){.art-ex-grid{grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:.9rem}}
-        .art-ex-card{border-radius:1.15rem;overflow:hidden;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;transition:border-color .15s,transform .15s}
+        .art-ex-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+        @media(min-width:640px){.art-ex-grid{gap:.85rem}}
+        .art-ex-card{border-radius:1rem;overflow:hidden;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;transition:border-color .15s,transform .15s}
         .art-ex-card:hover{border-color:rgba(var(--sf-accent-rgb),.45);transform:translateY(-1px)}
-        .art-ex-media{position:relative;aspect-ratio:3/4;background:#0d0e13;overflow:hidden}
-        .art-ex-card[data-ratio="1:1"] .art-ex-media{aspect-ratio:1/1}
-        .art-ex-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .28s}
+        .art-ex-media{position:relative;aspect-ratio:1/1;background:#0d0e13;overflow:hidden}
+        .art-ex-media img{width:100%;height:100%;object-fit:cover;object-position:center 20%;display:block;transition:transform .28s}
         .art-ex-card:hover .art-ex-media img{transform:scale(1.03)}
-        .art-ex-badge{position:absolute;top:.45rem;left:.45rem;padding:.18rem .52rem;border-radius:999px;font-size:.66rem;font-weight:700;background:rgba(0,0,0,.74);color:#f4f4f5;border:1px solid rgba(255,255,255,.16);pointer-events:none}
-        .art-ex-card-body{padding:.68rem .72rem;display:flex;flex-direction:column;gap:.45rem;flex:1}
-        .art-ex-title{font-size:.82rem;font-weight:700;color:#fafafa;line-height:1.25;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
-        .art-ex-meta{display:flex;align-items:center;justify-content:space-between;gap:.4rem;font-size:.7rem;color:#a1a1aa}
-        .art-ex-actions{display:flex;align-items:center;gap:.35rem;margin-top:auto;padding-top:.2rem}
-        .art-ex-like-btn{display:inline-flex;align-items:center;gap:.28rem;min-height:30px;padding:.24rem .55rem;border-radius:.65rem;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#d4d4d8;font-size:.72rem;font-weight:600;cursor:pointer}
+        .art-ex-badge{position:absolute;top:.35rem;left:.35rem;padding:.14rem .44rem;border-radius:999px;font-size:.6rem;font-weight:700;background:rgba(0,0,0,.76);color:#f4f4f5;border:1px solid rgba(255,255,255,.16);pointer-events:none}
+        .art-ex-card-body{padding:.48rem .52rem;display:flex;flex-direction:column;gap:.35rem;flex:1}
+        @media(min-width:640px){.art-ex-card-body{padding:.65rem .7rem;gap:.42rem}}
+        .art-ex-title{font-size:.73rem;font-weight:700;color:#fafafa;line-height:1.22;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+        @media(min-width:640px){.art-ex-title{font-size:.82rem}}
+        .art-ex-meta{display:flex;align-items:center;justify-content:space-between;gap:.3rem;font-size:.65rem;color:#a1a1aa}
+        .art-ex-actions{display:flex;align-items:center;gap:.26rem;margin-top:auto;padding-top:.15rem;flex-wrap:wrap}
+        .art-ex-like-btn{display:inline-flex;align-items:center;gap:.22rem;min-height:26px;padding:.18rem .4rem;border-radius:.55rem;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#d4d4d8;font-size:.66rem;font-weight:600;cursor:pointer}
         .art-ex-like-btn.is-liked{border-color:rgba(244,63,94,.55);background:rgba(244,63,94,.16);color:#fda4af}
-        .art-ex-repeat-btn{flex:1;min-height:30px;display:inline-flex;align-items:center;justify-content:center;gap:.32rem;padding:.26rem .58rem;border-radius:.65rem;border:1px solid rgba(var(--sf-accent-rgb),.45);background:rgba(var(--sf-accent-rgb),.18);color:var(--sf-accent);font-size:.72rem;font-weight:700;cursor:pointer;white-space:nowrap}
+        .art-ex-repeat-btn{flex:1;min-height:26px;display:inline-flex;align-items:center;justify-content:center;gap:.24rem;padding:.2rem .4rem;border-radius:.55rem;border:1px solid rgba(var(--sf-accent-rgb),.45);background:rgba(var(--sf-accent-rgb),.18);color:var(--sf-accent);font-size:.64rem;font-weight:700;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        @media(min-width:640px){.art-ex-repeat-btn{min-height:30px;font-size:.72rem;padding:.24rem .55rem}.art-ex-like-btn{min-height:30px;font-size:.72rem;padding:.22rem .52rem}}
         .art-ex-repeat-btn:hover{background:rgba(var(--sf-accent-rgb),.3)}
-        .art-ex-rep-btn{min-height:30px;min-width:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:.6rem;border:1px solid transparent;background:transparent;color:#71717a;font-size:.72rem;cursor:pointer}
+        .art-ex-rep-btn{min-height:26px;min-width:24px;display:inline-flex;align-items:center;justify-content:center;border-radius:.5rem;border:1px solid transparent;background:transparent;color:#71717a;font-size:.66rem;cursor:pointer}
         .art-ex-rep-btn:hover{color:#fca5a5;border-color:rgba(248,113,113,.35)}
         .art-status-pill{display:inline-flex;align-items:center;gap:.25rem;padding:.18rem .52rem;border-radius:999px;font-size:.66rem;font-weight:700}
         .art-status-pill.is-approved{background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(16,185,129,.4)}
@@ -1026,6 +1031,7 @@
                 <button type="button" id="artRefreshGalleryBtn" class="text-xs text-zinc-400 hover:text-yellow-400 transition"><i class="fa-solid fa-arrows-rotate mr-1"></i>Обновить</button>
             </div>
             <div id="artGalleryGrid" class="art-gallery-grid"></div>
+            <div id="artGalleryPagination" class="lib-pagination hidden"></div>
         </div>
         </div>
 
@@ -1033,7 +1039,7 @@
             <div class="art-ex-hero">
                 <div class="min-w-0">
                     <div class="text-sm sm:text-base font-title font-bold text-white">Арт-выставка работ и открыток</div>
-                    <p class="text-xs text-zinc-400 mt-0.5">Готовые идеи от мастеров и пользователей. Нажмите «Сделать такую же» — шаблон и описание подставятся сразу в форму.</p>
+                    <p class="text-xs text-zinc-400 mt-0.5">Яркие идеи от студии и пользователей. Нажмите «Сделать похожее» — шаблон и описание подставятся сразу в форму.</p>
                 </div>
                 <button type="button" id="artExhibitionCreateOwnBtn" class="art-exchange-btn shrink-0"><i class="fa-solid fa-plus"></i> Создать свою</button>
             </div>
@@ -1051,6 +1057,7 @@
                 </select>
             </div>
             <div id="artExhibitionGrid" class="art-ex-grid"></div>
+            <div id="artExhibitionPagination" class="lib-pagination hidden"></div>
         </div>
     </div>
 
@@ -1097,6 +1104,33 @@
             <div class="art-confirm-actions">
                 <button type="button" id="artExCancelBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/10 text-zinc-300 border border-white/10 transition">Отмена</button>
                 <button type="button" id="artExConfirmBtn" class="px-4 py-2 rounded-xl text-xs font-bold bg-yellow-400 hover:bg-yellow-300 text-black transition shadow-lg shadow-yellow-500/20">Да, обменять</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модалка публикации работы на Арт-выставку (ст. 152.1 ГК РФ / 152-ФЗ) -->
+    <div id="artExPublishModal" class="hidden art-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="artExPubModalTitle">
+        <div class="art-confirm-dialog">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h3 id="artExPubModalTitle" class="text-base font-bold text-white">Опубликовать на Арт-выставку</h3>
+                    <p class="text-xs text-zinc-400 mt-1">Готовый арт появится в общей ленте под вашим псевдонимом. Исходные ваши фото не публикуются.</p>
+                </div>
+                <button type="button" id="artExPubCloseBtn" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 text-zinc-400 flex items-center justify-center shrink-0" aria-label="Закрыть">✕</button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label for="artExPubTitleInput" class="text-xs font-semibold text-zinc-300 block mb-1">Название работы (по желанию)</label>
+                    <input id="artExPubTitleInput" type="text" maxlength="80" class="art-control py-2 text-sm" placeholder="Например: С годом Огненной Козы">
+                </div>
+                <label id="artExPubConsentWrap" for="artExPubConsentCb" class="art-consent-box">
+                    <input id="artExPubConsentCb" type="checkbox" class="art-native-check mt-0.5">
+                    <span class="text-xs text-zinc-300 leading-relaxed">Подтверждаю, что на изображении я лично (18+) либо получено согласие изображённого лица на публикацию на открытой Арт-выставке (ст. 152.1 ГК РФ, 152-ФЗ), отсутствуют несовершеннолетние и запрещённый контент.</span>
+                </label>
+            </div>
+            <div class="art-confirm-actions">
+                <button type="button" id="artExPubCancelBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/10 text-zinc-300 border border-white/10 transition">Отмена</button>
+                <button type="button" id="artExPubSubmitBtn" class="px-4 py-2 rounded-xl text-xs font-bold bg-yellow-400 hover:bg-yellow-300 text-black transition shadow-lg shadow-yellow-500/20">Опубликовать</button>
             </div>
         </div>
     </div>
@@ -1495,8 +1529,9 @@
 <!-- Нижняя навигация (5 пунктов — МузПлощадка строго по центру) -->
 <div id="bottomNav" class="fixed bottom-0 left-0 right-0 bg-black/80 border-t border-white/10 z-[60] lg:hidden bottom-nav">
     <a data-nav="create" class="rounded-2xl active-nav"><i class="fa-solid fa-wand-magic-sparkles text-xl"></i><span class="text-[10px] sm:text-[11px]">Студия</span></a>
+    <a data-nav="art" id="bottomNavArtLink" class="rounded-2xl hidden"><i class="fa-solid fa-paintbrush text-xl"></i><span class="text-[10px] sm:text-[11px]">Арт</span></a>
     <a data-nav="library" class="rounded-2xl"><i class="fa-solid fa-tower-broadcast text-xl"></i><span class="text-[10px] sm:text-[11px]">Фонотека</span></a>
-    <a data-nav="explore" class="rounded-2xl"><i class="fa-solid fa-trophy text-xl"></i><span class="text-[10px] sm:text-[11px]">МузПлощадка</span></a>
+    <a data-nav="explore" class="rounded-2xl"><i class="fa-solid fa-trophy text-xl"></i><span class="text-[10px] sm:text-[11px]">МузПлощадь</span></a>
     <a data-nav="profile" class="rounded-2xl"><i class="fa-regular fa-user text-xl"></i><span class="text-[10px] sm:text-[11px]">Кабинет</span></a>
     <a data-nav="payment" class="rounded-2xl"><i class="fa-regular fa-gem text-xl"></i><span class="text-[10px] sm:text-[11px]">Пакеты</span></a>
 </div>
@@ -2904,6 +2939,9 @@ var artState={
   exhibitionCategory:'all',
   exhibitionSort:'featured',
   exhibitionLoaded:false,
+  exPage:0,
+  galleryPage:0,
+  pendingPubItem:null,
   pollTimer:null,
   busy:false,
   lightboxId:''
@@ -2964,6 +3002,10 @@ function applyArtVisibilityUI(){
   var on=!!session.artStudioEnabled;
   var nav=document.getElementById('headerNavArtLink');
   if(nav)nav.classList.toggle('hidden',!on);
+  var bNav=document.getElementById('bottomNav');
+  var bArt=document.getElementById('bottomNavArtLink');
+  if(bNav)bNav.classList.toggle('has-art',on);
+  if(bArt)bArt.classList.toggle('hidden',!on);
   var hBtn=document.getElementById('headerBrushesBtn');
   if(hBtn)hBtn.classList.toggle('hidden',!on);
   var pCard=document.getElementById('profileBrushesCard');
@@ -3625,9 +3667,6 @@ function artExhibitionBadgeHtml(item){
 
 function artExhibitionPublishBtnHtml(item,idPrefix){
   if(!item||item.status!=='ready'||!item.image_url)return'';
-  if(item.has_references){
-    return'<span class="text-[11px] text-zinc-400" title="Работы по личным фото не публикуются на общую выставку (152-ФЗ)"><i class="fa-solid fa-shield-halved mr-1"></i>Личное фото (без выставки)</span>';
-  }
   if(item.exhibition_status==='approved'){
     return'<button type="button" id="'+idPrefix+'ExPubBtn" class="art-exchange-btn"><i class="fa-solid fa-eye-slash"></i> Снять с выставки</button>';
   }
@@ -3637,38 +3676,94 @@ function artExhibitionPublishBtnHtml(item,idPrefix){
   return'<button type="button" id="'+idPrefix+'ExPubBtn" class="art-exchange-btn"><i class="fa-solid fa-share-from-square"></i> На Выставку</button>';
 }
 
+function openArtExPublishModal(item){
+  if(!item||!item.id)return;
+  if(!session.loggedIn){openAuthModal();return;}
+  artState.pendingPubItem=item;
+  var modal=document.getElementById('artExPublishModal');
+  var titleEl=document.getElementById('artExPubTitleInput');
+  var cb=document.getElementById('artExPubConsentCb');
+  var wrap=document.getElementById('artExPubConsentWrap');
+  if(titleEl)titleEl.value=(item.user_prompt||'').slice(0,64);
+  if(cb)cb.checked=false;
+  if(wrap)wrap.classList.remove('is-error');
+  if(modal)modal.classList.remove('hidden');
+}
+
+function closeArtExPublishModal(){
+  var modal=document.getElementById('artExPublishModal');
+  if(modal)modal.classList.add('hidden');
+  artState.pendingPubItem=null;
+}
+
+async function submitArtExPublishModal(){
+  var item=artState.pendingPubItem;
+  if(!item)return;
+  var cb=document.getElementById('artExPubConsentCb');
+  var wrap=document.getElementById('artExPubConsentWrap');
+  var titleEl=document.getElementById('artExPubTitleInput');
+  var submitBtn=document.getElementById('artExPubSubmitBtn');
+  var consent=!!(cb&&cb.checked);
+  if(!consent){
+    if(wrap)wrap.classList.add('is-error');
+    showToast('Поставьте галочку согласия для публикации на Выставку');
+    return;
+  }
+  if(wrap)wrap.classList.remove('is-error');
+  if(submitBtn){submitBtn.disabled=true;submitBtn.textContent='Проверяем…';}
+  try{
+    var res=await fetch('/api/images/'+encodeURIComponent(item.id)+'/publish-exhibition',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        title:titleEl?titleEl.value.trim():'',
+        author_name:(session.user&&session.user.display_name)||'',
+        consent_accepted:true
+      }),
+      ...fetchOpts
+    });
+    var data=await res.json().catch(function(){return{};});
+    if(!res.ok){
+      showToast(apiErrorDetail(data,'Не удалось опубликовать'));
+      return;
+    }
+    item.exhibition_status=data.moderation_status||'pending';
+    item.exhibition_id=data.id||'';
+    closeArtExPublishModal();
+    if(item.exhibition_status==='approved')showToast('Работа опубликована на Арт-выставке!');
+    else showToast('Работа отправлена на проверку модератором');
+    await Promise.all([fetchArtGallery(),fetchArtExhibition()]);
+    var spot=document.getElementById('artSpotlightCard');
+    if(spot&&spot.getAttribute('data-spot-id')===String(item.id))renderArtSpotlight(item);
+    if(artState.lightboxId===String(item.id))openArtLightbox(item);
+  }catch(e){
+    showToast('Ошибка сети');
+  }finally{
+    if(submitBtn){submitBtn.disabled=false;submitBtn.textContent='Опубликовать';}
+  }
+}
+
 async function handleArtExhibitionAction(item,btn){
   if(!item||!item.id)return;
   if(!session.loggedIn){openAuthModal();return;}
-  if(item.has_references){showToast('Работы с личными фото-референсами нельзя публиковать на выставку');return;}
   var removing=(item.exhibition_status==='approved'||item.exhibition_status==='pending');
+  if(!removing){
+    openArtExPublishModal(item);
+    return;
+  }
   var prev=btn?btn.innerHTML:'';
-  if(btn){btn.disabled=true;btn.textContent=removing?'Снимаем…':'Проверяем…';}
+  if(btn){btn.disabled=true;btn.textContent='Снимаем…';}
   try{
-    var url='/api/images/'+encodeURIComponent(item.id)+(removing?'/unpublish-exhibition':'/publish-exhibition');
-    var opts=removing?{method:'DELETE',...fetchOpts}:{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({title:'',author_name:(session.user&&session.user.display_name)||''}),
-      ...fetchOpts
-    };
-    var res=await fetch(url,opts);
+    var res=await fetch('/api/images/'+encodeURIComponent(item.id)+'/unpublish-exhibition',{method:'DELETE',...fetchOpts});
     var data=await res.json().catch(function(){return{};});
     if(!res.ok){
-      showToast(apiErrorDetail(data,'Не удалось выполнить действие'));
+      showToast(apiErrorDetail(data,'Не удалось снять с выставки'));
       if(btn){btn.disabled=false;btn.innerHTML=prev;}
       return;
     }
-    if(removing){
-      item.exhibition_status='';
-      item.exhibition_id='';
-      showToast('Работа снята с Арт-выставки');
-    }else{
-      item.exhibition_status=data.moderation_status||'pending';
-      item.exhibition_id=data.id||'';
-      if(item.exhibition_status==='approved')showToast('Работа опубликована на Арт-выставке!');
-      else showToast('Работа отправлена на быструю проверку модератором');
-    }
+    item.exhibition_status='';
+    item.exhibition_id='';
+    showToast('Работа снята с Арт-выставки');
     await Promise.all([fetchArtGallery(),fetchArtExhibition()]);
     var spot=document.getElementById('artSpotlightCard');
     if(spot&&spot.getAttribute('data-spot-id')===String(item.id))renderArtSpotlight(item);
@@ -3697,12 +3792,13 @@ function setArtSubView(view){
 
 async function fetchArtExhibition(){
   try{
-    var qs='?category='+encodeURIComponent(artState.exhibitionCategory||'all')+'&sort='+encodeURIComponent(artState.exhibitionSort||'featured')+'&limit=50';
+    var qs='?category='+encodeURIComponent(artState.exhibitionCategory||'all')+'&sort='+encodeURIComponent(artState.exhibitionSort||'featured')+'&limit=80';
     var res=await fetch('/api/art-exhibition'+qs,fetchOpts);
     if(!res.ok)return;
     var items=await res.json();
     artState.exhibitionItems=Array.isArray(items)?items:[];
     artState.exhibitionLoaded=true;
+    artState.exPage=0;
     var badge=document.getElementById('artExhibitionCountBadge');
     if(badge&&artState.exhibitionCategory==='all')badge.textContent=String(artState.exhibitionItems.length);
     renderArtExhibition();
@@ -3723,12 +3819,13 @@ function useExhibitionPreset(item){
   var cEl=document.getElementById('artCardTextInput');
   if(cEl)cEl.value=item.card_text||'';
   if(item.card_text){toggleArtTextDrawer(true);}
+  if(item.suggest_photo){toggleArtPhotoDrawer(true);}
   clearArtFieldInvalid();
   updateArtPillBadges();
   saveArtDraft();
   var form=document.getElementById('artStudioForm');
   if(form&&form.scrollIntoView)try{form.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}
-  showToast('Идея подставлена — можно поправить текст и нажать «Создать»');
+  showToast(item.suggest_photo?'Идея подставлена — добавьте своё фото выше или поправьте текст!':'Идея подставлена — можно поправить текст и нажать «Создать»');
 }
 
 async function toggleExhibitionLike(item,btn){
@@ -3793,7 +3890,7 @@ function openExhibitionLightbox(item){
     promptEl.textContent=parts.join('\n')||'Пример с Арт-выставки';
   }
   if(actsEl){
-    actsEl.innerHTML='<button type="button" id="artLbExRepeatBtn" class="upgrade-btn py-2 px-4 text-xs"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Сделать такую же</button><button type="button" id="artLbExLikeBtn" class="art-ex-like-btn'+(item.liked_by_me?' is-liked':'')+'"><i class="fa-'+(item.liked_by_me?'solid':'regular')+' fa-heart"></i> <span>'+Number(item.likes||0)+'</span></button>'+(!item.is_mine?'<button type="button" id="artLbExReportBtn" class="art-work-action is-danger ml-auto py-2 px-3" title="Пожаловаться"><i class="fa-regular fa-flag"></i> Пожаловаться</button>':'');
+    actsEl.innerHTML='<button type="button" id="artLbExRepeatBtn" class="upgrade-btn py-2 px-4 text-xs"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Сделать похожее</button><button type="button" id="artLbExLikeBtn" class="art-ex-like-btn'+(item.liked_by_me?' is-liked':'')+'"><i class="fa-'+(item.liked_by_me?'solid':'regular')+' fa-heart"></i> <span>'+Number(item.likes||0)+'</span></button>'+(!item.is_mine?'<button type="button" id="artLbExReportBtn" class="art-work-action is-danger ml-auto py-2 px-3" title="Пожаловаться"><i class="fa-regular fa-flag"></i> Пожаловаться</button>':'');
     document.getElementById('artLbExRepeatBtn').addEventListener('click',function(){useExhibitionPreset(item);});
     document.getElementById('artLbExLikeBtn').addEventListener('click',function(){toggleExhibitionLike(item,this);});
     var rep=document.getElementById('artLbExReportBtn');
@@ -3805,17 +3902,34 @@ function openExhibitionLightbox(item){
 
 function renderArtExhibition(){
   var grid=document.getElementById('artExhibitionGrid');
+  var pagEl=document.getElementById('artExhibitionPagination');
   if(!grid)return;
   var items=artState.exhibitionItems||[];
   if(!items.length){
     grid.innerHTML='<div class="col-span-full text-center text-xs text-zinc-400 py-8">В этой категории пока пусто — выберите «Все» или создайте свою работу!</div>';
+    if(pagEl){pagEl.innerHTML='';pagEl.classList.add('hidden');}
+    artState.exPage=0;
     return;
   }
-  grid.innerHTML=items.map(function(item){
+  var pageSize=LIBRARY_PAGE_SIZE||9;
+  var pages=Math.max(1,Math.ceil(items.length/pageSize));
+  if(artState.exPage>=pages)artState.exPage=pages-1;
+  if(artState.exPage<0)artState.exPage=0;
+  var start=artState.exPage*pageSize;
+  var pageItems=items.slice(start,start+pageSize);
+
+  grid.innerHTML=pageItems.map(function(item){
     var kindBadge=item.kind==='song_cover'?'Обложка':(item.kind==='gift_card'?'Открытка':'Арт');
     var thumb=item.preview_url||item.image_url;
-    return'<article class="art-ex-card" data-ratio="'+escHtml(item.aspect_ratio||'3:4')+'"><div class="art-ex-media"><span class="art-ex-badge">'+escHtml(kindBadge)+'</span><button type="button" class="art-work-preview-btn" data-ex-open="'+escHtml(item.id)+'" aria-label="Открыть работу крупно"><img src="'+escHtml(thumb)+'" alt="'+escHtml(item.title||'')+'" loading="lazy" decoding="async"></button></div><div class="art-ex-card-body"><div class="art-ex-title" title="'+escHtml(item.title||'')+'">'+escHtml(item.title||'Работа')+'</div><div class="art-ex-meta"><span class="truncate">'+escHtml(item.author_name||'Мастерская')+'</span>'+(item.card_text?'<span class="truncate text-yellow-400/90">«'+escHtml(item.card_text)+'»</span>':'')+'</div><div class="art-ex-actions"><button type="button" class="art-ex-like-btn'+(item.liked_by_me?' is-liked':'')+'" data-ex-like="'+escHtml(item.id)+'" aria-label="Лайк"><i class="fa-'+(item.liked_by_me?'solid':'regular')+' fa-heart"></i><span>'+Number(item.likes||0)+'</span></button><button type="button" class="art-ex-repeat-btn" data-ex-repeat="'+escHtml(item.id)+'"><i class="fa-solid fa-wand-magic-sparkles"></i> Сделать такую же</button>'+(!item.is_mine?'<button type="button" class="art-ex-rep-btn" data-ex-report="'+escHtml(item.id)+'" title="Пожаловаться" aria-label="Пожаловаться"><i class="fa-regular fa-flag"></i></button>':'')+'</div></div></article>';
+    return'<article class="art-ex-card"><div class="art-ex-media"><span class="art-ex-badge">'+escHtml(kindBadge)+'</span><button type="button" class="art-work-preview-btn" data-ex-open="'+escHtml(item.id)+'" aria-label="Открыть работу крупно"><img src="'+escHtml(thumb)+'" alt="'+escHtml(item.title||'')+'" loading="lazy" decoding="async"></button></div><div class="art-ex-card-body"><div class="art-ex-title" title="'+escHtml(item.title||'')+'">'+escHtml(item.title||'Работа')+'</div><div class="art-ex-meta"><span class="truncate">'+escHtml(item.author_name||'Мастерская')+'</span></div><div class="art-ex-actions"><button type="button" class="art-ex-like-btn'+(item.liked_by_me?' is-liked':'')+'" data-ex-like="'+escHtml(item.id)+'" aria-label="Лайк"><i class="fa-'+(item.liked_by_me?'solid':'regular')+' fa-heart"></i><span>'+Number(item.likes||0)+'</span></button><button type="button" class="art-ex-repeat-btn" data-ex-repeat="'+escHtml(item.id)+'"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Сделать похожее</span></button>'+(!item.is_mine?'<button type="button" class="art-ex-rep-btn" data-ex-report="'+escHtml(item.id)+'" title="Пожаловаться" aria-label="Пожаловаться"><i class="fa-regular fa-flag"></i></button>':'')+'</div></div></article>';
   }).join('');
+
+  renderListPagination('artExhibitionPagination',items.length,artState.exPage,pageSize,function(p){
+    artState.exPage=p;
+    renderArtExhibition();
+    var sec=document.getElementById('artExhibitionSection');
+    if(sec&&sec.scrollIntoView)try{sec.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}
+  },'artExPage');
 
   grid.querySelectorAll('[data-ex-open]').forEach(function(btn){
     btn.addEventListener('click',function(){
@@ -3998,10 +4112,13 @@ function applyStarterPreset(presetId){
 function renderArtGallery(){
   var grid=document.getElementById('artGalleryGrid');
   var heading=document.getElementById('artGalleryHeading');
+  var pagEl=document.getElementById('artGalleryPagination');
   if(!grid)return;
   if(!session.loggedIn||!artState.items.length){
     if(heading)heading.textContent='С чего начать — выберите готовый сценарий';
     grid.className='art-starter-grid';
+    if(pagEl){pagEl.innerHTML='';pagEl.classList.add('hidden');}
+    artState.galleryPage=0;
     grid.innerHTML=ART_STARTER_PRESETS.map(function(p){
       return'<button type="button" class="art-starter-card" data-starter-id="'+escHtml(p.id)+'"><div class="flex items-center gap-2 text-yellow-400 font-semibold text-sm mb-1"><i class="fa-solid '+escHtml(p.icon)+'"></i><span>'+escHtml(p.title)+'</span></div><div class="text-xs text-zinc-400 leading-relaxed">'+escHtml(p.sub)+'</div></button>';
     }).join('');
@@ -4012,25 +4129,39 @@ function renderArtGallery(){
   }
   if(heading)heading.textContent='Мои работы ('+artState.items.length+')';
   grid.className='art-gallery-grid';
-  grid.innerHTML=artState.items.map(function(item){
+  var pageSize=LIBRARY_PAGE_SIZE||9;
+  var pages=Math.max(1,Math.ceil(artState.items.length/pageSize));
+  if(artState.galleryPage>=pages)artState.galleryPage=pages-1;
+  if(artState.galleryPage<0)artState.galleryPage=0;
+  var start=artState.galleryPage*pageSize;
+  var pageItems=artState.items.slice(start,start+pageSize);
+
+  grid.innerHTML=pageItems.map(function(item){
     var statusLabel=item.status==='ready'?(item.exhibition_status==='approved'?'На Выставке':(item.exhibition_status==='pending'?'На проверке':(item.output_format==='gif'?'GIF':'Готово'))):(item.status==='drawing'?'Рисуем…':'Ошибка');
     var thumbSrc=item.preview_url||item.image_url;
     var mediaHtml=item.status==='ready'&&item.image_url
       ?'<button type="button" class="art-work-preview-btn" data-open-id="'+escHtml(item.id)+'" aria-label="Открыть работу крупно"><img src="'+escHtml(thumbSrc)+'" alt="" loading="lazy" decoding="async"></button>'
       :(item.status==='drawing'?'<div class="art-shimmer"></div>':'<i class="fa-solid fa-triangle-exclamation text-zinc-600 text-2xl"></i>');
     var pubBtn='';
-    if(item.status==='ready'&&item.image_url&&!item.has_references){
+    if(item.status==='ready'&&item.image_url){
       if(item.exhibition_status==='approved')pubBtn='<button type="button" class="art-work-action art-work-pub text-emerald-300" data-id="'+escHtml(item.id)+'" title="Снять с Арт-выставки"><i class="fa-solid fa-globe"></i></button>';
       else if(item.exhibition_status==='pending')pubBtn='<button type="button" class="art-work-action art-work-pub text-amber-300" data-id="'+escHtml(item.id)+'" title="На проверке модератором"><i class="fa-regular fa-clock"></i></button>';
-      else pubBtn='<button type="button" class="art-work-action art-work-pub" data-id="'+escHtml(item.id)+'" title="Опубликовать на Арт-выставку"><i class="fa-solid fa-share-from-square"></i> Выставка</button>';
+      else pubBtn='<button type="button" class="art-work-action art-work-pub" data-id="'+escHtml(item.id)+'" title="Опубликовать на Арт-выставку"><i class="fa-solid fa-share-from-square"></i></button>';
     }
     var actions=item.status==='ready'&&item.image_url
-      ?'<button type="button" class="art-work-action art-work-dl" data-id="'+escHtml(item.id)+'"><i class="fa-solid fa-download"></i> Скачать</button><button type="button" class="art-work-action art-work-remix" data-id="'+escHtml(item.id)+'"><i class="fa-solid fa-pen-to-square"></i> Доработать</button>'+pubBtn+'<button type="button" class="art-work-action is-danger art-work-del ml-auto" data-id="'+escHtml(item.id)+'" aria-label="Удалить"><i class="fa-regular fa-trash-can"></i></button>'
+      ?'<button type="button" class="art-work-action art-work-dl" data-id="'+escHtml(item.id)+'" title="Скачать"><i class="fa-solid fa-download"></i></button><button type="button" class="art-work-action art-work-remix" data-id="'+escHtml(item.id)+'" title="Доработать"><i class="fa-solid fa-pen-to-square"></i></button>'+pubBtn+'<button type="button" class="art-work-action is-danger art-work-del ml-auto" data-id="'+escHtml(item.id)+'" aria-label="Удалить" title="Удалить"><i class="fa-regular fa-trash-can"></i></button>'
       :(item.status==='drawing'
-        ?'<span class="text-[11px] text-zinc-400">Ожидаем ответ модели…</span>'
+        ?'<span class="text-[11px] text-zinc-400">Ожидаем…</span>'
         :'<span class="text-[11px] text-red-300 truncate flex-1">'+escHtml(item.error_message||'Ошибка')+'</span><button type="button" class="art-work-action is-danger art-work-del" data-id="'+escHtml(item.id)+'" aria-label="Удалить"><i class="fa-regular fa-trash-can"></i></button>');
-    return'<div class="art-work-card"><div class="art-work-media"><span class="art-work-badge">'+escHtml(statusLabel)+'</span>'+mediaHtml+'</div><div class="p-2.5 flex flex-col gap-2"><div class="text-xs text-zinc-300 truncate" title="'+escHtml(item.user_prompt||'')+'">'+escHtml(item.user_prompt||'Без описания')+'</div><div class="flex items-center gap-1.5 flex-wrap">'+actions+'</div></div></div>';
+    return'<div class="art-work-card"><div class="art-work-media"><span class="art-work-badge">'+escHtml(statusLabel)+'</span>'+mediaHtml+'</div><div class="p-2 flex flex-col gap-1.5"><div class="text-[11px] text-zinc-300 truncate" title="'+escHtml(item.user_prompt||'')+'">'+escHtml(item.user_prompt||'Без описания')+'</div><div class="flex items-center gap-1 flex-wrap">'+actions+'</div></div></div>';
   }).join('');
+
+  renderListPagination('artGalleryPagination',artState.items.length,artState.galleryPage,pageSize,function(p){
+    artState.galleryPage=p;
+    renderArtGallery();
+    var box=document.getElementById('artGalleryHeading');
+    if(box&&box.scrollIntoView)try{box.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}
+  },'artGalPage');
 
   grid.querySelectorAll('.art-work-preview-btn').forEach(function(btn){
     btn.addEventListener('click',function(){
@@ -4430,8 +4561,17 @@ function initArtStudio(){
   var lbModal=document.getElementById('artLightboxModal');
   if(lbClose)lbClose.addEventListener('click',closeArtLightbox);
   if(lbModal)lbModal.addEventListener('click',function(e){if(e.target===lbModal)closeArtLightbox();});
+  var pubModal=document.getElementById('artExPublishModal');
+  var pubClose=document.getElementById('artExPubCloseBtn');
+  var pubCancel=document.getElementById('artExPubCancelBtn');
+  var pubSubmit=document.getElementById('artExPubSubmitBtn');
+  if(pubClose)pubClose.addEventListener('click',closeArtExPublishModal);
+  if(pubCancel)pubCancel.addEventListener('click',closeArtExPublishModal);
+  if(pubModal)pubModal.addEventListener('click',function(e){if(e.target===pubModal)closeArtExPublishModal();});
+  if(pubSubmit)pubSubmit.addEventListener('click',submitArtExPublishModal);
   document.addEventListener('keydown',function(e){
     if(e.key==='Escape'){
+      if(pubModal&&!pubModal.classList.contains('hidden')){closeArtExPublishModal();return;}
       if(exModal&&!exModal.classList.contains('hidden')){closeArtExchangeConfirm();return;}
       if(artState.lightboxId)closeArtLightbox();
     }

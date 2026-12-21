@@ -62,6 +62,8 @@ from backend.models import (
     AdminUpdateAuthorNameRequest,
     AdminBoostTrackRequest,
     AdminPublishUnclaimedRequest,
+    ArtExhibitionAdminUpdateRequest,
+    ArtExhibitionBoostLikesRequest,
     ArtExhibitionItem,
     ArtExhibitionLikeResponse,
     ArtExhibitionModerateRequest,
@@ -182,7 +184,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.208", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.209", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -817,6 +819,7 @@ async def get_art_exhibition(
 async def publish_image_to_exhibition(
     image_id: str,
     req: ArtExhibitionPublishRequest,
+    request: Request,
     user: dict | None = Depends(get_optional_user),
 ):
     if not user:
@@ -835,6 +838,8 @@ async def publish_image_to_exhibition(
             image_id=image_id,
             title=req.title,
             author_name=req.author_name,
+            consent_accepted=bool(req.consent_accepted),
+            client_ip=_client_ip(request),
         )
     except ExhibitionError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
@@ -1452,6 +1457,132 @@ async def admin_moderate_art_exhibition(
         details={"reason": req.reason or ""},
     )
     return result
+
+
+@app.patch("/api/admin/art-exhibition/{item_id}")
+async def admin_update_art_exhibition(
+    item_id: str,
+    req: ArtExhibitionAdminUpdateRequest,
+    request: Request,
+    admin_user: dict = Depends(require_admin_user),
+):
+    try:
+        admin_service.assert_permission(admin_user["admin_role"], "moderation:write")
+        result = art_exhibition.admin_update_item(
+            item_id=item_id, title=req.title, author_name=req.author_name
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ExhibitionError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+    _log_showcase_action(
+        admin_user=admin_user,
+        request=request,
+        action="art_exhibition.update",
+        target_type="art_exhibition",
+        target_id=item_id,
+        details={"title": result["title"], "author_name": result["author_name"]},
+    )
+    return result
+
+
+@app.post("/api/admin/art-exhibition/{item_id}/likes")
+async def admin_boost_art_exhibition_likes(
+    item_id: str,
+    req: ArtExhibitionBoostLikesRequest,
+    request: Request,
+    admin_user: dict = Depends(require_admin_user),
+):
+    try:
+        admin_service.assert_permission(admin_user["admin_role"], "showcase:write")
+        result = art_exhibition.admin_boost_likes(item_id=item_id, count=req.count)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ExhibitionError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+    _log_showcase_action(
+        admin_user=admin_user,
+        request=request,
+        action="art_exhibition.likes",
+        target_type="art_exhibition",
+        target_id=item_id,
+        details={"likes": result["likes"]},
+    )
+    return result
+
+
+@app.post("/api/admin/art-exhibition/create")
+async def admin_create_art_exhibition(
+    request: Request,
+    title: str = Form(""),
+    author_name: str = Form("Мастерская"),
+    kind: str = Form("gift_card"),
+    template_id: str = Form("card_new_year"),
+    aspect_ratio: str = Form("3:4"),
+    prompt: str = Form(""),
+    card_text: str = Form(""),
+    suggest_photo: str = Form("false"),
+    generate_via_souz: str = Form("false"),
+    file: UploadFile | None = File(default=None),
+    admin_user: dict = Depends(require_admin_user),
+):
+    try:
+        admin_service.assert_permission(admin_user["admin_role"], "showcase:write")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+    file_bytes: bytes | None = None
+    if file is not None:
+        chunk = await file.read(12 * 1024 * 1024)
+        if chunk:
+            file_bytes = chunk
+    try:
+        item = await run_in_threadpool(
+            art_exhibition.admin_create_item,
+            title=title,
+            author_name=author_name,
+            kind=kind,
+            template_id=template_id,
+            aspect_ratio=aspect_ratio,
+            prompt=prompt,
+            card_text=card_text,
+            suggest_photo=_parse_bool_form(suggest_photo),
+            file_bytes=file_bytes,
+            generate_via_souz=_parse_bool_form(generate_via_souz),
+        )
+    except ExhibitionError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+    _log_showcase_action(
+        admin_user=admin_user,
+        request=request,
+        action="art_exhibition.create",
+        target_type="art_exhibition",
+        target_id=item["id"],
+        details={"title": item["title"]},
+    )
+    return {"success": True, "item": item}
+
+
+@app.post("/api/admin/art-exhibition/seed-masterpieces")
+async def admin_seed_art_exhibition_masterpieces(
+    request: Request,
+    admin_user: dict = Depends(require_admin_user),
+):
+    try:
+        admin_service.assert_permission(admin_user["admin_role"], "showcase:write")
+        res = await run_in_threadpool(art_exhibition.seed_masterpieces_via_souz)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ExhibitionError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+    _log_showcase_action(
+        admin_user=admin_user,
+        request=request,
+        action="art_exhibition.seed_masterpieces",
+        target_type="art_exhibition",
+        details={"generated": len(res.get("generated") or [])},
+    )
+    return res
 
 
 @app.get("/api/admin/holiday-theme", response_model=HolidayThemeResponse)

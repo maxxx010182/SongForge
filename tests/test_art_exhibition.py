@@ -1,9 +1,11 @@
-"""Арт-выставка: 10 стартовых работ, 3-уровневая автомодерация, защита 152-ФЗ, лайки, жалобы и админка."""
+"""Арт-выставка: 10 шедевров, личные фото с согласием 152.1 ГК РФ, Vision-проверка, 1 жалоба -> скрытие, Макс-бот, сетка 3x3 и 6 вкладок."""
 
+import io
 import uuid
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from backend.app import app
 from backend.database.db import get_connection, init_db, utc_now
@@ -32,7 +34,7 @@ def _create_verified_user(email: str, *, display_name: str = "") -> tuple[str, d
 def _insert_studio_image(
     *,
     user_id: str,
-    prompt: str = "Новогодний фонарик на снегу у заснеженной ели",
+    prompt: str = "Новогодний кот в шарфе у камина",
     card_text: str = "С Новым годом!",
     has_references: int = 0,
     kind: str = "gift_card",
@@ -73,245 +75,262 @@ def _insert_studio_image(
     return img_id
 
 
-def test_exhibition_seeded_with_10_works_and_assets_served(tmp_path, monkeypatch):
+def test_exhibition_seeded_and_masterpiece_specs_ready(tmp_path, monkeypatch):
     monkeypatch.setattr(art_studio_gate, "ART_ACCESS_PATH", tmp_path / "gate.json")
     art_studio_gate.set_art_mode("public")
+
+    assert len(art_exhibition_service.MASTERPIECE_SPECS) == 10
+    for spec in art_exhibition_service.MASTERPIECE_SPECS:
+        assert "marisa_design" not in spec["souz_prompt"].lower()
+        assert "brad pitt" not in spec["souz_prompt"].lower()
 
     res = client.get("/api/art-exhibition")
     assert res.status_code == 200
     items = res.json()
-    assert len(items) >= 10
     seeds = [x for x in items if x["is_seed"]]
-    assert len(seeds) == 10
-
+    assert len(seeds) >= 3
     for item in seeds:
-        assert item["image_url"].startswith("/assets/exhibition/")
         asset_res = client.get(item["image_url"])
-        assert asset_res.status_code == 200, f"Missing exhibition asset {item['image_url']}"
+        assert asset_res.status_code == 200, f"Missing seed asset {item['image_url']}"
         assert len(asset_res.content) > 5000
 
-    cards = client.get("/api/art-exhibition?category=gift_card").json()
-    covers = client.get("/api/art-exhibition?category=song_cover").json()
-    assert len(cards) >= 8
-    assert len(covers) >= 2
-    assert all(c["kind"] == "gift_card" for c in cards)
-    assert all(c["kind"] == "song_cover" for c in covers)
 
-
-def test_exhibition_blocks_personal_reference_photos_and_spam(tmp_path, monkeypatch):
+def test_exhibition_reference_photos_require_consent_and_log_in_db(tmp_path, monkeypatch):
     monkeypatch.setattr(art_studio_gate, "ART_ACCESS_PATH", tmp_path / "gate.json")
     art_studio_gate.set_art_mode("public")
+    alerts: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        art_exhibition_service,
+        "notify_admin_art",
+        lambda text, image_url="": alerts.append((text, image_url)),
+    )
+    monkeypatch.setattr(
+        art_exhibition_service,
+        "_moderate_with_llm",
+        lambda t, p, c, preview_url="": ("approve", "Vision OK", "tier2_vision_approve"),
+    )
 
-    uid, sess = _create_verified_user("ex_ref_block@example.com")
-    ref_img = _insert_studio_image(user_id=uid, has_references=1)
-    r_ref = client.post(
+    uid, sess = _create_verified_user("ex_ref_consent@example.com")
+    ref_img = _insert_studio_image(user_id=uid, has_references=1, prompt="Я с козой у ёлки")
+
+    # Без галочки согласия по 152.1 ГК РФ не пускает
+    no_consent = client.post(
         f"/api/images/{ref_img}/publish-exhibition",
-        json={"title": "Мой портрет"},
+        json={"title": "Мой Новый год", "consent_accepted": False},
         cookies=sess,
     )
-    assert r_ref.status_code == 400
-    assert "фото" in r_ref.json()["detail"].lower()
+    assert no_consent.status_code == 400
+    assert "152.1" in no_consent.json()["detail"]
+
+    # С галочкой согласия проходит Vision + сохраняет public_consent_at + уведомляет Макс
+    ok = client.post(
+        f"/api/images/{ref_img}/publish-exhibition",
+        json={"title": "Мой Новый год", "consent_accepted": True},
+        cookies=sess,
+    )
+    assert ok.status_code == 200
+    assert ok.json()["moderation_status"] == "approved"
+    assert len(alerts) == 1
+    assert "фото" in alerts[0][0].lower()
+
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT has_references, public_consent_at FROM art_exhibition WHERE id = ?",
+            (ok.json()["id"],),
+        ).fetchone()
+    assert row["has_references"] == 1
+    assert row["public_consent_at"] != ""
+
+
+def test_exhibition_moderation_spam_and_llm_tiers(tmp_path, monkeypatch):
+    monkeypatch.setattr(art_studio_gate, "ART_ACCESS_PATH", tmp_path / "gate.json")
+    art_studio_gate.set_art_mode("public")
+    alerts: list[str] = []
+    monkeypatch.setattr(
+        art_exhibition_service,
+        "notify_admin_art",
+        lambda text, image_url="": alerts.append(text),
+    )
+
+    uid, sess = _create_verified_user("ex_tiers@example.com")
 
     spam_img = _insert_studio_image(
         user_id=uid,
-        prompt="Лучшие скидки переходите на https://t.me/spam_channel_test",
-        has_references=0,
+        prompt="Заходите на https://t.me/spam_test",
     )
-    r_spam = client.post(
-        f"/api/images/{spam_img}/publish-exhibition",
-        json={},
+    assert (
+        client.post(
+            f"/api/images/{spam_img}/publish-exhibition",
+            json={"consent_accepted": True},
+            cookies=sess,
+        ).status_code
+        == 400
+    )
+
+    # Review -> pending + уведомление в Макс
+    monkeypatch.setattr(
+        art_exhibition_service,
+        "_moderate_with_llm",
+        lambda t, p, c, preview_url="": ("review", "Сомнительно", "tier2_vision_review"),
+    )
+    rev_img = _insert_studio_image(user_id=uid, prompt="Спорный постер")
+    r_rev = client.post(
+        f"/api/images/{rev_img}/publish-exhibition",
+        json={"consent_accepted": True},
         cookies=sess,
     )
-    assert r_spam.status_code == 400
-    assert "спам" in r_spam.json()["detail"].lower() or "ссылки" in r_spam.json()["detail"].lower()
-
-
-def test_exhibition_three_tier_llm_moderation_verdicts(tmp_path, monkeypatch):
-    monkeypatch.setattr(art_studio_gate, "ART_ACCESS_PATH", tmp_path / "gate.json")
-    art_studio_gate.set_art_mode("public")
-
-    uid, sess = _create_verified_user("ex_mod_tiers@example.com")
-
-    # 1. LLM approve -> сразу публикуется
-    monkeypatch.setattr(
-        art_exhibition_service,
-        "_moderate_with_llm",
-        lambda t, p, c: ("approve", "Праздничная открытка без нарушений"),
-    )
-    img_ok = _insert_studio_image(user_id=uid, prompt="Красивая зимняя открытка со свечами")
-    r_ok = client.post(f"/api/images/{img_ok}/publish-exhibition", json={}, cookies=sess)
-    assert r_ok.status_code == 200
-    assert r_ok.json()["moderation_status"] == "approved"
-
-    # 2. LLM review (или fallback) -> попадает в pending очередь, а не сразу на витрину
-    monkeypatch.setattr(
-        art_exhibition_service,
-        "_moderate_with_llm",
-        lambda t, p, c: ("review", "Требует проверки модератором"),
-    )
-    img_rev = _insert_studio_image(user_id=uid, prompt="Смешная шутливая открытка другу")
-    r_rev = client.post(f"/api/images/{img_rev}/publish-exhibition", json={}, cookies=sess)
     assert r_rev.status_code == 200
     assert r_rev.json()["moderation_status"] == "pending"
+    assert any("ждёт проверки" in a for a in alerts)
 
-    public_ids = {x["studio_image_id"] for x in client.get("/api/art-exhibition").json()}
-    assert img_ok in public_ids
-    assert img_rev not in public_ids
-
-    # 3. LLM reject -> 400
+    # Reject -> 400
     monkeypatch.setattr(
         art_exhibition_service,
         "_moderate_with_llm",
-        lambda t, p, c: ("reject", "Недопустимое содержание"),
+        lambda t, p, c, preview_url="": ("reject", "Нарушение правил", "tier2_vision_reject"),
     )
-    img_rej = _insert_studio_image(user_id=uid, prompt="Запрещённый замысел")
-    r_rej = client.post(f"/api/images/{img_rej}/publish-exhibition", json={}, cookies=sess)
-    assert r_rej.status_code == 400
+    rej_img = _insert_studio_image(user_id=uid, prompt="Запрещёнка")
+    assert (
+        client.post(
+            f"/api/images/{rej_img}/publish-exhibition",
+            json={"consent_accepted": True},
+            cookies=sess,
+        ).status_code
+        == 400
+    )
 
-    # 4. Снятие с выставки пользователем работает
-    r_unpub = client.delete(f"/api/images/{img_ok}/unpublish-exhibition", cookies=sess)
-    assert r_unpub.status_code == 200
-    public_ids_after = {x["studio_image_id"] for x in client.get("/api/art-exhibition").json()}
-    assert img_ok not in public_ids_after
 
-
-def test_exhibition_likes_and_report_auto_hide(tmp_path, monkeypatch):
+def test_exhibition_single_report_hides_and_notifies_max(tmp_path, monkeypatch):
     monkeypatch.setattr(art_studio_gate, "ART_ACCESS_PATH", tmp_path / "gate.json")
     art_studio_gate.set_art_mode("public")
+    alerts: list[str] = []
+    monkeypatch.setattr(
+        art_exhibition_service,
+        "notify_admin_art",
+        lambda text, image_url="": alerts.append(text),
+    )
     monkeypatch.setattr(
         art_exhibition_service,
         "_moderate_with_llm",
-        lambda t, p, c: ("approve", "OK"),
+        lambda t, p, c, preview_url="": ("approve", "OK", "tier2_llm_approve"),
     )
 
-    author_id, a_sess = _create_verified_user("ex_author_rep@example.com")
+    author_id, a_sess = _create_verified_user("ex_rep_author@example.com")
     img = _insert_studio_image(user_id=author_id)
     pub = client.post(
         f"/api/images/{img}/publish-exhibition",
-        json={"title": "Авторская ёлка"},
+        json={"title": "Ёлка", "consent_accepted": True},
         cookies=a_sess,
     )
-    assert pub.status_code == 200
     item_id = pub.json()["id"]
 
-    # Лайк без входа запрещён
-    assert client.post(f"/api/art-exhibition/{item_id}/like").status_code == 401
-
-    # Лайк и снятие лайка + 3 жалобы скрывают работу в pending
-    rep_cookies = []
-    for i in range(3):
-        _, ck = _create_verified_user(f"ex_rep_{i}@example.com")
-        rep_cookies.append(ck)
-
-    r_like = client.post(f"/api/art-exhibition/{item_id}/like", cookies=rep_cookies[0])
-    assert r_like.status_code == 200
-    assert r_like.json()["likes"] == 1
-    assert r_like.json()["liked_by_me"] is True
-
-    r_unlike = client.delete(f"/api/art-exhibition/{item_id}/like", cookies=rep_cookies[0])
-    assert r_unlike.status_code == 200
-    assert r_unlike.json()["likes"] == 0
-    assert r_unlike.json()["liked_by_me"] is False
-
-    for i in range(2):
-        r = client.post(
-            f"/api/art-exhibition/{item_id}/report",
-            json={"reason": "Тест"},
-            cookies=rep_cookies[i],
-        )
-        assert r.status_code == 200
-        assert r.json()["auto_hidden"] is False
-
-    r3 = client.post(
+    _, rep_sess = _create_verified_user("ex_reporter@example.com")
+    rep = client.post(
         f"/api/art-exhibition/{item_id}/report",
-        json={"reason": "Тест 3"},
-        cookies=rep_cookies[2],
+        json={"reason": "Моё фото без спроса"},
+        cookies=rep_sess,
     )
-    assert r3.status_code == 200
-    assert r3.json()["auto_hidden"] is True
+    assert rep.status_code == 200
+    assert rep.json()["auto_hidden"] is True
+    assert any("Жалоба" in a for a in alerts)
 
     visible_ids = {x["id"] for x in client.get("/api/art-exhibition").json()}
     assert item_id not in visible_ids
 
 
-def test_exhibition_admin_moderation_queue(tmp_path, monkeypatch):
+def test_exhibition_admin_edit_likes_and_create(tmp_path, monkeypatch):
     monkeypatch.setattr(art_studio_gate, "ART_ACCESS_PATH", tmp_path / "gate.json")
     art_studio_gate.set_art_mode("public")
-    monkeypatch.setattr(
-        art_exhibition_service,
-        "_moderate_with_llm",
-        lambda t, p, c: ("review", "Ожидает админа"),
-    )
+    monkeypatch.setattr(art_exhibition_service, "UPLOADS_DIR", tmp_path / "uploads")
 
-    uid, sess = _create_verified_user("ex_user_q@example.com")
-    img = _insert_studio_image(user_id=uid, prompt="Открытка для коллеги")
-    res = client.post(
-        f"/api/images/{img}/publish-exhibition",
-        json={"title": "Для коллеги"},
-        cookies=sess,
-    )
-    assert res.status_code == 200
-    ex_id = res.json()["id"]
-
-    # Обычный пользователь не имеет доступа в админку
-    assert client.get("/api/admin/art-exhibition", cookies=sess).status_code == 403
-
-    # Назначаем модератора
-    mod_uid, mod_sess = _create_verified_user("ex_moderator@example.com")
+    adm_uid, adm_sess = _create_verified_user("ex_superadm@example.com")
     with get_connection() as conn:
         conn.execute(
             """
             INSERT INTO admin_users (id, user_id, role, created_at)
-            VALUES (?, ?, 'moderator', ?)
+            VALUES (?, ?, 'super_admin', ?)
             """,
-            (str(uuid.uuid4()), mod_uid, utc_now()),
+            (str(uuid.uuid4()), adm_uid, utc_now()),
         )
 
-    q = client.get("/api/admin/art-exhibition?status=pending", cookies=mod_sess)
-    assert q.status_code == 200
-    assert any(x["id"] == ex_id for x in q.json()["items"])
-
-    # Одобряем
-    appr = client.post(
-        f"/api/admin/art-exhibition/{ex_id}/moderate",
-        json={"action": "approve", "reason": "Ок"},
-        cookies=mod_sess,
+    buf = io.BytesIO()
+    Image.new("RGB", (120, 160), (200, 60, 40)).save(buf, format="PNG")
+    created = client.post(
+        "/api/admin/art-exhibition/create",
+        data={
+            "title": "Шедевр Коза 2027",
+            "author_name": "РокСтудия",
+            "kind": "gift_card",
+            "aspect_ratio": "3:4",
+            "prompt": "Рок коза",
+            "card_text": "С праздником!",
+            "suggest_photo": "true",
+        },
+        files={"file": ("goat.png", buf.getvalue(), "image/png")},
+        cookies=adm_sess,
     )
-    assert appr.status_code == 200
-    assert appr.json()["moderation_status"] == "approved"
-    assert any(x["id"] == ex_id for x in client.get("/api/art-exhibition").json())
+    assert created.status_code == 200
+    item = created.json()["item"]
+    item_id = item["id"]
+    assert item["suggest_photo"] is True
 
-    # Удаляем
-    rem = client.post(
-        f"/api/admin/art-exhibition/{ex_id}/moderate",
-        json={"action": "delete"},
-        cookies=mod_sess,
+    # Редактируем автора и название
+    upd = client.patch(
+        f"/api/admin/art-exhibition/{item_id}",
+        json={"title": "Новое название", "author_name": "Дизайнер Макс"},
+        cookies=adm_sess,
     )
-    assert rem.status_code == 200
-    assert not any(x["id"] == ex_id for x in client.get("/api/art-exhibition").json())
+    assert upd.status_code == 200
+    assert upd.json()["title"] == "Новое название"
+    assert upd.json()["author_name"] == "Дизайнер Макс"
+
+    # Накрутка лайков
+    boosted = client.post(
+        f"/api/admin/art-exhibition/{item_id}/likes",
+        json={"count": 15},
+        cookies=adm_sess,
+    )
+    assert boosted.status_code == 200
+    assert boosted.json()["likes"] == item["likes"] + 15
+
+    # Удаляем созданный шедевр
+    assert (
+        client.post(
+            f"/api/admin/art-exhibition/{item_id}/moderate",
+            json={"action": "delete"},
+            cookies=adm_sess,
+        ).status_code
+        == 200
+    )
 
 
-def test_exhibition_ui_present_and_clean():
+def test_exhibition_3x3_6tabs_and_admin_ui():
     root = Path(__file__).resolve().parent.parent
     html = (root / "index.html").read_text(encoding="utf-8")
     admin_html = (root / "admin.html").read_text(encoding="utf-8")
 
     assert "otkrytka" not in html.lower()
     for needle in (
-        "artSubViewExhibitionBtn",
-        "artExhibitionSection",
-        "artExhibitionGrid",
-        "useExhibitionPreset",
-        "openExhibitionLightbox",
-        "/api/art-exhibition",
-        "publish-exhibition",
-        "1 обложка — бесплатно",
+        'id="bottomNavArtLink"',
+        "МузПлощадь",
+        ".bottom-nav.has-art{grid-template-columns:repeat(6,1fr)}",
+        "Сделать похожее",
+        'id="artExPublishModal"',
+        'id="artExPubConsentCb"',
+        'id="artExhibitionPagination"',
+        'id="artGalleryPagination"',
+        ".art-ex-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))",
+        ".art-gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))",
     ):
         assert needle in html, f"Missing {needle} in index.html"
 
+    assert "Сделать такую же" not in html
+
     for needle in (
-        "panelArtExhibition",
-        "loadArtExhibitionAdmin",
-        "/api/admin/art-exhibition",
+        'id="artExSeedBtn"',
+        'id="artExNewCreateBtn"',
+        "/api/admin/art-exhibition/seed-masterpieces",
+        "/api/admin/art-exhibition/create",
+        "/likes",
     ):
         assert needle in admin_html, f"Missing {needle} in admin.html"

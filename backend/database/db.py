@@ -585,6 +585,10 @@ def init_db() -> None:
                 moderation_status TEXT NOT NULL DEFAULT 'approved',
                 moderation_reason TEXT NOT NULL DEFAULT '',
                 moderation_tier TEXT NOT NULL DEFAULT '',
+                has_references INTEGER NOT NULL DEFAULT 0,
+                suggest_photo INTEGER NOT NULL DEFAULT 0,
+                public_consent_at TEXT NOT NULL DEFAULT '',
+                public_consent_ip TEXT NOT NULL DEFAULT '',
                 likes INTEGER NOT NULL DEFAULT 0,
                 reports_count INTEGER NOT NULL DEFAULT 0,
                 featured_order INTEGER NOT NULL DEFAULT 0,
@@ -593,6 +597,7 @@ def init_db() -> None:
             )
             """
         )
+        _migrate_art_exhibition_columns(conn)
         conn.execute(
             """
             CREATE INDEX IF NOT EXISTS idx_art_exhibition_status_pub
@@ -670,6 +675,19 @@ def _migrate_studio_images_columns(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE studio_images ADD COLUMN card_text TEXT NOT NULL DEFAULT ''"
         )
+
+
+def _migrate_art_exhibition_columns(conn: sqlite3.Connection) -> None:
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(art_exhibition)")}
+    additions = {
+        "has_references": "INTEGER NOT NULL DEFAULT 0",
+        "suggest_photo": "INTEGER NOT NULL DEFAULT 0",
+        "public_consent_at": "TEXT NOT NULL DEFAULT ''",
+        "public_consent_ip": "TEXT NOT NULL DEFAULT ''",
+    }
+    for col, col_type in additions.items():
+        if col not in existing:
+            conn.execute(f"ALTER TABLE art_exhibition ADD COLUMN {col} {col_type}")
 
 
 def _migrate_user_library_columns(conn: sqlite3.Connection) -> None:
