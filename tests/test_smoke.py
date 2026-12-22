@@ -348,6 +348,7 @@ def test_seo_occasion_pages_and_dynamic_sitemap():
 
     home_html = client.get("/").text
     assert '"@type": "FAQPage"' in home_html
+    assert "#cookieBanner{position:fixed;left:0;right:0;bottom:0;z-index:9990}" in home_html
     for slug in SEO_PAGES:
         assert f'href="/{slug}"' in home_html
 
