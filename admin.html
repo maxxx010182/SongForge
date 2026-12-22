@@ -172,9 +172,11 @@ pre{font-size:.72rem;overflow:auto;max-height:200px;background:#09090b;padding:1
       <div class="row" style="margin-bottom:18px">
         <div class="card" style="flex:0 0 180px"><div class="n" id="personaCount">0</div><div class="l">Персон в пуле</div></div>
         <button class="btn primary" type="button" id="personaCreateBtn">Создать 20 персон</button>
+        <button class="btn" type="button" id="showcaseFixCoversBtn">Починить обложки (СОЮЗ)</button>
         <button class="btn" type="button" id="showcaseReload">Обновить треки</button>
+        <span id="showcaseFixMsg" class="muted" style="font-size:.8rem"></span>
       </div>
-      <div style="overflow-x:auto"><table><thead><tr><th>Трек</th><th>Автор</th><th>Лайки</th><th>Комменты</th><th>Действия</th></tr></thead><tbody id="showcaseBody"></tbody></table></div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Обложка</th><th>Трек</th><th>Автор</th><th>Лайки</th><th>Комменты</th><th>Действия</th></tr></thead><tbody id="showcaseBody"></tbody></table></div>
     </div>
     <div id="panelArtExhibition" class="panel sec">
       <h2>Арт-выставка — шедевры, авторы, лайки и модерация</h2>
@@ -518,16 +520,20 @@ function showcaseActionButtons(t){
     +'<button class="btn" type="button" data-act="likes5" data-id="'+esc(t.id)+'">+5 ❤</button> '
     +'<button class="btn" type="button" data-act="likes10" data-id="'+esc(t.id)+'">+10 ❤</button> '
     +'<button class="btn" type="button" data-act="comment" data-id="'+esc(t.id)+'">Коммент</button> '
+    +'<button class="btn" type="button" data-act="cover" data-id="'+esc(t.id)+'" data-title="'+esc(t.title)+'">Обложка</button> '
     +'<button class="btn" type="button" data-act="title" data-id="'+esc(t.id)+'" data-title="'+esc(t.title)+'">Название</button> '
     +'<button class="btn" type="button" data-act="author" data-id="'+esc(t.id)+'" data-author="'+esc(t.author_name)+'">Автор</button> '
     +'<button class="btn" type="button" data-act="clear" data-id="'+esc(t.id)+'">Сброс seed</button>';
 }
-async function loadShowcase(){await loadPersonas();var d=await api('/api/admin/showcase/tracks?limit=80');var items=d.items||[];
+async function loadShowcase(){await loadPersonas();var d=await api('/api/admin/showcase/tracks?limit=500');var items=d.items||[];
   document.getElementById('showcaseBody').innerHTML=items.map(function(t){
     var likes=String(t.likes||0)+(t.seed_likes?(' <span class="muted">(+'+t.seed_likes+' seed)</span>'):'');
     var comments=String(t.comments||0)+(t.seed_comments?(' <span class="muted">(+'+t.seed_comments+' seed)</span>'):'');
-    return'<tr><td>'+esc(t.title)+'</td><td>'+esc(t.author_name)+'</td><td>'+likes+'</td><td>'+comments+'</td><td style="white-space:nowrap">'+showcaseActionButtons(t)+'</td></tr>';
-  }).join('')||'<tr><td colspan="5" class="muted">Нет опубликованных треков. Опубликуйте песню на МузПлощадке.</td></tr>';
+    var coverUrl=(t.image_url&&t.has_cover)?t.image_url:'/assets/logo-256.png';
+    var coverBadge=t.has_cover?'':'<div class="muted" style="font-size:.68rem;color:#fca5a5">без обл.</div>';
+    var coverCell='<td><img src="'+esc(coverUrl)+'" onerror="this.onerror=null;this.src=\'/assets/logo-256.png\'" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:8px;background:#09090b">'+coverBadge+'</td>';
+    return'<tr>'+coverCell+'<td>'+esc(t.title)+'</td><td>'+esc(t.author_name)+'</td><td>'+likes+'</td><td>'+comments+'</td><td style="white-space:nowrap">'+showcaseActionButtons(t)+'</td></tr>';
+  }).join('')||'<tr><td colspan="6" class="muted">Нет опубликованных треков. Опубликуйте песню на МузПлощадке.</td></tr>';
   document.querySelectorAll('#showcaseBody button').forEach(function(btn){btn.onclick=function(){handleShowcaseAction(btn);};});
 }
 
@@ -700,7 +706,7 @@ function setUnclaimedCount(n){
 }
 async function loadUnclaimed(){
   try{
-    var d=await api('/api/admin/showcase/unclaimed?limit=50');
+    var d=await api('/api/admin/showcase/unclaimed?limit=150');
     var items=d.items||[];
     setUnclaimedCount(items.length);
     var tbody=document.getElementById('unclaimedBody');
@@ -814,6 +820,16 @@ async function handleShowcaseAction(btn){
       if(!text)return;
       await api('/api/admin/showcase/tracks/'+encodeURIComponent(id)+'/comments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({persona_id:personaId,text:text})});
       alert('Комментарий добавлен');loadShowcase();return;
+    }
+    if(act==='cover'){
+      if(!confirm('Сгенерировать новую обложку 1:1 для «'+(btn.dataset.title||'трека')+'» через СОЮЗ?'))return;
+      btn.disabled=true;
+      try{
+        await api('/api/admin/showcase/tracks/'+encodeURIComponent(id)+'/cover',{method:'POST'});
+        alert('Обложка обновлена!');
+        loadShowcase();
+      }finally{btn.disabled=false;}
+      return;
     }
     if(act==='title'){
       var title=prompt('Новое название трека:',btn.dataset.title||'');if(!title)return;
@@ -1029,6 +1045,22 @@ async function init(){
       api('/api/admin/showcase/personas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({count:20})}).then(function(r){alert('Создано персон: '+(r.created?r.created.length:0)+'. Всего: '+r.total);loadShowcase();}).catch(function(e){alert(e.message);});
     };
     document.getElementById('showcaseReload').onclick=loadShowcase;
+    var fixCoversBtn=document.getElementById('showcaseFixCoversBtn');
+    if(fixCoversBtn){fixCoversBtn.onclick=async function(){
+      if(!confirm('Проверить старые и пустые обложки на МузПлощадке и догенерировать через СОЮЗ (пачкой до 15 шт.)?'))return;
+      var msgEl=document.getElementById('showcaseFixMsg');
+      fixCoversBtn.disabled=true;
+      if(msgEl)msgEl.textContent='Генерируем обложки...';
+      try{
+        var res=await api('/api/admin/showcase/fix-missing-covers?limit=15',{method:'POST'});
+        var txt='Готово: починено '+res.fixed+', ошибок '+res.failed+(res.remaining?(', осталось ещё '+res.remaining+' — нажмите снова'):'');
+        if(msgEl)msgEl.textContent=txt;
+        loadShowcase();
+      }catch(e){
+        if(msgEl)msgEl.textContent='';
+        alert(e.message||'Не удалось обновить обложки');
+      }finally{fixCoversBtn.disabled=false;}
+    };}
     document.getElementById('unclaimedReload').onclick=loadUnclaimed;
   }else{
     document.getElementById('panelShowcase').innerHTML='<p class="muted">Раздел только для admin / super_admin</p>';

@@ -463,8 +463,8 @@ class CabinetService:
             "created_at": now,
         }
 
-    def list_explore(self, *, limit: int = 50, user_id: str | None = None) -> list[dict]:
-        limit = max(1, min(limit, 100))
+    def list_explore(self, *, limit: int = 180, user_id: str | None = None) -> list[dict]:
+        limit = max(1, min(limit, 300))
         with get_connection() as conn:
             rows = conn.execute(
                 f"""

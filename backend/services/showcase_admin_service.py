@@ -5,14 +5,169 @@ from __future__ import annotations
 import json
 import random
 import re
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
+
+import requests
 
 from backend.database.db import get_connection, init_db, utc_now
 from backend.logger import log
 from backend.services.audio_access_service import AudioAccessService
 from backend.services.cabinet_service import CabinetService
 from backend.services.demo_claim import UNCLAIMED_HOURS, demo_claim_open
+from backend.settings import UPLOADS_DIR
+
+
+def _is_dead_cover_url(url: str) -> bool:
+    """Проверить, что обложка пуста, ведёт на мёртвый домен или некорректна."""
+    raw = (url or "").strip()
+    if not raw:
+        return True
+    low = raw.lower()
+    if "musicfile.removeai.ai" in low:
+        return True
+    return not raw.startswith(("http://", "https://", "/uploads/", "/assets/"))
+
+
+def _build_album_cover_prompt(*, title: str, genre: str, idea: str) -> str:
+    """Собрать промпт для квадратной музыкальной обложки без текста и вотермарок."""
+    clean_title = (title or "").strip()[:100]
+    clean_genre = (genre or "").strip()[:80]
+    clean_idea = (idea or "").strip()[:220]
+    parts = [
+        "Artistic modern square music album cover artwork, atmospheric lighting, rich colors, high detail, streaming platform cover style."
+    ]
+    if clean_genre:
+        parts.append(f"Music genre mood: {clean_genre}.")
+    if clean_idea:
+        parts.append(f"Visual theme: {clean_idea}.")
+    elif clean_title:
+        parts.append(f"Song atmosphere inspired by: {clean_title}.")
+    parts.append("No text, no typography, no letters, no watermark, clean composition.")
+    return " ".join(parts)
+
+
+def _generate_souz_cover_bytes(*, title: str, genre: str, idea: str) -> bytes:
+    """Сгенерировать 1:1 обложку через СОЮЗ (GPT Image 2.5) и скачать байты."""
+    from backend.services.souz_image_client import SouzImageClient
+
+    souz = SouzImageClient()
+    if not souz.configured():
+        raise ValueError("SOUZ_API_KEY не настроен на сервере")
+
+    job = souz.create_image_job(
+        model="gpt-image-2.5",
+        prompt=_build_album_cover_prompt(title=title, genre=genre, idea=idea),
+        aspect_ratio="1:1",
+        resolution="1K",
+        output_format="original",
+        async_mode=False,
+    )
+    url = str(job.get("url") or "").strip()
+    if not url and job.get("job_id") and job.get("status") not in ("failed", "canceled"):
+        deadline = time.monotonic() + 90.0
+        while time.monotonic() < deadline:
+            time.sleep(2.5)
+            polled = souz.get_job(str(job["job_id"]))
+            url = str(polled.get("url") or "").strip()
+            if url:
+                break
+            if polled.get("status") in ("failed", "canceled"):
+                raise ValueError(
+                    str(polled.get("error_message") or polled.get("status") or "Ошибка СОЮЗ")
+                )
+    if not url:
+        raise ValueError("СОЮЗ не вернул ссылку на обложку")
+    resp = requests.get(url, timeout=45)
+    resp.raise_for_status()
+    data = resp.content or b""
+    if len(data) < 500:
+        raise ValueError("Получен пустой файл обложки")
+    return data
+
+
+def _store_cover_bytes(*, key_id: str, variant_key: str, raw: bytes) -> str:
+    """Сохранить байты обложки в S3 или локальный каталог /uploads/covers."""
+    from backend.services.storage_service import StorageService, image_kind
+
+    kind = image_kind(raw) or ("image/png", "png")
+    content_type, ext = kind
+    safe_key = re.sub(r"[^a-zA-Z0-9_-]", "", key_id or "") or uuid.uuid4().hex
+    var = "b" if (variant_key or "").strip().upper() == "B" else "a"
+
+    storage = StorageService()
+    if storage.enabled():
+        return storage.upload_bytes(
+            key=f"tracks/{safe_key}/{var}-cover-{uuid.uuid4().hex[:8]}.{ext}",
+            data=raw,
+            content_type=content_type,
+        )
+
+    covers_dir = UPLOADS_DIR / "covers"
+    covers_dir.mkdir(parents=True, exist_ok=True)
+    fname = f"{safe_key}_{var}_{uuid.uuid4().hex[:8]}.{ext}"
+    (covers_dir / fname).write_bytes(raw)
+    return f"/uploads/covers/{fname}"
+
+
+def _resolve_or_repair_cover(
+    *,
+    current_url: str,
+    key_id: str,
+    variant_key: str,
+    title: str,
+    genre: str,
+    idea: str,
+    force_generate: bool = False,
+) -> str:
+    """Убедиться, что у трека есть живая обложка; при необходимости зеркалировать или догенерировать через СОЮЗ."""
+    from backend.services.souz_image_client import SouzImageClient
+    from backend.services.storage_service import StorageService
+
+    raw = (current_url or "").strip()
+    storage = StorageService()
+    souz_ready = SouzImageClient().configured()
+
+    if not force_generate:
+        if raw.startswith(("/uploads/", "/assets/")) or (
+            raw and storage.is_our_storage_url(raw)
+        ):
+            return raw
+
+        # В оффлайн/тестовом окружении без S3 и без ключа СОЮЗ не тормозим внешними запросами.
+        if not storage.enabled() and not souz_ready:
+            return "" if _is_dead_cover_url(raw) else raw
+
+        if not _is_dead_cover_url(raw):
+            if storage.enabled():
+                try:
+                    var = "b" if (variant_key or "").strip().upper() == "B" else "a"
+                    return storage.upload_image_from_url(
+                        key_prefix=f"tracks/{key_id}/{var}-cover",
+                        source_url=raw,
+                    )
+                except Exception:
+                    log.info("existing cover mirror failed (%s), trying SOUZ", raw[:80])
+            else:
+                try:
+                    check = requests.get(raw, timeout=8, stream=True)
+                    ok = check.status_code < 400 and (
+                        (check.headers.get("content-type") or "").lower().startswith("image/")
+                    )
+                    check.close()
+                    if ok:
+                        return raw
+                except Exception:
+                    pass
+
+    if not souz_ready:
+        if force_generate:
+            raise ValueError("SOUZ_API_KEY не настроен на сервере")
+        return ""
+
+    raw_bytes = _generate_souz_cover_bytes(title=title, genre=genre, idea=idea)
+    return _store_cover_bytes(key_id=key_id, variant_key=variant_key, raw=raw_bytes)
 
 
 def unclaimed_notice_message(title: str) -> str:
@@ -339,9 +494,9 @@ class ShowcaseAdminService:
         *,
         admin_user_id: str,
         admin_role: str,
-        limit: int = 50,
+        limit: int = 500,
     ) -> list[dict]:
-        limit = max(1, min(limit, 100))
+        limit = max(1, min(limit, 1000))
         params: list = []
         owner_filter = ""
         if admin_role != "super_admin":
@@ -355,6 +510,7 @@ class ShowcaseAdminService:
                 SELECT
                     ul.id,
                     ul.title,
+                    ul.image_url,
                     ul.user_id AS author_user_id,
                     ul.published_at,
                     ul.published_author_name,
@@ -391,6 +547,8 @@ class ShowcaseAdminService:
             {
                 "id": r["id"],
                 "title": r["title"] or "Без названия",
+                "image_url": (r["image_url"] or "").strip(),
+                "has_cover": not _is_dead_cover_url(r["image_url"] or ""),
                 "author_name": self._cabinet.resolve_public_author_name(r),
                 "owner_display_name": (r["owner_display_name"] or "").strip() or "",
                 "author_user_id": r["author_user_id"],
@@ -678,10 +836,10 @@ class ShowcaseAdminService:
         self,
         *,
         hours: int = UNCLAIMED_HOURS,
-        limit: int = 50,
+        limit: int = 150,
     ) -> list[dict]:
         """Невыкупленные демо старше 14 дней. Сами на МузПлощадку не ставятся."""
-        limit = max(1, min(limit, 100))
+        limit = max(1, min(limit, 300))
         hours = max(UNCLAIMED_HOURS, int(hours))
         cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
 
@@ -819,6 +977,7 @@ class ShowcaseAdminService:
 
             plan = json.loads(gen["plan_json"] or "{}")
             genre = plan.get("genre") or gen["style"] or ""
+            gen_idea = (gen["idea"] or "").strip()
 
             # Проверяем, не опубликован ли уже этот вариант
             existing = conn.execute(
@@ -851,6 +1010,47 @@ class ShowcaseAdminService:
             now = utc_now()
             lib_id = str(uuid.uuid4())
 
+        # Вне транзакции: если аудио ещё не в S3 или обложка мертва/просрочена, чиним её.
+        try:
+            from backend.services.storage_service import StorageService
+
+            storage = StorageService()
+            if storage.enabled() and not int(gen["storage_synced"] or 0):
+                storage.copy_generation(generation_id)
+                with get_connection() as conn:
+                    fresh_gen = conn.execute(
+                        "SELECT music_url_a, music_url_b FROM generations WHERE id = ?",
+                        (generation_id,),
+                    ).fetchone()
+                    if fresh_gen:
+                        url = (
+                            (fresh_gen["music_url_b"] if variant_key == "B" else fresh_gen["music_url_a"])
+                            or url
+                        )
+        except Exception:
+            log.warning("unclaimed audio S3 mirror skipped for %s", generation_id)
+
+        try:
+            repaired_image = _resolve_or_repair_cover(
+                current_url=image,
+                key_id=generation_id,
+                variant_key=variant_key,
+                title=track_title,
+                genre=genre,
+                idea=gen_idea,
+            )
+            if repaired_image != image:
+                image = repaired_image
+                col = "image_url_b" if variant_key == "B" else "image_url_a"
+                with get_connection() as conn:
+                    conn.execute(
+                        f"UPDATE generations SET {col} = ? WHERE id = ?",
+                        (image, generation_id),
+                    )
+        except Exception:
+            log.exception("unclaimed cover repair failed for %s", generation_id)
+
+        with get_connection() as conn:
             conn.execute(
                 """
                 INSERT INTO user_library (
@@ -882,7 +1082,158 @@ class ShowcaseAdminService:
             "title": track_title,
             "variant": variant_key,
             "author_name": pub_author,
+            "image_url": image,
             "published_at": now,
+        }
+
+    def regenerate_track_cover(
+        self,
+        *,
+        admin_user_id: str,
+        admin_role: str,
+        library_id: str,
+    ) -> dict:
+        """Сгенерировать свежую квадратную обложку 1:1 для опубликованного трека через СОЮЗ."""
+        with get_connection() as conn:
+            track = self._get_published_track(conn, library_id)
+            self._assert_showcase_access(
+                track, admin_user_id=admin_user_id, admin_role=admin_role
+            )
+            gen_id = (track["generation_id"] or "").strip()
+            gen_idea = ""
+            if gen_id:
+                gen_row = conn.execute(
+                    "SELECT idea, optimized_idea FROM generations WHERE id = ?",
+                    (gen_id,),
+                ).fetchone()
+                if gen_row:
+                    gen_idea = (gen_row["optimized_idea"] or gen_row["idea"] or "").strip()
+
+        title = (track["title"] or "Без названия").strip()
+        genre = (track["genre"] or "").strip()
+        variant_key = (track["variant"] or "A").strip().upper() or "A"
+
+        new_url = _resolve_or_repair_cover(
+            current_url="",
+            key_id=gen_id or library_id,
+            variant_key=variant_key,
+            title=title,
+            genre=genre,
+            idea=gen_idea,
+            force_generate=True,
+        )
+        if not new_url:
+            raise ValueError("Не удалось сохранить новую обложку")
+
+        with get_connection() as conn:
+            conn.execute(
+                "UPDATE user_library SET image_url = ? WHERE id = ?",
+                (new_url, library_id),
+            )
+            if gen_id:
+                col = "image_url_b" if variant_key == "B" else "image_url_a"
+                conn.execute(
+                    f"UPDATE generations SET {col} = ? WHERE id = ? AND (TRIM(COALESCE({col}, '')) = '' OR INSTR(LOWER(COALESCE({col}, '')), 'musicfile.removeai.ai') > 0)",
+                    (new_url, gen_id),
+                )
+
+        return {
+            "success": True,
+            "library_id": library_id,
+            "title": title,
+            "image_url": new_url,
+        }
+
+    def backfill_missing_covers(
+        self,
+        *,
+        admin_user_id: str,
+        admin_role: str,
+        limit: int = 15,
+    ) -> dict:
+        """Пакетно починить или догенерировать отсутствующие/мёртвые обложки у треков на МузПлощадке."""
+        safe_limit = max(1, min(int(limit), 30))
+        params: list = []
+        owner_filter = ""
+        if admin_role != "super_admin":
+            owner_filter = " AND ul.user_id = ?"
+            params.append(admin_user_id)
+
+        with get_connection() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT
+                    ul.id,
+                    ul.generation_id,
+                    ul.variant,
+                    ul.title,
+                    ul.genre,
+                    ul.image_url,
+                    g.idea AS gen_idea,
+                    g.optimized_idea AS gen_optimized_idea
+                FROM user_library ul
+                LEFT JOIN generations g ON g.id = ul.generation_id
+                WHERE ul.published_at IS NOT NULL
+                  AND ul.published_at != ''
+                  {owner_filter}
+                ORDER BY ul.published_at DESC
+                """,
+                params,
+            ).fetchall()
+
+        from backend.services.storage_service import StorageService
+
+        storage = StorageService()
+        candidates = []
+        for r in rows:
+            img = (r["image_url"] or "").strip()
+            if _is_dead_cover_url(img):
+                candidates.append(r)
+            elif (
+                storage.enabled()
+                and not img.startswith(("/uploads/", "/assets/"))
+                and not storage.is_our_storage_url(img)
+            ):
+                # Внешний CDN старых треков, ещё не перенесённый в наш S3
+                candidates.append(r)
+
+        fixed = 0
+        failed = 0
+        batch = candidates[:safe_limit]
+        for r in batch:
+            lib_id = r["id"]
+            gen_id = (r["generation_id"] or "").strip()
+            variant_key = (r["variant"] or "A").strip().upper() or "A"
+            idea = (r["gen_optimized_idea"] or r["gen_idea"] or "").strip()
+            try:
+                new_url = _resolve_or_repair_cover(
+                    current_url=r["image_url"] or "",
+                    key_id=gen_id or lib_id,
+                    variant_key=variant_key,
+                    title=r["title"] or "Без названия",
+                    genre=r["genre"] or "",
+                    idea=idea,
+                )
+                if new_url and new_url != (r["image_url"] or "").strip():
+                    with get_connection() as conn:
+                        conn.execute(
+                            "UPDATE user_library SET image_url = ? WHERE id = ?",
+                            (new_url, lib_id),
+                        )
+                    fixed += 1
+                elif not new_url:
+                    failed += 1
+            except Exception:
+                log.exception("backfill cover failed for library_id=%s", lib_id)
+                failed += 1
+
+        remaining = max(0, len(candidates) - len(batch))
+        return {
+            "success": True,
+            "checked": len(batch),
+            "fixed": fixed,
+            "failed": failed,
+            "remaining": remaining,
         }
 
     def unclaimed_admin_notices(self, *, limit: int = 6) -> list[dict[str, str]]:

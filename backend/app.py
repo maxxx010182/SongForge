@@ -184,7 +184,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.211", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.212", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -2086,7 +2086,7 @@ async def admin_create_personas(
 
 @app.get("/api/admin/showcase/tracks")
 async def admin_list_showcase_tracks(
-    limit: int = 50,
+    limit: int = 500,
     admin_user: dict = Depends(require_admin_user),
 ):
     try:
@@ -2285,7 +2285,7 @@ async def admin_clear_seed_engagement(
 @app.get("/api/admin/showcase/unclaimed")
 async def admin_list_unclaimed_generations(
     hours: int = UNCLAIMED_HOURS,
-    limit: int = 50,
+    limit: int = 150,
     admin_user: dict = Depends(require_admin_user),
 ):
     try:
@@ -2357,14 +2357,16 @@ async def admin_publish_unclaimed_generation(
 ):
     try:
         _assert_showcase_permission(admin_user)
-        result = showcase_admin.publish_unclaimed_generation(
-            admin_user_id=admin_user["id"],
-            admin_role=admin_user["admin_role"],
-            generation_id=req.generation_id,
-            variant=req.variant,
-            author_name=req.author_name or None,
-            persona_id=req.persona_id or None,
-            title=req.title or None,
+        result = await run_in_threadpool(
+            lambda: showcase_admin.publish_unclaimed_generation(
+                admin_user_id=admin_user["id"],
+                admin_role=admin_user["admin_role"],
+                generation_id=req.generation_id,
+                variant=req.variant,
+                author_name=req.author_name or None,
+                persona_id=req.persona_id or None,
+                title=req.title or None,
+            )
         )
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -2382,6 +2384,64 @@ async def admin_publish_unclaimed_generation(
             "title": result["title"],
             "author_name": result["author_name"],
         },
+    )
+    return result
+
+
+@app.post("/api/admin/showcase/tracks/{library_id}/cover")
+async def admin_regenerate_showcase_cover(
+    library_id: str,
+    request: Request,
+    admin_user: dict = Depends(require_admin_user),
+):
+    try:
+        _assert_showcase_permission(admin_user)
+        result = await run_in_threadpool(
+            lambda: showcase_admin.regenerate_track_cover(
+                admin_user_id=admin_user["id"],
+                admin_role=admin_user["admin_role"],
+                library_id=library_id,
+            )
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _log_showcase_action(
+        admin_user=admin_user,
+        request=request,
+        action="showcase.cover",
+        target_id=library_id,
+        details={"image_url": result.get("image_url", "")},
+    )
+    return result
+
+
+@app.post("/api/admin/showcase/fix-missing-covers")
+async def admin_fix_missing_showcase_covers(
+    request: Request,
+    limit: int = 15,
+    admin_user: dict = Depends(require_admin_user),
+):
+    try:
+        _assert_showcase_permission(admin_user)
+        result = await run_in_threadpool(
+            lambda: showcase_admin.backfill_missing_covers(
+                admin_user_id=admin_user["id"],
+                admin_role=admin_user["admin_role"],
+                limit=limit,
+            )
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _log_showcase_action(
+        admin_user=admin_user,
+        request=request,
+        action="showcase.fix_covers",
+        target_id="showcase",
+        details=result,
     )
     return result
 
@@ -2526,7 +2586,7 @@ async def delete_library_track(
 
 @app.get("/api/explore", response_model=list[ExploreItem])
 async def get_explore(
-    limit: int = 50,
+    limit: int = 180,
     user: dict | None = Depends(get_optional_user),
 ):
     user_id = user["id"] if user else None
