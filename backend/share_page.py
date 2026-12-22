@@ -170,6 +170,29 @@ def render_share_track_page(
     }
     payload_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
 
+    music_ld = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "MusicRecording",
+                "name": title_s,
+                "url": share,
+                "image": og_image,
+                "inLanguage": "ru",
+                "byArtist": {"@type": "Person", "name": author_s},
+                "isAccessibleForFree": True,
+            },
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {"@type": "ListItem", "position": 1, "name": "СоздайСвоюПесню", "item": f"{site}/"},
+                    {"@type": "ListItem", "position": 2, "name": title_s, "item": share},
+                ],
+            },
+        ],
+    }
+    music_ld_json = json.dumps(music_ld, ensure_ascii=False).replace("</", "<\\/")
+
     return f"""<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -179,6 +202,7 @@ def render_share_track_page(
 <meta name="description" content="{_esc(desc)}">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="{_esc(share)}">
+<script type="application/ld+json">{music_ld_json}</script>
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ru_RU">
 <meta property="og:site_name" content="СоздайСвоюПесню">

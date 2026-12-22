@@ -303,6 +303,7 @@ class MeResponse(BaseModel):
     messenger_genre: str = ""
     messenger_mood: str = ""
     messenger_voice: str = ""
+    yandex_metrika_id: str = ""
 
 
 class HistoryItem(BaseModel):

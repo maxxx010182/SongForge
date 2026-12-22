@@ -437,4 +437,4 @@ def test_broadcast_upload_compression_and_nginx_limit_present():
     assert "r.status===413" in html
     deploy = (root / "scripts" / "deploy-vps.sh").read_text(encoding="utf-8")
     assert "ensure_upload_limit" in deploy
-    assert "client_max_body_size 10m" in deploy
+    assert "client_max_body_size 20m" in deploy

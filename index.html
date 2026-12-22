@@ -4,8 +4,8 @@
     <script>(function(){var k='создайсвоюпесню_theme',d='classic',ok={classic:1,burgundy:1,olive:1,obsidian:1},t;try{t=localStorage.getItem(k);}catch(e){}if(!ok[t])t=d;document.documentElement.setAttribute('data-theme',t);})();</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>СоздайСвоюПесню — Создай свою песню за минуту</title>
-    <meta name="description" content="СоздайСвоюПесню (sozdaipesnu.ru) — создай свою песню с ИИ за минуту: текст, музыка, два варианта трека, музплощадка и фонотека.">
+    <title>СоздайСвоюПесню — Создай песню на заказ и открытку по фото за минуту</title>
+    <meta name="description" content="СоздайСвоюПесню (sozdaipesnu.ru) — персональная песня с вашим именем и историей за пару минут + Арт-студия для создания открыток по фото, живых GIF и обложек. Первое демо бесплатно.">
     <meta name="robots" content="index,follow">
     <link rel="canonical" href="https://sozdaipesnu.ru/">
     <!-- Цена 149 ₽ — пакет notes_1. Менять вместе с пакетами. -->
@@ -46,11 +46,51 @@
       ]
     }
     </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Как работает сервис СоздайСвоюПесню?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Выберите стиль или опишите идею своей песни своими словами — студия напишет текст и создаст 2 полные песни за 3–4 минуты. Отрывок 1:30 можно послушать бесплатно."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Сколько стоит создать песню и обложку?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Первая демо-генерация после входа бесплатна. 1 нота стоит 149 ₽ и открывает полные версии обоих вариантов песни. Первая обложка к каждой выкупленной песне создаётся бесплатно."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Что можно сделать в Арт-студии и на Арт-выставке?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Можно создавать поздравительные открытки, мемы с вашим фото, живые GIF и обложки — как по короткой фразе, так и кнопкой «Сделать похожее» на Арт-выставке. 1 Нота обменивается на 20 Кистей."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Кому принадлежат права и безопасно ли загружать фото?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "После выкупа трека полные права на него ваши. Загруженные фото-референсы используются только для генерации вашей открытки и сразу удаляются после обработки по 152-ФЗ."
+          }
+        }
+      ]
+    }
+    </script>
     <meta property="og:type" content="website">
     <meta property="og:locale" content="ru_RU">
     <meta property="og:site_name" content="СоздайСвоюПесню">
-    <meta property="og:title" content="СоздайСвоюПесню — создай свою песню за минуту">
-    <meta property="og:description" content="AI-студия: идея → текст → трек. Пробная демо-версия после входа.">
+    <meta property="og:title" content="СоздайСвоюПесню — песня и открытка по фото за минуту">
+    <meta property="og:description" content="Персональная песня по вашей истории и Арт-студия для открыток с фото и живых GIF. Первое демо бесплатно.">
     <meta property="og:url" content="https://sozdaipesnu.ru/">
     <meta property="og:image" content="https://sozdaipesnu.ru/SongForgeLogo.png">
     <link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32">
@@ -602,7 +642,7 @@
         .sf-holiday-bg{display:none;position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,rgba(7,12,20,.16) 0%,rgba(7,12,20,.46) 55%,rgba(6,10,16,.84) 100%),url('/assets/ny-bg.webp') center top/cover no-repeat}
         html[data-holiday="newyear"] .sf-holiday-bg{display:block}
         html[data-holiday="newyear"] .glass-panel{background:rgba(10,15,24,.60);border-color:rgba(250,204,21,.16)}
-        .sf-snow-layer{display:none;position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:12;-webkit-transform:translateZ(0);transform:translateZ(0)}
+        .sf-snow-layer{display:none;position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:12}
         html[data-holiday="newyear"] .sf-snow-layer{display:block}
         .sf-flake{position:absolute;top:-28px;left:var(--x,50%);width:var(--s,16px);height:var(--s,16px);opacity:var(--o,.5);color:#f8fafc;pointer-events:none;-webkit-animation:sf-snow-fall var(--d,16s) linear var(--delay,0s) infinite;animation:sf-snow-fall var(--d,16s) linear var(--delay,0s) infinite}
         .sf-flake:nth-child(even){color:#fef3c7}
@@ -1789,13 +1829,26 @@
             <a href="#" onclick="switchToView('legal');showSection('support');return false;" class="hover:text-yellow-400 transition">Поддержка</a>
             <a href="mailto:support@sozdaipesnu.ru" class="hover:text-yellow-400 transition">support@sozdaipesnu.ru</a>
         </div>
+        <div class="flex justify-center gap-3 flex-wrap text-[11px] text-zinc-500 pt-1">
+            <a href="/pesnya-na-den-rozhdeniya" class="hover:text-yellow-400 transition">Песня на день рождения</a>
+            <span>·</span>
+            <a href="/pesnya-na-svadbu" class="hover:text-yellow-400 transition">Песня на свадьбу</a>
+            <span>·</span>
+            <a href="/pesnya-mame-i-blizkim" class="hover:text-yellow-400 transition">Песня маме и близким</a>
+            <span>·</span>
+            <a href="/art-po-foto" class="hover:text-yellow-400 transition">Открытка по фото</a>
+            <span>·</span>
+            <a href="/zhivaya-gif-pozdravlenie" class="hover:text-yellow-400 transition">Живая открытка GIF</a>
+            <span>·</span>
+            <a href="/novogodnee-pozdravlenie" class="hover:text-yellow-400 transition">Новый год 2027</a>
+        </div>
     </div>
 </div>
 
 <script>
 // ===== ДАННЫЕ ПОЛЬЗОВАТЕЛЯ =====
 var user={balance:0,brushes:0,tracks:[]};
-var session={loggedIn:false,user:null,guestRemaining:0,guestLimit:1,history:[],serverLibrary:[],exploreTracks:[],paymentProvider:'stub',artStudioEnabled:false,messengerBrief:''};
+var session={loggedIn:false,user:null,guestRemaining:0,guestLimit:1,history:[],serverLibrary:[],exploreTracks:[],paymentProvider:'stub',artStudioEnabled:false,messengerBrief:'',yandexMetrikaId:''};
 var fetchOpts={credentials:'include'};
 var libraryTab='library';var LIBRARY_PAGE_SIZE=9;var libraryPage=0;var historyPage=0;var explorePage=0;var pendingMaxOpen='';var studioHeartbeatTimer=null;
 var authEmailStep='request';
@@ -2089,7 +2142,7 @@ function applyHolidayTheme(mode){
     document.documentElement.removeAttribute('data-holiday');
   }
 }
-async function fetchMe(){try{var res=await fetch(apiMeUrl(),fetchOpts);if(!res.ok)return;var data=await res.json();session.loggedIn=!!data.logged_in;session.guestRemaining=data.guest_remaining!=null?data.guest_remaining:0;session.guestLimit=data.guest_limit||1;session.paymentProvider=data.payment_provider||'stub';session.artStudioEnabled=!!data.art_studio_enabled;applyHolidayTheme(data.holiday_theme);session.messengerBrief=data.messenger_brief||'';session.messengerOwnLyrics=data.messenger_own_lyrics||'';session.messengerGenre=data.messenger_genre||'';session.messengerMood=data.messenger_mood||'';session.messengerVoice=data.messenger_voice||'';if(session.messengerBrief){var inp=document.getElementById('ideaInput');if(inp&&!inp.value.trim())inp.value=session.messengerBrief;if(!currentIdea)currentIdea=session.messengerBrief;}if(data.user){session.user=data.user;user.balance=data.user.balance;user.brushes=data.user.brushes||0;syncThemeFromSession();}else{session.user=null;user.brushes=0;loadLocalData();applyTheme(getStoredTheme());updateThemeHint();}if(typeof applyArtVisibilityUI==='function')applyArtVisibilityUI();updateBalanceUI();maybeOpenNicknameModal();}catch(e){loadLocalData();applyTheme(getStoredTheme());updateBalanceUI();}}
+async function fetchMe(){try{var res=await fetch(apiMeUrl(),fetchOpts);if(!res.ok)return;var data=await res.json();session.loggedIn=!!data.logged_in;session.guestRemaining=data.guest_remaining!=null?data.guest_remaining:0;session.guestLimit=data.guest_limit||1;session.paymentProvider=data.payment_provider||'stub';session.artStudioEnabled=!!data.art_studio_enabled;applyHolidayTheme(data.holiday_theme);session.yandexMetrikaId=data.yandex_metrika_id||'';if(typeof window.initYandexMetrikaIfConsented==='function'&&session.yandexMetrikaId)window.initYandexMetrikaIfConsented(session.yandexMetrikaId);session.messengerBrief=data.messenger_brief||'';session.messengerOwnLyrics=data.messenger_own_lyrics||'';session.messengerGenre=data.messenger_genre||'';session.messengerMood=data.messenger_mood||'';session.messengerVoice=data.messenger_voice||'';if(session.messengerBrief){var inp=document.getElementById('ideaInput');if(inp&&!inp.value.trim())inp.value=session.messengerBrief;if(!currentIdea)currentIdea=session.messengerBrief;}if(data.user){session.user=data.user;user.balance=data.user.balance;user.brushes=data.user.brushes||0;syncThemeFromSession();}else{session.user=null;user.brushes=0;loadLocalData();applyTheme(getStoredTheme());updateThemeHint();}if(typeof applyArtVisibilityUI==='function')applyArtVisibilityUI();updateBalanceUI();maybeOpenNicknameModal();}catch(e){loadLocalData();applyTheme(getStoredTheme());updateBalanceUI();}}
 async function fetchHistory(){if(!session.loggedIn){session.history=[];return;}try{var res=await fetch('/api/history',fetchOpts);if(res.ok)session.history=await res.json();else session.history=[];}catch(e){session.history=[];}}
 async function fetchServerLibrary(){if(!session.loggedIn){session.serverLibrary=[];return;}try{var res=await fetch('/api/library',fetchOpts);if(res.ok)session.serverLibrary=await res.json();else session.serverLibrary=[];}catch(e){session.serverLibrary=[];}}
 async function fetchExploreTracks(limit){limit=limit||180;try{var res=await fetch('/api/explore?limit='+limit,fetchOpts);if(res.ok)session.exploreTracks=await res.json();else session.exploreTracks=[];}catch(e){session.exploreTracks=[];}bindPlayerDefaultFromChart();}
@@ -3792,7 +3845,7 @@ function setArtSubView(view){
 
 async function fetchArtExhibition(){
   try{
-    var qs='?category='+encodeURIComponent(artState.exhibitionCategory||'all')+'&sort='+encodeURIComponent(artState.exhibitionSort||'featured')+'&limit=80';
+    var qs='?category='+encodeURIComponent(artState.exhibitionCategory||'all')+'&sort='+encodeURIComponent(artState.exhibitionSort||'featured')+'&limit=180';
     var res=await fetch('/api/art-exhibition'+qs,fetchOpts);
     if(!res.ok)return;
     var items=await res.json();
@@ -4635,6 +4688,12 @@ initProfileThemes();initChips();initSidebarActions();initArtStudio();setStudioMo
       }
     }
     restorePendingStudioState();
+    var presetIdea = (qs.get('idea') || '').trim();
+    if (presetIdea) {
+      var ideaEl = document.getElementById('ideaInput');
+      if (ideaEl && !ideaEl.value.trim()) ideaEl.value = presetIdea.slice(0, 1200);
+      if (!currentIdea) currentIdea = presetIdea.slice(0, 1200);
+    }
     var openView = (qs.get('view') || '').toLowerCase();
     if (openView && 'library,explore,profile,payment,create,art'.split(',').indexOf(openView) >= 0 && payParam !== 'success' && payParam !== 'failed') {
       switchToView(openView);
@@ -4668,8 +4727,20 @@ initProfileThemes();initChips();initSidebarActions();initArtStudio();setStudioMo
 (function(){
     var STORAGE_KEY = 'sf_cookie_consent';
     function getConsent(){ try{ return localStorage.getItem(STORAGE_KEY); }catch(e){ return null; } }
-    function setConsent(v){ try{ localStorage.setItem(STORAGE_KEY, v); }catch(e){} document.getElementById('cookieBanner').classList.add('hidden'); }
+    function setConsent(v){ try{ localStorage.setItem(STORAGE_KEY, v); }catch(e){} document.getElementById('cookieBanner').classList.add('hidden'); if(v==='all'&&typeof window.initYandexMetrikaIfConsented==='function'&&typeof session!=='undefined'&&session.yandexMetrikaId){ window.initYandexMetrikaIfConsented(session.yandexMetrikaId); } }
     window.hasAnalyticsConsent = function(){ return getConsent() === 'all'; };
+    var ymBootedId = '';
+    window.initYandexMetrikaIfConsented = function(id){
+        var clean = String(id || '').replace(/\D+/g, '');
+        if(!clean || ymBootedId === clean || !window.hasAnalyticsConsent()) return;
+        ymBootedId = clean;
+        (function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();for(var j=0;j<document.scripts.length;j++){if(document.scripts[j].src===r)return;}k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a);})(window,document,'script','https://mc.yandex.ru/metrika/tag.js','ym');
+        window.ym(Number(clean),'init',{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:true});
+    };
+    window.sfTrackGoal = function(goal){
+        if(!ymBootedId || typeof window.ym !== 'function' || !window.hasAnalyticsConsent()) return;
+        try{ window.ym(Number(ymBootedId), 'reachGoal', String(goal || '')); }catch(e){}
+    };
     document.addEventListener('DOMContentLoaded', function(){
         if(!getConsent()){
             document.getElementById('cookieBanner').classList.remove('hidden');

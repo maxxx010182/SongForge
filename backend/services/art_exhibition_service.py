@@ -1009,10 +1009,10 @@ class ArtExhibitionService:
             "auto_hidden": auto_hidden,
         }
 
-    def admin_list(self, *, status_filter: str = "all", limit: int = 120) -> list[dict]:
+    def admin_list(self, *, status_filter: str = "all", limit: int = 500) -> list[dict]:
         init_db()
         self.ensure_seeded()
-        safe_limit = max(1, min(int(limit), 200))
+        safe_limit = max(1, min(int(limit), 500))
         sf = (status_filter or "all").strip().lower()
         where = ""
         params: list[Any] = []

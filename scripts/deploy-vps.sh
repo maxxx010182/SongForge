@@ -1,13 +1,13 @@
 #!/bin/bash
 # SongForge — обновление на VPS (без git)
-# deploy-script-version: 28
+# deploy-script-version: 29
 # Запуск: bash scripts/deploy-vps.sh
 
 set -e
 trap '' HUP
 
 DIR="${HOME}/SongForge"
-EXPECTED_VERSION="2.11.212"
+EXPECTED_VERSION="2.11.213"
 ARCHIVE_URL="https://codeload.github.com/maxxx010182/SongForge/tar.gz/main"
 
 strip_crlf() {
@@ -189,16 +189,16 @@ if existing:
     num = int(existing.group(1))
     unit = existing.group(2).lower()
     size_mb = num / 1024 if unit == "k" else num * 1024 if unit == "g" else num if unit == "m" else num / (1024 * 1024)
-    if size_mb >= 10:
+    if size_mb >= 20:
         sys.exit(10)
     updated = re.sub(
         r"client_max_body_size\s+\d+\s*[kKmMgG]?\s*;",
-        "client_max_body_size 10m; # songforge-upload-limit",
+        "client_max_body_size 20m; # songforge-upload-limit",
         text,
     )
 else:
     pattern = re.compile(r"^([ \t]*server_name\b[^;]*(?<!\.)(?:www\.)?sozdaipesnu\.ru\b[^;]*;)", re.MULTILINE)
-    updated, count = pattern.subn(r"\1\n    client_max_body_size 10m; # songforge-upload-limit", text)
+    updated, count = pattern.subn(r"\1\n    client_max_body_size 20m; # songforge-upload-limit", text)
     if count == 0:
         sys.exit(2)
 open(path, "w", encoding="utf-8").write(updated)
@@ -221,7 +221,7 @@ PY
   done
   if [ "$changed" -eq 1 ]; then
     systemctl reload nginx >/dev/null 2>&1 || nginx -s reload >/dev/null 2>&1 || true
-    echo "  nginx: лимит загрузки увеличен до 10m"
+    echo "  nginx: лимит загрузки увеличен до 20m"
   fi
 }
 

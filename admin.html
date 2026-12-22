@@ -540,7 +540,7 @@ async function loadShowcase(){await loadPersonas();var d=await api('/api/admin/s
 async function loadArtExhibitionAdmin(){
   var sel=document.getElementById('artExStatusFilter');
   var st=sel?sel.value:'all';
-  var d=await api('/api/admin/art-exhibition?status='+encodeURIComponent(st)+'&limit=120');
+  var d=await api('/api/admin/art-exhibition?status='+encodeURIComponent(st)+'&limit=500');
   var items=d.items||[];
   var body=document.getElementById('artExBody');
   if(!body)return;

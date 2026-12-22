@@ -202,3 +202,6 @@ SOUZ_API_KEY = os.getenv("SOUZ_API_KEY", "").strip()
 SOUZ_BASE = os.getenv("SOUZ_BASE", "https://api.souz.ai/v1").strip().rstrip("/")
 BRUSHES_PER_NOTE = int(os.getenv("BRUSHES_PER_NOTE", "20"))
 S3_PUBLIC_BASE = os.getenv("S3_PUBLIC_BASE", "").strip().rstrip("/")
+YANDEX_METRIKA_ID = "".join(
+    ch for ch in os.getenv("YANDEX_METRIKA_ID", "") if ch.isdigit()
+)

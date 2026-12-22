@@ -84,7 +84,7 @@ def _lines(conn, conversation_id: str) -> list[dict]:
         """
         SELECT id, role, body FROM helper_lines
         WHERE conversation_id = ?
-        ORDER BY created_at, id
+        ORDER BY created_at, rowid
         """,
         (conversation_id,),
     ).fetchall()
@@ -177,12 +177,14 @@ def open_chat(
     user_id: str = "",
     guest_id: str = "",
     conversation_id: str = "",
+    now: datetime | None = None,
 ) -> dict | None:
     """Свой разговор или пусто. Чужой номер не отдаём."""
     _ensure()
     user_id = (user_id or "").strip()
     guest_id = (guest_id or "").strip()
     conversation_id = (conversation_id or "").strip()
+    moment = now or _now()
     with get_connection() as conn:
         if conversation_id:
             row = _chat_row(conn, conversation_id)
@@ -191,7 +193,7 @@ def open_chat(
             return None
         if not user_id:
             return None
-        since = _iso(_now() - timedelta(days=1))
+        since = _iso(moment - timedelta(days=1))
         return conn.execute(
             """
             SELECT * FROM helper_chats
@@ -312,6 +314,7 @@ def view_thread(
         user_id=user_id,
         guest_id=guest_id,
         conversation_id=conversation_id,
+        now=moment,
     )
     if row is None and user_id and not conversation_id:
         return {"conversation_id": "", "wait_specialist": False, "lines": []}

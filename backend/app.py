@@ -143,7 +143,9 @@ from backend.settings import (
     UPLOADS_DIR,
     VK_APP_ID,
     VK_AUTH_ENABLED,
+    YANDEX_METRIKA_ID,
 )
+from backend.seo_pages import SEO_PAGES, build_sitemap_xml, render_seo_page
 from backend.utils.text import clean_text, truncate
 
 producer = AiProducer()
@@ -184,7 +186,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.212", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.213", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -479,20 +481,35 @@ async def robots_txt():
     )
 
 
-@app.get("/sitemap.xml")
+@app.api_route("/sitemap.xml", methods=["GET", "HEAD"])
 async def sitemap_xml():
-    base = SITE_URL.rstrip("/")
-    pages = ["/", "/legal/offer", "/legal/privacy", "/legal/terms", "/legal/consent"]
-    body = '<?xml version="1.0" encoding="UTF-8"?>\n'
-    body += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    for path in pages:
-        body += "  <url>\n"
-        body += f"    <loc>{base}{path}</loc>\n"
-        body += "    <changefreq>weekly</changefreq>\n"
-        body += "    <priority>1.0</priority>\n" if path == "/" else "    <priority>0.6</priority>\n"
-        body += "  </url>\n"
-    body += "</urlset>\n"
+    body = await run_in_threadpool(build_sitemap_xml, SITE_URL)
     return Response(content=body, media_type="application/xml")
+
+
+async def _render_seo_occasion(request: Request):
+    slug = request.url.path.strip("/")
+    if slug not in SEO_PAGES:
+        raise HTTPException(status_code=404, detail="Страница не найдена")
+    html = await run_in_threadpool(render_seo_page, slug, site_url=SITE_URL)
+    headers = {"Cache-Control": "public, max-age=300"}
+    if request.method == "HEAD":
+        return Response(
+            content=b"",
+            media_type="text/html; charset=utf-8",
+            headers={**headers, "Content-Length": str(len(html.encode("utf-8")))},
+        )
+    return HTMLResponse(content=html, headers=headers)
+
+
+for _seo_slug in SEO_PAGES:
+    app.add_api_route(
+        f"/{_seo_slug}",
+        _render_seo_occasion,
+        methods=["GET", "HEAD"],
+        response_class=HTMLResponse,
+        include_in_schema=False,
+    )
 
 
 @app.get("/googleb1701eb0e8593baa.html", response_class=PlainTextResponse)
@@ -802,7 +819,7 @@ def studio_images_delete(
 async def get_art_exhibition(
     category: str = "all",
     sort: str = "featured",
-    limit: int = 50,
+    limit: int = 180,
     user: dict | None = Depends(get_optional_user),
 ):
     user_id = str(user["id"]) if user else None
@@ -2479,6 +2496,7 @@ async def get_me(
         messenger_genre=handoff.get("genre") or "",
         messenger_mood=handoff.get("mood") or "",
         messenger_voice=handoff.get("voice") or "",
+        yandex_metrika_id=YANDEX_METRIKA_ID,
     )
 
 

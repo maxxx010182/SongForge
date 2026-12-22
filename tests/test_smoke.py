@@ -328,3 +328,60 @@ def test_admin_list_generations_includes_audio_urls():
     for r in rows:
         assert "music_url_a" in r
         assert "music_url_b" in r
+
+
+def test_seo_occasion_pages_and_dynamic_sitemap():
+    import uuid
+    from backend.database.db import get_connection, init_db
+    from backend.seo_pages import SEO_PAGES
+
+    init_db()
+    for slug in SEO_PAGES:
+        resp = client.get(f"/{slug}")
+        assert resp.status_code == 200
+        assert f'<link rel="canonical" href="https://sozdaipesnu.ru/{slug}">' in resp.text
+        assert resp.text.count("<h1") == 1
+        assert "FAQPage" in resp.text
+        assert "cdn.tailwindcss.com" not in resp.text
+        assert "fonts.googleapis.com" not in resp.text
+        assert client.head(f"/{slug}").status_code == 200
+
+    home_html = client.get("/").text
+    assert '"@type": "FAQPage"' in home_html
+    for slug in SEO_PAGES:
+        assert f'href="/{slug}"' in home_html
+
+    uid = f"seo-user-{uuid.uuid4()}"
+    lid = str(uuid.uuid4())
+    try:
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO users (id, email, display_name, balance, created_at)
+                VALUES (?, 'seo@test.local', 'SeoAuthor', 0, '2026-12-22T10:00:00')
+                """,
+                (uid,),
+            )
+            conn.execute(
+                """
+                INSERT INTO user_library (
+                    id, user_id, generation_id, title, variant, audio_url,
+                    image_url, duration, lyrics, genre, purchased_at, published_at
+                ) VALUES (?, ?, ?, 'SEO Хит', 'A', 'https://cdn.example/a.mp3', '', 180, '', 'Pop', '2026-12-22T10:00:00', '2026-12-22T11:00:00')
+                """,
+                (lid, uid, str(uuid.uuid4())),
+            )
+
+        sm = client.get("/sitemap.xml")
+        assert sm.status_code == 200
+        for slug in SEO_PAGES:
+            assert f"https://sozdaipesnu.ru/{slug}</loc>" in sm.text
+        assert f"https://sozdaipesnu.ru/t/{lid}</loc>" in sm.text
+
+        track_page = client.get(f"/t/{lid}")
+        assert track_page.status_code == 200
+        assert '"@type": "MusicRecording"' in track_page.text
+    finally:
+        with get_connection() as conn:
+            conn.execute("DELETE FROM user_library WHERE id = ?", (lid,))
+            conn.execute("DELETE FROM users WHERE id = ?", (uid,))
