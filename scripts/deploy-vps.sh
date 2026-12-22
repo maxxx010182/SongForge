@@ -1,13 +1,13 @@
 #!/bin/bash
 # SongForge — обновление на VPS (без git)
-# deploy-script-version: 27
+# deploy-script-version: 28
 # Запуск: bash scripts/deploy-vps.sh
 
 set -e
 trap '' HUP
 
 DIR="${HOME}/SongForge"
-EXPECTED_VERSION="2.11.211"
+EXPECTED_VERSION="2.11.212"
 ARCHIVE_URL="https://codeload.github.com/maxxx010182/SongForge/tar.gz/main"
 
 strip_crlf() {
