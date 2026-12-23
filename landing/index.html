@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>СоздайСвоюПесню — песня, которой больше нет ни у кого</title>
-<!-- landing-build: 2.11.217 -->
+<!-- landing-build: 2.11.218 -->
 <meta name="description" content="Персональная песня с именем и историей за несколько минут. 1 бесплатная демо-генерация для новых пользователей: 2 полные песни, послушать можно отрывок 90 секунд. Полные треки — на sozdaipesnu.ru">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://podarok.sozdaipesnu.ru/">
@@ -1431,15 +1431,22 @@ footer{
   .how-intro-steps {
     display: none;
   }
+  #how {
+    padding-bottom: 0 !important;
+  }
+  #try {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
   #howTheater {
     position: relative !important;
-    height: 295svh !important;
+    height: 265svh !important;
     margin-top: 0 !important;
     overflow: visible !important;
   }
   #tryTheater {
     position: relative !important;
-    height: 245svh !important;
+    height: 215svh !important;
     margin-top: 0 !important;
     overflow: visible !important;
   }
@@ -1673,44 +1680,9 @@ footer{
     display: none !important;
   }
 }
-@media (max-width: 860px) and (prefers-reduced-motion: reduce){
-  .hero-outer,
-  .occ-outer,
-  #howTheater,
-  #tryTheater,
-  .h-theater { height: auto !important; }
-  .hero-sticky,
-  .occ-sticky,
-  .theater-sticky,
-  .h-theater-sticky {
-    position: relative !important;
-    height: auto !important;
-    min-height: 70vh;
-    overflow: visible !important;
-  }
-  #howTheater .moment,
-  #tryTheater .moment {
-    position: relative !important;
-    inset: auto !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-    transform: none !important;
-    margin: 0 0 12px !important;
-  }
-  .h-track {
-    flex-direction: column !important;
-    width: 100% !important;
-    padding: 0 16px !important;
-    transform: none !important;
-  }
-  .h-card {
-    width: 100% !important;
-    max-width: none !important;
-    flex: none !important;
-  }
-}
 @media (prefers-reduced-motion: reduce){
-  *{ animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important; }
+  /* Soften ambient background loops only; keep scroll-driven scenes interactive across all iPhone settings */
+  .blob, .cta-ring, .scroll-cue .line::after { animation: none !important; }
   .film-stack { display: none !important; }
 }
 </style>
@@ -2034,7 +2006,7 @@ footer{
       </div>
     </div>
     <div class="footer-bottom">
-      <div>Сайт создан с <span class="footer-heart">&#9825;</span> <a href="https://mma-studio.ru/" class="footer-mma">MMA | Маркетинг-Медиа-Ai</a>, 2026 г. Все права защищены.</div>
+      <div>Сайт создан с <span class="footer-heart">&#9825;</span> <a href="https://mma-studio.ru/" class="footer-mma">MMA | Маркетинг-Медиа-Ai</a>, 2026 г. Все права защищены. <span style="opacity:.45;font-size:11px;margin-left:6px;">· v2.11.218</span></div>
       <a href="mailto:support@sozdaipesnu.ru">support@sozdaipesnu.ru</a>
     </div>
   </div>
@@ -2256,7 +2228,7 @@ function updateProgressBar(){
     var idx = Math.min(total-1, Math.floor(progress * (total-1)));
     if(idx !== currentFrame){
       currentFrame = idx;
-      if(!reducedMotion) drawFrame(idx);
+      drawFrame(idx);
     }
 
     if(isMobile && heroContent){
@@ -2399,7 +2371,7 @@ function updateProgressBar(){
     var idx = Math.min(total-1, Math.floor(progress * (total-1)));
     if(idx !== currentFrame){
       currentFrame = idx;
-      if(!reducedMotion) drawFrame(idx);
+      drawFrame(idx);
     }
 
     if(isMobile && occContent){
@@ -2531,7 +2503,6 @@ function updateProgressBar(){
 
   var kinetics = document.querySelectorAll('.kinetic');
   kinetics.forEach(function(el){
-    if(reducedMotion){ el.classList.add('in'); return; }
     var counter = {i:0};
     var frag = splitNode(el, counter);
     el.textContent = '';
@@ -2619,15 +2590,6 @@ function updateProgressBar(){
   }
 
   Array.prototype.slice.call(section.querySelectorAll('.odo')).forEach(buildOdo);
-
-  if(reducedMotion){
-    Array.prototype.slice.call(section.querySelectorAll('.odo')).forEach(function(o){ setOdo(o, 1); });
-  }
-
-  if(reducedMotion){
-    window.howTheaterUpdate = function(){};
-    return;
-  }
 
   var curIdx = -1;
   var T_CROSS = [0.22, 0.44, 0.66];
@@ -2746,8 +2708,6 @@ function updateProgressBar(){
     }
   }
 
-  if(reducedMotion){ window.povodyTheaterUpdate = function(){}; return; }
-
   window.povodyTheaterUpdate = function(){
     var state = window.sfProgress(section, 'cross');
     var progress = state.p;
@@ -2769,7 +2729,7 @@ function updateProgressBar(){
 (function(){
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var section = document.getElementById('tryTheater');
-  if(!section || reducedMotion){
+  if(!section){
     window.tryTheaterUpdate = function(){};
     return;
   }
