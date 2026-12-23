@@ -1,13 +1,13 @@
 #!/bin/bash
 # SongForge — обновление на VPS (без git)
-# deploy-script-version: 32
+# deploy-script-version: 33
 # Запуск: bash scripts/deploy-vps.sh
 
 set -e
 trap '' HUP
 
 DIR="${HOME}/SongForge"
-EXPECTED_VERSION="2.11.216"
+EXPECTED_VERSION="2.11.217"
 ARCHIVE_URL="https://codeload.github.com/maxxx010182/SongForge/tar.gz/main"
 
 strip_crlf() {
@@ -144,14 +144,18 @@ relax_html_cache() {
   bak="$conf.sf-bak"
   cp "$conf" "$bak"
   python3 - "$conf" <<'PY' || rc=$?
-import sys
+import re, sys
 path = sys.argv[1]
 text = open(path, encoding="utf-8").read()
-needle = "try_files $uri $uri/ =404;"
-insert = needle + "\n        add_header Cache-Control \"no-store\" always; # podarok-html-nocache"
-if needle not in text:
+updated, n = re.subn(
+    r'(try_files\s+[^;\n]+;)',
+    r'\1\n        add_header Cache-Control "no-store, no-cache, must-revalidate" always; # podarok-html-nocache',
+    text,
+    count=1,
+)
+if n == 0:
     sys.exit(2)
-open(path, "w", encoding="utf-8").write(text.replace(needle, insert))
+open(path, "w", encoding="utf-8").write(updated)
 PY
   if [ "$rc" -ne 0 ]; then
     mv "$bak" "$conf"
