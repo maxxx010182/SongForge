@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>СоздайСвоюПесню — песня, которой больше нет ни у кого</title>
-<!-- landing-build: 2.11.218 -->
+<!-- landing-build: 2.11.219 -->
 <meta name="description" content="Персональная песня с именем и историей за несколько минут. 1 бесплатная демо-генерация для новых пользователей: 2 полные песни, послушать можно отрывок 90 секунд. Полные треки — на sozdaipesnu.ru">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://podarok.sozdaipesnu.ru/">
@@ -2006,7 +2006,7 @@ footer{
       </div>
     </div>
     <div class="footer-bottom">
-      <div>Сайт создан с <span class="footer-heart">&#9825;</span> <a href="https://mma-studio.ru/" class="footer-mma">MMA | Маркетинг-Медиа-Ai</a>, 2026 г. Все права защищены. <span style="opacity:.45;font-size:11px;margin-left:6px;">· v2.11.218</span></div>
+      <div>Сайт создан с <span class="footer-heart">&#9825;</span> <a href="https://mma-studio.ru/" class="footer-mma">MMA | Маркетинг-Медиа-Ai</a>, 2026 г. Все права защищены. <span style="opacity:.45;font-size:11px;margin-left:6px;">· v2.11.219</span></div>
       <a href="mailto:support@sozdaipesnu.ru">support@sozdaipesnu.ru</a>
     </div>
   </div>
@@ -2956,6 +2956,14 @@ function updateProgressBar(){
       (function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();for(var j=0;j<document.scripts.length;j++){if(document.scripts[j].src===r)return;}k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a);})(window,document,'script','https://mc.yandex.ru/metrika/tag.js','ym');
       window.ym(115283754,'init',{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:true});
     }
+    function trackLandingGoal(goal){
+      if(!window.hasAnalyticsConsent() || typeof window.ym !== 'function') return;
+      try{ window.ym(115283754, 'reachGoal', String(goal || '')); }catch(e){}
+    }
+    document.addEventListener('click', function(e){
+      var a = e.target && e.target.closest ? e.target.closest('a[href*="utm_source=landing"]') : null;
+      if(a) trackLandingGoal('landing_cta_click');
+    });
 
     document.addEventListener('DOMContentLoaded', function(){
         initMetrika();

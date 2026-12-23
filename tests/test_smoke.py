@@ -355,6 +355,10 @@ def test_seo_occasion_pages_and_dynamic_sitemap():
     assert "#cookieBanner{position:fixed;left:0;right:0;bottom:0;z-index:9990}" in home_html
     for slug in SEO_PAGES:
         assert f'href="/{slug}"' in home_html
+    for expected_slug in ("pesnya-na-yubiley", "pesnya-na-14-fevralya", "pesnya-na-23-fevralya", "pesnya-na-8-marta"):
+        assert expected_slug in SEO_PAGES
+    for goal in ("landing_visit", "auth_success", "song_started", "song_ready", "art_started", "payment_start", "payment_success"):
+        assert goal in home_html
 
     uid = f"seo-user-{uuid.uuid4()}"
     lid = str(uuid.uuid4())
