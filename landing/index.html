@@ -78,18 +78,18 @@ body{
 }
 ::selection{background:var(--magenta);color:#fff;}
 
-/* ambient ombre blobs — subtle mood lighting, not competing with foreground accents */
+/* ambient ombre blobs — GPU-light radial mood lighting (no full-screen gaussian blur passes) */
 .blob{
   position:fixed;
   border-radius:50%;
-  filter:blur(140px);
-  opacity:0.12;
+  opacity:0.16;
   pointer-events:none;
   z-index:0;
+  will-change:transform;
 }
-.blob-1{ width:600px;height:600px; background:var(--violet); top:0; left:0; animation:drift1 26s ease-in-out infinite; }
-.blob-2{ width:500px;height:500px; background:var(--magenta); bottom:0; right:0; animation:drift2 32s ease-in-out infinite; }
-.blob-3{ width:400px;height:400px; background:var(--cyan); top:55%; left:40%; opacity:0.06; animation:drift3 40s ease-in-out infinite; }
+.blob-1{ width:760px;height:760px; background:radial-gradient(circle, var(--violet) 0%, rgba(123,47,247,0.35) 36%, transparent 70%); top:0; left:0; animation:drift1 28s ease-in-out infinite; }
+.blob-2{ width:640px;height:640px; background:radial-gradient(circle, var(--magenta) 0%, rgba(224,38,196,0.32) 36%, transparent 70%); bottom:0; right:0; animation:drift2 34s ease-in-out infinite; }
+.blob-3{ width:520px;height:520px; background:radial-gradient(circle, var(--cyan) 0%, rgba(0,229,212,0.22) 36%, transparent 70%); top:52%; left:38%; opacity:0.10; animation:drift3 42s ease-in-out infinite; }
 @keyframes drift1{ 0%,100%{transform:translate(-320px,-340px);} 50%{transform:translate(-260px,-260px);} }
 @keyframes drift2{ 0%,100%{transform:translate(320px,260px);} 50%{transform:translate(250px,210px);} }
 @keyframes drift3{ 0%,100%{transform:translate(0,0);} 50%{transform:translate(-60px,-80px);} }
@@ -160,9 +160,9 @@ nav{
   border-bottom:1px solid transparent;
 }
 nav.scrolled{
-  background:rgba(10,10,15,0.72);
-  backdrop-filter:blur(16px);
-  -webkit-backdrop-filter:blur(16px);
+  background:rgba(10,10,15,0.78);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
   padding:14px 0;
   border-bottom:1px solid var(--line);
 }
@@ -402,7 +402,7 @@ h1.hero-title em{
   object-fit:cover;
   z-index:0;
   opacity:0;
-  transition:opacity 1s ease;
+  transition:opacity .45s ease;
 }
 #occCanvas.ready{ opacity:1; }
 .occ-scrim{
@@ -460,16 +460,20 @@ h1.hero-title em{
 .waveform span{
   display:block;
   width:3px;
+  height:var(--h,40px);
   border-radius:3px;
   background:var(--grad-full);
   opacity:0.85;
+  transform:scaleY(0.22);
+  transform-origin:center;
+  will-change:transform;
   animation:wf 1.6s ease-in-out infinite;
   animation-play-state:paused;
 }
 .waveform.active span{ animation-play-state:running; }
 @keyframes wf{
-  0%,100%{ height:8px; }
-  50%{ height:var(--h,40px); }
+  0%,100%{ transform:scaleY(0.22); }
+  50%{ transform:scaleY(1); }
 }
 
 /* ---------- SECTIONS ---------- */
@@ -909,11 +913,11 @@ footer{
   -webkit-background-clip:text;
   background-clip:text;
   -webkit-text-stroke:1.4px rgba(226,225,235,0.20);
-  filter:drop-shadow(0 0 36px rgba(210,208,225,0.18));
   white-space:nowrap;
   pointer-events:none;
   opacity:0;
   z-index:0;
+  will-change:transform, opacity;
 }
 .moment{
   position:absolute; inset:0;
@@ -924,7 +928,7 @@ footer{
   opacity:0;
   visibility:hidden;
   pointer-events:none;
-  will-change:transform, opacity, filter;
+  will-change:transform, opacity;
   z-index:1;
   padding:0 32px;
 }
@@ -1071,8 +1075,8 @@ footer{
   max-width: 560px;
   margin: 0 auto;
   background: rgba(18, 16, 28, 0.96);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(245, 243, 255, 0.15);
   border-radius: 18px;
   padding: 16px 20px;
@@ -1200,6 +1204,13 @@ footer{
     padding:0 18px;
     max-width: 100%;
   }
+  .grain, #ambientCanvas, .blob-3 {
+    display: none !important;
+  }
+  .blob {
+    animation: none !important;
+    opacity: 0.12;
+  }
 
   /* Compact Non-Obtrusive Cookie Banner on Mobile */
   .cookie-banner {
@@ -1242,16 +1253,16 @@ footer{
     font-weight: 700;
   }
 
-  /* Hero: one screen. The picture sits behind the text, then the page moves on. */
+  /* Hero: crisp immediate CTA above the fold + smooth scrub while scrolling through the intro */
   .hero-outer {
-    height: auto;
+    height: 175svh;
     position: relative;
   }
   .hero-sticky {
-    position: relative;
-    top: auto;
-    height: calc(100vh - 52px);
-    height: calc(100svh - 52px);
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100svh;
     width: 100%;
     overflow: hidden;
     display: flex;
@@ -1359,10 +1370,23 @@ footer{
     flex-direction: row !important;
     align-items: center !important;
   }
+  #povody .section-sub::after {
+    content: 'Листай карточки вбок →';
+    display: inline-block;
+    margin-top: 10px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: var(--lime);
+    background: rgba(190, 214, 106, 0.1);
+    border: 1px solid rgba(190, 214, 106, 0.25);
+  }
   .h-track {
     display: flex !important;
     gap: 14px !important;
-    padding: 8px 16px 16px !important;
+    padding: 8px 16px 20px !important;
     margin: 0 !important;
     position: relative !important;
     left: auto !important;
@@ -1374,15 +1398,18 @@ footer{
     overflow-x: auto !important;
     overflow-y: hidden !important;
     scroll-snap-type: x mandatory;
+    scroll-padding-left: 16px;
     -webkit-overflow-scrolling: touch;
     transform: none !important;
+    scrollbar-width: none;
   }
+  .h-track::-webkit-scrollbar { display: none; }
   .h-card {
     flex: 0 0 82vw !important;
     width: 82vw !important;
     max-width: 340px !important;
     min-height: 0 !important;
-    height: 62svh !important;
+    height: 60svh !important;
     scroll-snap-align: start;
     max-height: none !important;
     border-radius: 20px !important;
@@ -1393,11 +1420,17 @@ footer{
     justify-content: flex-end !important;
     background-size: cover !important;
     background-position: center !important;
-    border: 1px solid rgba(245,243,255,0.12) !important;
-    box-shadow: 0 16px 40px rgba(0,0,0,0.5) !important;
-    touch-action: pan-y;
+    border: 1px solid rgba(245,243,255,0.14) !important;
+    box-shadow: 0 14px 34px rgba(0,0,0,0.45) !important;
+    touch-action: pan-x pan-y;
     user-select: none;
     -webkit-user-select: none;
+    transition: transform .35s cubic-bezier(.2,.8,.2,1), border-color .35s ease, box-shadow .35s ease;
+    will-change: transform;
+  }
+  .h-card.mob-focus {
+    border-color: rgba(190,214,106,0.48) !important;
+    box-shadow: 0 18px 42px rgba(123,47,247,0.32) !important;
   }
   .h-card h3 {
     font-size: 1.25rem !important;
@@ -1463,9 +1496,9 @@ footer{
     inset: auto !important;
     width: auto !important;
     max-width: none !important;
-    margin: 0 16px 12px !important;
+    margin: 0 16px 14px !important;
     padding: 28px 18px !important;
-    opacity: 1 !important;
+    opacity: 1;
     visibility: visible !important;
     background: rgba(255,255,255,0.04) !important;
     border: 1px solid rgba(245,243,255,0.12) !important;
@@ -1478,6 +1511,20 @@ footer{
     justify-content: center !important;
     gap: 12px !important;
     filter: none !important;
+    pointer-events: auto !important;
+    transition: opacity .6s cubic-bezier(.16,.84,.24,1), transform .65s cubic-bezier(.16,.84,.24,1), border-color .5s ease, box-shadow .5s ease;
+  }
+  #howTheater .moment.mob-anim:not(.mob-in),
+  #tryTheater .moment.mob-anim:not(.mob-in) {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.95);
+  }
+  #howTheater .moment.mob-anim.mob-in,
+  #tryTheater .moment.mob-anim.mob-in {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    border-color: rgba(190,214,106,0.28) !important;
+    box-shadow: 0 12px 32px rgba(123,47,247,0.16) !important;
   }
   #howTheater .m-label {
     font-size: 11px;
@@ -1559,9 +1606,9 @@ footer{
     border-radius: 16px !important;
   }
 
-  /* Second picture: one screen, then the page moves on. */
+  /* Second picture: true sticky scroll-scrub montage on mobile */
   .occ-outer {
-    height: auto !important;
+    height: 205svh !important;
     min-height: 0 !important;
     position: relative !important;
     padding: 0 !important;
@@ -1569,8 +1616,8 @@ footer{
     overflow: visible !important;
   }
   .occ-sticky {
-    position: relative !important;
-    top: auto !important;
+    position: sticky !important;
+    top: 0 !important;
     height: 100vh !important;
     height: 100svh !important;
     min-height: 0 !important;
@@ -1664,9 +1711,9 @@ footer{
     left: 0;
     right: 0;
     padding: 10px 16px max(12px, env(safe-area-inset-bottom, 12px));
-    background: rgba(10, 10, 15, 0.92);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    background: rgba(10, 10, 15, 0.96);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     border-top: 1px solid var(--line);
     z-index: 150;
     transform: translateY(110%);
@@ -2067,10 +2114,26 @@ if(!reducedMotionGlobal && !isTouchDevice && window.Lenis){
   lenis = new Lenis({ duration: 1.15, smoothWheel: true });
 }
 
-/* Progress from the document position. iOS often freezes
-   getBoundingClientRect until the finger lifts, so scrollY is the source. */
-window.sfProgress = function(section, mode){
-  var vh = window.innerHeight || 1;
+/* Progress from cached document geometry — zero scroll-time reflows. */
+window._sfLayoutGen = 1;
+window.sfRefreshLayout = function(){
+  window._sfLayoutGen++;
+  if(window.sfForceUpdate) window.sfForceUpdate();
+};
+window.addEventListener('resize', window.sfRefreshLayout, {passive: true});
+window.addEventListener('orientationchange', window.sfRefreshLayout, {passive: true});
+window.addEventListener('load', window.sfRefreshLayout, {passive: true});
+if(document.fonts && document.fonts.ready){
+  document.fonts.ready.then(window.sfRefreshLayout);
+}
+setTimeout(window.sfRefreshLayout, 900);
+
+var _sfSectionCache = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+function _sfMeasureSection(section){
+  if(_sfSectionCache){
+    var cached = _sfSectionCache.get(section);
+    if(cached && cached.gen === window._sfLayoutGen) return cached;
+  }
   var y = window.pageYOffset || document.documentElement.scrollTop || 0;
   var top = 0;
   var el = section;
@@ -2079,8 +2142,21 @@ window.sfProgress = function(section, mode){
     el = el.offsetParent;
   }
   var height = section.offsetHeight || 1;
-  var rect = section.getBoundingClientRect();
-  if(top < 1 && rect.top > 2) top = rect.top + y;
+  if(top < 1){
+    var rect = section.getBoundingClientRect();
+    if(rect.top > 2) top = rect.top + y;
+  }
+  var entry = { top: top, height: height, gen: window._sfLayoutGen };
+  if(_sfSectionCache) _sfSectionCache.set(section, entry);
+  return entry;
+}
+
+window.sfProgress = function(section, mode){
+  var vh = window.innerHeight || 1;
+  var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+  var m = _sfMeasureSection(section);
+  var top = m.top;
+  var height = m.height;
   var track = height - vh;
   var visible = (top - y) < vh && (top - y + height) > 0;
   var p;
@@ -2926,30 +3002,156 @@ function updateProgressBar(){
 
 /* ---------- MASTER RAF LOOP + SCROLL LISTENER ---------- */
 (function(){
+  var heroSection = document.querySelector('.hero-outer');
+  var heroContent = document.querySelector('.hero-content');
+
   function updateAllTheaters(){
+    var w = window.innerWidth || 0;
+    var isMob = w <= 860;
     try { updateProgressBar(); } catch(e){}
     try { if(window.heroScrubUpdate) window.heroScrubUpdate(); } catch(e){}
-    try { if(window.povodyTheaterUpdate) window.povodyTheaterUpdate(); } catch(e){}
-    try { if(window.howTheaterUpdate) window.howTheaterUpdate(); } catch(e){}
-    try { if(window.tryTheaterUpdate) window.tryTheaterUpdate(); } catch(e){}
     try { if(window.occScrubUpdate) window.occScrubUpdate(); } catch(e){}
+    if(!isMob){
+      try { if(window.povodyTheaterUpdate) window.povodyTheaterUpdate(); } catch(e){}
+      try { if(window.howTheaterUpdate) window.howTheaterUpdate(); } catch(e){}
+      try { if(window.tryTheaterUpdate) window.tryTheaterUpdate(); } catch(e){}
+    } else if(heroSection && heroContent && window.sfProgress){
+      try {
+        var hp = window.sfProgress(heroSection).p;
+        var lift = Math.min(24, hp * 24);
+        var fade = hp > 0.72 ? Math.max(0.25, 1 - (hp - 0.72) / 0.28) : 1;
+        heroContent.style.transform = 'translate3d(0,' + (-lift).toFixed(1) + 'px,0)';
+        heroContent.style.opacity = fade.toFixed(3);
+      } catch(e){}
+    }
   }
 
-  var lastY = -1;
+  var lastY = -1, lastW = 0, forceNext = true;
+  window.sfForceUpdate = function(){ forceNext = true; };
+
   function masterTick(time){
     try { if(lenis) lenis.raf(time); } catch(e){}
-    var y = window.pageYOffset || 0;
-    var narrow = window.innerWidth <= 860;
-    if(!narrow || y !== lastY){
+    var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+    var w = window.innerWidth || 0;
+    if(forceNext || y !== lastY || w !== lastW){
+      forceNext = false;
       lastY = y;
+      lastW = w;
       updateAllTheaters();
     }
     requestAnimationFrame(masterTick);
   }
   requestAnimationFrame(masterTick);
 
-  // Directly bind on touch scroll for instantaneous reaction on mobile:
-  window.addEventListener('scroll', updateAllTheaters, {passive: true});
+  // Coalesced passive scroll trigger ensures responsive first-frame wake without double-work
+  window.addEventListener('scroll', function(){ forceNext = true; }, {passive: true});
+
+  // Mobile choreography: card stagger reveals, odometer spin-up, waveform pulse, horizontal focus
+  var mobInitDone = false;
+  function initMobileEffects(){
+    if(mobInitDone || (window.innerWidth || 0) > 860) return;
+    mobInitDone = true;
+
+    var moments = document.querySelectorAll('#howTheater .moment, #tryTheater .moment');
+    if(moments.length && 'IntersectionObserver' in window){
+      var vh = window.innerHeight || 800;
+      moments.forEach(function(m, idx){
+        m.style.transitionDelay = ((idx % 3) * 60) + 'ms';
+        m.classList.add('mob-anim');
+        var r = m.getBoundingClientRect();
+        if(r.top < vh * 0.92){
+          m.classList.add('mob-in');
+        }
+      });
+      var mObs = new IntersectionObserver(function(entries){
+        entries.forEach(function(e){
+          if(e.isIntersecting){
+            e.target.classList.add('mob-in');
+            mObs.unobserve(e.target);
+          }
+        });
+      }, {threshold: 0.12, rootMargin: '0px 0px -30px 0px'});
+      moments.forEach(function(m){
+        if(!m.classList.contains('mob-in')) mObs.observe(m);
+      });
+      // Safety net in case of fast scroll past an element
+      window.addEventListener('scroll', function(){
+        var curVh = window.innerHeight || 800;
+        moments.forEach(function(m){
+          if(!m.classList.contains('mob-in') && m.getBoundingClientRect().top < curVh * 0.95){
+            m.classList.add('mob-in');
+          }
+        });
+      }, {passive: true});
+    }
+
+    // Animated number roll for .stats-moment on mobile
+    var statsMoment = document.querySelector('#howTheater .stats-moment');
+    if(statsMoment && 'IntersectionObserver' in window){
+      var odos = statsMoment.querySelectorAll('.odo');
+      var odoRan = false;
+      function animateMobileOdos(){
+        if(odoRan) return;
+        odoRan = true;
+        odos.forEach(function(el, i){
+          var target = parseFloat(el.dataset.value || '0');
+          var dur = 680 + i * 160;
+          var startT = null;
+          function step(ts){
+            if(!startT) startT = ts;
+            var p = Math.min(1, (ts - startT) / dur);
+            var eased = 1 - Math.pow(1 - p, 3);
+            if(target === 0){
+              el.textContent = p < 1 ? String(Math.max(0, Math.round((1 - eased) * 9))) : '0';
+            } else {
+              el.textContent = String(Math.round(eased * target));
+            }
+            if(p < 1) requestAnimationFrame(step);
+            else el.textContent = el.dataset.value || String(target);
+          }
+          requestAnimationFrame(step);
+        });
+      }
+      var sObs = new IntersectionObserver(function(entries){
+        if(entries.some(function(e){ return e.isIntersecting; })){
+          animateMobileOdos();
+          sObs.disconnect();
+        }
+      }, {threshold: 0.25});
+      sObs.observe(statsMoment);
+    }
+
+    // Active card glow & depth while horizontally swiping .h-track
+    var hTrack = document.querySelector('#povody .h-track');
+    if(hTrack){
+      var hCards = hTrack.querySelectorAll('.h-card');
+      var hTicking = false;
+      function updateCardFocus(){
+        hTicking = false;
+        var center = hTrack.scrollLeft + hTrack.clientWidth * 0.45;
+        var best = null, bestDist = 1e9;
+        hCards.forEach(function(c){
+          var cMid = c.offsetLeft + c.offsetWidth * 0.5;
+          var d = Math.abs(cMid - center);
+          if(d < bestDist){ bestDist = d; best = c; }
+        });
+        hCards.forEach(function(c){
+          var active = (c === best);
+          c.classList.toggle('mob-focus', active);
+          c.style.transform = active ? 'scale(1)' : 'scale(0.95)';
+        });
+      }
+      hTrack.addEventListener('scroll', function(){
+        if(!hTicking){
+          hTicking = true;
+          requestAnimationFrame(updateCardFocus);
+        }
+      }, {passive: true});
+      updateCardFocus();
+    }
+  }
+  initMobileEffects();
+  window.addEventListener('resize', initMobileEffects, {passive: true});
 })();
 </script>
 
