@@ -174,8 +174,12 @@ def test_local_fonts_and_consent_markers():
 
 
 def test_landing_seo_marks():
-    html = (Path(__file__).resolve().parents[1] / "landing" / "index.html").read_text(encoding="utf-8")
+    landing_dir = Path(__file__).resolve().parents[1] / "landing"
+    html = (landing_dir / "index.html").read_text(encoding="utf-8")
     assert html.count("<h1") == 1
+    assert "115283754" in html
+    assert (landing_dir / "favicon.ico").is_file()
+    assert (landing_dir / "googleb1701eb0e8593baa.html").is_file()
     payload = html.split('<script type="application/ld+json">', 1)[1].split("</script>", 1)[0]
     data = json.loads(payload)
     assert data["@graph"][0]["name"] == "СоздайСвоюПесню"
