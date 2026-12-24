@@ -186,7 +186,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.219", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.220", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -227,8 +227,11 @@ async def redirect_www_host(request: Request, call_next):
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 ASSETS_DIR = ROOT_DIR / "assets"
 ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+LANDING_DIR = ROOT_DIR / "landing"
 app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
 app.mount("/assets", StaticFiles(directory=str(ASSETS_DIR)), name="assets")
+if LANDING_DIR.is_dir():
+    app.mount("/podarok-static", StaticFiles(directory=str(LANDING_DIR)), name="podarok_static")
 
 
 def _session_cookie_kwargs() -> dict:
@@ -531,6 +534,25 @@ async def yandex_site_verification():
 @app.api_route("/", methods=["GET", "HEAD"])
 async def get_index():
     return FileResponse(ROOT_DIR / "index.html")
+
+
+@app.api_route("/podarok", methods=["GET", "HEAD"])
+@app.api_route("/podarok/", methods=["GET", "HEAD"])
+async def get_podarok_mirror(request: Request):
+    """Зеркало промо-лендинга на основном домене 2-го уровня для рекламных систем."""
+    path = LANDING_DIR / "index.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Landing not found")
+    raw = path.read_text(encoding="utf-8")
+    html = raw.replace("<head>", '<head>\n<base href="/podarok-static/">', 1)
+    headers = {"Cache-Control": "no-store, no-cache, must-revalidate"}
+    if request.method == "HEAD":
+        return Response(
+            content=b"",
+            media_type="text/html; charset=utf-8",
+            headers={**headers, "Content-Length": str(len(html.encode("utf-8")))},
+        )
+    return HTMLResponse(content=html, headers=headers)
 
 
 @app.get("/admin")

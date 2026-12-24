@@ -390,6 +390,13 @@ def test_seo_occasion_pages_and_dynamic_sitemap():
         track_page = client.get(f"/t/{lid}")
         assert track_page.status_code == 200
         assert '"@type": "MusicRecording"' in track_page.text
+
+        podarok = client.get("/podarok")
+        assert podarok.status_code == 200
+        assert '<base href="/podarok-static/">' in podarok.text
+        assert podarok.text.count("<h1") == 1
+        assert client.head("/podarok").status_code == 200
+        assert client.get("/podarok-static/fonts/fonts.css").status_code == 200
     finally:
         with get_connection() as conn:
             conn.execute("DELETE FROM user_library WHERE id = ?", (lid,))
