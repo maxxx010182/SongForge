@@ -2960,12 +2960,45 @@ function updateProgressBar(){
       if(!window.hasAnalyticsConsent() || typeof window.ym !== 'function') return;
       try{ window.ym(115283754, 'reachGoal', String(goal || '')); }catch(e){}
     }
+    function buildLandingCtaUrl(rawHref){
+      try{
+        var target = new URL(rawHref);
+        var cur = new URLSearchParams(window.location.search);
+        target.searchParams.set('from_landing', '1');
+        var hasAdOrCampaign = false;
+        ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'yclid', 'etext', 'ybaip', 'ymclid', 'gclid'].forEach(function(k){
+          if(cur.has(k)) hasAdOrCampaign = true;
+        });
+        if(hasAdOrCampaign){
+          var slot = target.searchParams.get('utm_content');
+          if(slot && !cur.has('landing_cta')) target.searchParams.set('landing_cta', slot);
+          ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function(k){
+            target.searchParams.delete(k);
+          });
+          cur.forEach(function(v, k){
+            if(v !== '') target.searchParams.set(k, v);
+          });
+        }
+        return target.toString();
+      }catch(e){
+        return rawHref;
+      }
+    }
+    function decorateLandingCtas(){
+      var links = document.querySelectorAll('a[href*="sozdaipesnu.ru/?utm_source=landing"]');
+      for(var i = 0; i < links.length; i++){
+        var a = links[i];
+        a.setAttribute('data-landing-cta', '1');
+        a.href = buildLandingCtaUrl(a.href);
+      }
+    }
     document.addEventListener('click', function(e){
-      var a = e.target && e.target.closest ? e.target.closest('a[href*="utm_source=landing"]') : null;
+      var a = e.target && e.target.closest ? e.target.closest('a[data-landing-cta], a[href*="utm_source=landing"]') : null;
       if(a) trackLandingGoal('landing_cta_click');
     });
 
     document.addEventListener('DOMContentLoaded', function(){
+        decorateLandingCtas();
         initMetrika();
         var b = document.getElementById('cookieBanner');
         var pill = document.getElementById('cookiePill');

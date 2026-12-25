@@ -194,6 +194,10 @@ class AdminService:
 
         with get_connection() as conn:
             users_total = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
+            users_24h = conn.execute(
+                "SELECT COUNT(*) AS c FROM users WHERE created_at >= ? AND COALESCE(is_persona, 0) = 0",
+                (day_ago,),
+            ).fetchone()["c"]
             users_week = conn.execute(
                 "SELECT COUNT(*) AS c FROM users WHERE created_at >= ?",
                 (week_ago,),
@@ -230,6 +234,7 @@ class AdminService:
 
         return {
             "users_total": int(users_total),
+            "users_24h": int(users_24h),
             "users_week": int(users_week),
             "generations_24h": {
                 "success": int(gen_success),

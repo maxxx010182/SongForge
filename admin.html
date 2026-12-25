@@ -260,6 +260,7 @@ async function api(path,opts){opts=opts||{};var r=await fetch(path,Object.assign
 function showGate(msg){document.getElementById('gate').classList.remove('hidden');document.getElementById('app').classList.add('hidden');if(msg)document.getElementById('gateMsg').textContent=msg;}
 function renderStats(d){
   var h='<div class="card"><div class="n">'+d.users_total+'</div><div class="l">Пользователей</div></div>';
+  h+='<div class="card"><div class="n">'+(d.users_24h||0)+'</div><div class="l">Новых 24ч</div></div>';
   h+='<div class="card"><div class="n">'+d.users_week+'</div><div class="l">За 7 дней</div></div>';
   h+='<div class="card"><div class="n">'+((d.generations_24h&&d.generations_24h.success)||0)+'</div><div class="l">Успех 24ч</div></div>';
   h+='<div class="card"><div class="n">'+d.generations_stuck+'</div><div class="l">Зависло</div></div>';

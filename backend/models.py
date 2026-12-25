@@ -442,6 +442,7 @@ class AdminMeResponse(BaseModel):
 
 class AdminDashboardResponse(BaseModel):
     users_total: int = 0
+    users_24h: int = 0
     users_week: int = 0
     generations_24h: dict = {}
     generations_stuck: int = 0

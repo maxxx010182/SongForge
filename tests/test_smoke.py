@@ -396,6 +396,8 @@ def test_seo_occasion_pages_and_dynamic_sitemap():
         podarok = client.get("/podarok")
         assert podarok.status_code == 200
         assert '<base href="/podarok-static/">' in podarok.text
+        assert "buildLandingCtaUrl" in podarok.text
+        assert "from_landing" in home_html
         assert podarok.text.count("<h1") == 1
         assert client.head("/podarok").status_code == 200
         assert client.get("/podarok-static/fonts/fonts.css").status_code == 200

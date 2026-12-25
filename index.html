@@ -4660,7 +4660,7 @@ initProfileThemes();initChips();initSidebarActions();initArtStudio();setStudioMo
     resetPaymentButton();
     await Promise.all([loadSiteNotice(), loadData()]);
     var qs = new URLSearchParams(window.location.search);
-    if (qs.get('utm_source') === 'landing' && typeof window.sfTrackGoal === 'function') {
+    if ((qs.get('utm_source') === 'landing' || qs.get('from_landing') === '1') && typeof window.sfTrackGoal === 'function') {
       window.sfTrackGoal('landing_visit');
     }
     var payParam = qs.get('payment');
