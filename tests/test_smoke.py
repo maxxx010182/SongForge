@@ -357,8 +357,10 @@ def test_seo_occasion_pages_and_dynamic_sitemap():
         assert f'href="/{slug}"' in home_html
     for expected_slug in ("pesnya-na-yubiley", "pesnya-na-14-fevralya", "pesnya-na-23-fevralya", "pesnya-na-8-marta"):
         assert expected_slug in SEO_PAGES
-    for goal in ("landing_visit", "auth_success", "song_started", "song_ready", "art_started", "payment_start", "payment_success"):
+    for goal in ("landing_visit", "auth_success", "song_started", "song_ready", "art_started", "payment_start", "payment_success", "max_bot_click"):
         assert goal in home_html
+    assert "Начать с ботом в MAX" in home_html
+    assert 'id="ideaMaxHelperHint"' in home_html
 
     uid = f"seo-user-{uuid.uuid4()}"
     lid = str(uuid.uuid4())
