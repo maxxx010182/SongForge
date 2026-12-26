@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Iterable
 
 import segno
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from backend.services.story_catalog import PDF_FORMATS, PdfFormat, get_pdf_format
 from backend.settings import ROOT_DIR
@@ -123,43 +123,72 @@ def _make_qr_image(url: str, size_px: int) -> Image.Image:
 
 
 def stamp_cover_title(raw_cover: bytes, title: str) -> bytes:
-    """Накладывает чистый книжный заголовок на обложку, гарантируя 0 опечаток в имени."""
+    """Накладывает книжный заголовок прямо на обложку (мягкое затемнение + тёплая обводка без плашки)."""
     with Image.open(BytesIO(raw_cover)) as src:
         img = src.convert("RGBA")
     w, h = img.size
-    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    odraw = ImageDraw.Draw(overlay)
 
-    pad_x = int(w * 0.08)
-    banner_h = int(h * 0.22)
-    y0 = h - banner_h - int(h * 0.04)
-    y1 = h - int(h * 0.04)
-    odraw.rounded_rectangle(
-        (pad_x, y0, w - pad_x, y1),
-        radius=int(h * 0.03),
-        fill=(24, 18, 36, 205),
-        outline=(245, 203, 108, 220),
-        width=max(2, int(w * 0.004)),
-    )
-    img = Image.alpha_composite(img, overlay).convert("RGB")
-    draw = ImageDraw.Draw(img)
-    inner = (pad_x + int(w * 0.04), y0 + int(h * 0.025), w - pad_x - int(w * 0.04), y1 - int(h * 0.025))
+    # Мягкая полупрозрачная дымка у нижнего края без резких границ и рамок
+    grad = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    gdraw = ImageDraw.Draw(grad)
+    fade_top = int(h * 0.70)
+    span = max(1, h - fade_top)
+    for y in range(fade_top, h):
+        t = (y - fade_top) / span
+        alpha = int(128 * (t ** 1.6))
+        gdraw.line([(0, y), (w, y)], fill=(14, 10, 24, alpha))
+    img = Image.alpha_composite(img, grad)
+
+    text_clean = (title or "").strip() or "Волшебная сказка"
+    pad_x = int(w * 0.07)
+    box = (pad_x, int(h * 0.76), w - pad_x, h - int(h * 0.035))
+    tmp_draw = ImageDraw.Draw(img)
     fnt, lines, lh = _fit_text_block(
-        draw,
-        title.strip() or "Волшебная сказка",
-        inner,
-        max_font=int(w * 0.056),
-        min_font=int(w * 0.032),
+        tmp_draw,
+        text_clean,
+        box,
+        max_font=int(w * 0.068),
+        min_font=int(w * 0.036),
         bold=True,
     )
+    stroke_w = max(3, int(round(w * 0.0065)))
+    lh = int(lh * 1.06)
     total_h = len(lines) * lh
-    cur_y = inner[1] + max(0, (inner[3] - inner[1] - total_h) // 2)
+    start_y = box[1] + max(0, (box[3] - box[1] - total_h) // 2)
+
+    # Мягкая тень на отдельном слое с размытием
+    shadow_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sdraw = ImageDraw.Draw(shadow_layer)
+    cur_y = start_y
+    line_positions: list[tuple[int, int, str]] = []
     for line in lines:
-        bbox = draw.textbbox((0, 0), line, font=fnt)
+        bbox = tmp_draw.textbbox((0, 0), line, font=fnt, stroke_width=stroke_w)
         lw = bbox[2] - bbox[0]
-        lx = inner[0] + max(0, (inner[2] - inner[0] - lw) // 2)
-        draw.text((lx, cur_y), line, font=fnt, fill=(255, 244, 214))
+        lx = box[0] + max(0, (box[2] - box[0] - lw) // 2)
+        line_positions.append((lx, cur_y, line))
+        sdraw.text(
+            (lx, cur_y + max(2, int(h * 0.004))),
+            line,
+            font=fnt,
+            fill=(16, 10, 24, 185),
+            stroke_width=stroke_w + 2,
+            stroke_fill=(16, 10, 24, 185),
+        )
         cur_y += lh
+    shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(radius=max(3, int(w * 0.007))))
+    img = Image.alpha_composite(img, shadow_layer).convert("RGB")
+
+    # Тёплый кремовый текст с шоколадной книжной обводкой
+    draw = ImageDraw.Draw(img)
+    for lx, ly, line in line_positions:
+        draw.text(
+            (lx, ly),
+            line,
+            font=fnt,
+            fill=(255, 245, 214),
+            stroke_width=stroke_w,
+            stroke_fill=(62, 34, 16),
+        )
 
     out = BytesIO()
     img.save(out, format="JPEG", quality=92, optimize=True)
@@ -312,8 +341,8 @@ def _render_story_page(
         draw,
         text,
         body_box,
-        max_font=int(min(target_w, target_h) * 0.027),
-        min_font=int(min(target_w, target_h) * 0.017),
+        max_font=int(min(target_w, target_h) * 0.032),
+        min_font=int(min(target_w, target_h) * 0.018),
     )
     cy = body_box[1]
     for line in b_lines:
@@ -342,7 +371,7 @@ def _render_story_page(
         qbox = (qtx0, qy0 + qpad, qx1 - qpad, qy1 - qpad)
         qf, qlines, qlh = _fit_text_block(
             draw,
-            "Создайте песню или колыбельную по мотивам этой сказки! Наведите камеру → sozdaipesnu.ru",
+            "Создайте песню или колыбельную по мотивам этой сказки! Наведите камеру: sozdaipesnu.ru",
             qbox,
             max_font=int(min(target_w, target_h) * 0.021),
             min_font=int(min(target_w, target_h) * 0.014),

@@ -198,7 +198,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.223", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.224", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -1443,7 +1443,7 @@ async def story_paid_page(status: str = "success"):
     note = (
         "Платёж не был завершён. Вы можете вернуться в чат бота и попробовать оплату ещё раз."
         if is_fail
-        else "Оплата прошла успешно. Вернитесь в чат «СоздайСвоюСказку · по фото» — все 10 иллюстраций и 3 формата PDF придут прямо туда через пару минут."
+        else "Оплата прошла успешно. Вернитесь в чат «Сказка по фото | Создай Свою Сказку» — все 10 иллюстраций и 3 формата PDF придут прямо туда через пару минут."
     )
     return HTMLResponse(
         f"""<!doctype html>
