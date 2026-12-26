@@ -1,0 +1,932 @@
+"""Обработчик второго MAX-бота «СоздайСвоюСказку · по фото»."""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from pathlib import Path
+from urllib.parse import urlencode
+
+from backend.logger import log
+from backend.services.art_director import check_art_safety
+from backend.services.max_api import (
+    MaxApi,
+    derive_max_webhook_secret,
+    extract_message_image_urls,
+)
+from backend.services.rate_limit import limiter
+from backend.services.story_catalog import (
+    MAX_REROLLS_PER_BOOK,
+    PDF_FORMATS,
+    STORY_AGES,
+    STORY_STYLES,
+    STORY_THEMES,
+    get_theme,
+)
+from backend.services.story_image_engine import StoryImageError
+from backend.services.story_service import (
+    STAGE_AGE,
+    STAGE_COVER_READY,
+    STAGE_CUSTOM_IDEA,
+    STAGE_FACTS,
+    STAGE_IDLE,
+    STAGE_NAME,
+    STAGE_PHOTO,
+    STAGE_PLOT,
+    STAGE_STYLE,
+    STAGE_THEME,
+    StoryService,
+)
+from backend.settings import (
+    DATA_DIR,
+    ROOT_DIR,
+    SITE_URL,
+    STORY_MAX_BOT_TOKEN,
+    STORY_MAX_WEBHOOK_SECRET,
+)
+
+STORY_UPDATE_TYPES = [
+    "bot_started",
+    "message_created",
+    "message_callback",
+    "bot_stopped",
+]
+
+_WELCOME_IMAGE = ROOT_DIR / "assets" / "story-welcome.jpg"
+_WELCOME_CACHE = DATA_DIR / "max_story_welcome.json"
+
+_SEEN_LOCK = threading.Lock()
+_SEEN_UPDATES: dict[str, float] = {}
+_IN_FLIGHT_CONTACTS: set[str] = set()
+
+
+def _seen_update_once(key: str) -> bool:
+    if not key:
+        return True
+    now = time.monotonic()
+    with _SEEN_LOCK:
+        stale = [k for k, ts in _SEEN_UPDATES.items() if now - ts > 600]
+        for k in stale:
+            del _SEEN_UPDATES[k]
+        if key in _SEEN_UPDATES:
+            return False
+        _SEEN_UPDATES[key] = now
+        return True
+
+
+def story_webhook_secret() -> str:
+    return derive_max_webhook_secret(
+        STORY_MAX_WEBHOOK_SECRET,
+        STORY_MAX_BOT_TOKEN,
+        salt=b"sf-story-wh",
+    )
+
+
+def _cb_btn(text: str, payload: str, *, intent: str | None = None) -> dict:
+    btn: dict = {"type": "callback", "text": text[:64], "payload": payload[:128]}
+    if intent:
+        btn["intent"] = intent
+    return btn
+
+
+def _link_btn(text: str, url: str) -> dict:
+    return {"type": "link", "text": text[:64], "url": url}
+
+
+def _as_int(value: object) -> int | None:
+    try:
+        num = int(value)  # type: ignore[arg-type]
+        return num if num > 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _extract_actor(update: dict) -> tuple[int | None, str, int | None]:
+    user = update.get("user") if isinstance(update.get("user"), dict) else {}
+    cb = update.get("callback") if isinstance(update.get("callback"), dict) else {}
+    cb_user = cb.get("user") if isinstance(cb.get("user"), dict) else {}
+    msg = update.get("message") if isinstance(update.get("message"), dict) else {}
+    sender = msg.get("sender") if isinstance(msg.get("sender"), dict) else {}
+    recipient = msg.get("recipient") if isinstance(msg.get("recipient"), dict) else {}
+    uid = (
+        _as_int(user.get("user_id"))
+        or _as_int(cb_user.get("user_id"))
+        or _as_int(sender.get("user_id"))
+        or _as_int(recipient.get("user_id"))
+    )
+    name = str(
+        user.get("name")
+        or user.get("first_name")
+        or cb_user.get("name")
+        or cb_user.get("first_name")
+        or sender.get("name")
+        or sender.get("first_name")
+        or ""
+    ).strip()
+    cid = _as_int(update.get("chat_id")) or _as_int(recipient.get("chat_id"))
+    return uid, name, cid
+
+
+def _is_dialog(update: dict) -> bool:
+    msg = update.get("message") if isinstance(update.get("message"), dict) else {}
+    recipient = msg.get("recipient") if isinstance(msg.get("recipient"), dict) else {}
+    chat_type = str(recipient.get("chat_type") or "").lower()
+    if chat_type in {"chat", "channel"} or update.get("is_channel") is True:
+        return False
+    return True
+
+
+def _is_bot_sender(update: dict) -> bool:
+    msg = update.get("message") if isinstance(update.get("message"), dict) else {}
+    sender = msg.get("sender") if isinstance(msg.get("sender"), dict) else {}
+    return bool(sender.get("is_bot"))
+
+
+class StoryMaxBot:
+    """MAX-бот для персональных детских сказок с лицом ребёнка по фото."""
+
+    def __init__(
+        self,
+        *,
+        api: MaxApi | None = None,
+        story: StoryService | None = None,
+    ) -> None:
+        self.api = api or MaxApi(token=STORY_MAX_BOT_TOKEN)
+        self.story = story or StoryService()
+
+    def subscribe_webhook(self) -> None:
+        import os
+
+        if os.getenv("PYTEST_CURRENT_TEST"):
+            return
+        if not self.api.configured():
+            log.info("Story MAX bot: token not set, skip webhook subscribe")
+            return
+        site = (SITE_URL or "").rstrip("/")
+        if not site.lower().startswith("https://"):
+            log.warning("Story MAX bot: SITE_URL is not https, skip webhook subscribe")
+            return
+        secret = story_webhook_secret()
+        if len(secret) < 5:
+            log.warning("Story MAX bot: webhook secret too short")
+            return
+        hook_url = f"{site}/api/webhooks/max-story"
+        existing = self.api.list_subscriptions()
+        already = False
+        for item in existing:
+            url = str(item.get("url") or "")
+            types = item.get("update_types") or []
+            if url == hook_url and set(STORY_UPDATE_TYPES).issubset(set(types) or set(STORY_UPDATE_TYPES)):
+                already = True
+            elif url and url != hook_url:
+                self.api.unsubscribe(url)
+        if not already:
+            ok = self.api.subscribe(
+                url=hook_url,
+                secret=secret,
+                update_types=STORY_UPDATE_TYPES,
+            )
+            log.info("Story MAX bot webhook subscribe %s -> %s", hook_url, ok)
+
+    def handle_payload(self, payload: dict | list | None) -> None:
+        if payload is None:
+            return
+        if isinstance(payload, list):
+            for item in payload:
+                if isinstance(item, dict):
+                    self.handle_update(item)
+            return
+        if not isinstance(payload, dict):
+            return
+        if isinstance(payload.get("updates"), list):
+            for item in payload["updates"]:
+                if isinstance(item, dict):
+                    self.handle_update(item)
+            return
+        self.handle_update(payload)
+
+    def handle_update(self, update: dict) -> None:
+        update_type = str(update.get("update_type") or "")
+        if update_type in {"bot_stopped", "dialog_removed"}:
+            return
+        if not _is_dialog(update):
+            return
+        if update_type == "message_created" and _is_bot_sender(update):
+            return
+        user_id, name, chat_id = _extract_actor(update)
+        if not user_id:
+            return
+        msg_obj = update.get("message") if isinstance(update.get("message"), dict) else {}
+        body_obj = msg_obj.get("body") if isinstance(msg_obj.get("body"), dict) else {}
+        cb_obj = update.get("callback") if isinstance(update.get("callback"), dict) else {}
+        dedup_raw = str(cb_obj.get("callback_id") or body_obj.get("mid") or "").strip()
+        if dedup_raw and not _seen_update_once(f"{update_type}:{dedup_raw}"):
+            return
+        if not limiter.allow(f"story_wh:{user_id}", limit=30, window_sec=60.0):
+            return
+
+        contact = self.story.get_or_create_contact(
+            max_user_id=user_id,
+            chat_id=chat_id,
+            name=name,
+        )
+        if update_type == "bot_started":
+            self._send_welcome(contact)
+            return
+        if update_type == "message_callback":
+            cb = update.get("callback") if isinstance(update.get("callback"), dict) else {}
+            cb_id = str(cb.get("callback_id") or "")
+            cb_payload = str(cb.get("payload") or "").strip()
+            if cb_id:
+                self.api.answer_callback(cb_id)
+            self._on_callback(contact, cb_payload)
+            return
+        if update_type == "message_created":
+            msg = update.get("message") if isinstance(update.get("message"), dict) else {}
+            body = msg.get("body") if isinstance(msg.get("body"), dict) else {}
+            text = str(body.get("text") or "").strip()
+            image_urls = extract_message_image_urls(msg)
+            self._on_message(contact, text=text, image_urls=image_urls)
+
+    # ------------------------------------------------------------------
+    # Помощники отправки и экраны воронки
+    # ------------------------------------------------------------------
+
+    def _welcome_image_payload(self) -> dict | None:
+        if not _WELCOME_IMAGE.is_file():
+            return None
+        mtime = int(_WELCOME_IMAGE.stat().st_mtime)
+        if _WELCOME_CACHE.is_file():
+            try:
+                saved = json.loads(_WELCOME_CACHE.read_text(encoding="utf-8"))
+                if int(saved.get("mtime") or 0) == mtime and isinstance(saved.get("payload"), dict):
+                    return saved["payload"]
+            except (OSError, ValueError, TypeError):
+                pass
+        payload = self.api.upload_image(_WELCOME_IMAGE)
+        if payload:
+            try:
+                DATA_DIR.mkdir(parents=True, exist_ok=True)
+                _WELCOME_CACHE.write_text(
+                    json.dumps({"mtime": mtime, "payload": payload}),
+                    encoding="utf-8",
+                )
+            except OSError:
+                pass
+        return payload
+
+    def _studio_song_url(self, book_id: str = "", *, source: str = "story_bot") -> str:
+        base = (SITE_URL or "https://sozdaipesnu.ru").rstrip("/")
+        params: dict[str, str] = {
+            "utm_source": source,
+            "utm_medium": "max",
+            "utm_campaign": "kids_corner",
+        }
+        if book_id:
+            params["story_id"] = book_id
+        return f"{base}/?{urlencode(params)}"
+
+    def _send(
+        self,
+        contact: dict,
+        text: str,
+        buttons: list[list[dict]] | None = None,
+        *,
+        image_payload: dict | None = None,
+        file_payload: dict | None = None,
+    ) -> dict | None:
+        return self.api.send_message(
+            user_id=contact["max_user_id"],
+            text=text,
+            buttons=buttons,
+            image_payload=image_payload,
+            file_payload=file_payload,
+        )
+
+    def _send_welcome(self, contact: dict) -> None:
+        self.story.update_contact(contact["id"], stage=STAGE_IDLE)
+        text = (
+            "✨ Создадим сказку, где главный герой — ваш ребёнок!\n\n"
+            "• Настоящее лицо героя по 1 фото на всех иллюстрациях\n"
+            "• Имя, увлечения и любимый питомец или игрушка в сюжете\n"
+            "• 12 страниц (обложка + посвящение + 10 сцен) и PDF для печати\n\n"
+            "Первую обложку по вашему фото рисуем бесплатно 👇"
+        )
+        rows = [
+            [_cb_btn("📖 Создать сказку", "new_story", intent="positive")],
+        ]
+        if self.story.list_done_books(contact["id"], limit=1):
+            rows.append([_cb_btn("📚 Мои готовые сказки", "my_books")])
+        rows.append([_cb_btn("🏠 Меню", "menu")])
+        self._send(
+            contact,
+            text,
+            rows,
+            image_payload=self._welcome_image_payload(),
+        )
+
+    def _send_menu(self, contact: dict) -> None:
+        self.story.update_contact(contact["id"], stage=STAGE_IDLE)
+        rows = [
+            [_cb_btn("📖 Новая сказка", "new_story", intent="positive")],
+        ]
+        if self.story.list_done_books(contact["id"], limit=1):
+            rows.append([_cb_btn("📚 Мои сказки", "my_books")])
+        rows.append([_cb_btn("💬 Как это работает и 152-ФЗ", "faq")])
+        rows.append([_link_btn("🎵 Песня или колыбельная для ребёнка", self._studio_song_url())])
+        self._send(
+            contact,
+            "🏠 Главное меню «СоздайСвоюСказку · по фото»\n\nВыберите действие:",
+            rows,
+        )
+
+    def _send_faq(self, contact: dict) -> None:
+        site = (SITE_URL or "https://sozdaipesnu.ru").rstrip("/")
+        text = (
+            "💬 Как создаётся книга:\n"
+            "1. Вы выбираете имя, возраст, один из 8 стилей и сюжет (или пишете свой).\n"
+            "2. Присылаете 1 крупное фото — нейросеть сохраняет узнаваемое лицо и бесплатно рисует обложку.\n"
+            "3. Если обложка нравится, открываете полную книгу (10 иллюстрированных сцен + 3 формата PDF).\n\n"
+            "🔒 Безопасность фото (152-ФЗ):\n"
+            "Фотография используется только для создания вашей книги и автоматически удаляется с сервера сразу после генерации."
+        )
+        rows = [
+            [_cb_btn("📖 Создать сказку", "new_story", intent="positive")],
+            [
+                _link_btn("Политика", f"{site}/legal/privacy"),
+                _link_btn("Согласие", f"{site}/legal/consent"),
+            ],
+            [_cb_btn("🏠 Меню", "menu")],
+        ]
+        self._send(contact, text, rows)
+
+    def _ask_name(self, contact: dict) -> None:
+        contact = self.story.update_contact(contact["id"], stage=STAGE_NAME)
+        self._send(
+            contact,
+            "👤 Как зовут героя?\n\n"
+            "Напишите имя (1–3 слова) — именно так оно будет на обложке и в каждой главе.\n"
+            "Например: Ариша, Димочка или Бабушка Лена.",
+            [[_cb_btn("❌ Отмена", "menu")]],
+        )
+
+    def _ask_age(self, contact: dict) -> None:
+        contact = self.story.update_contact(contact["id"], stage=STAGE_AGE)
+        rows: list[list[dict]] = []
+        pair: list[dict] = []
+        for age in STORY_AGES:
+            pair.append(_cb_btn(age.label, f"age:{age.id}"))
+            if len(pair) == 2:
+                rows.append(pair)
+                pair = []
+        if pair:
+            rows.append(pair)
+        rows.append([_cb_btn("↩ Назад", "back:name"), _cb_btn("❌ Отмена", "menu")])
+        self._send(
+            contact,
+            "🎂 Сколько лет герою?\n\nОт возраста зависят сложность слов и атмосфера сказки.",
+            rows,
+        )
+
+    def _ask_style(self, contact: dict) -> None:
+        contact = self.story.update_contact(contact["id"], stage=STAGE_STYLE)
+        lines = ["🎨 Выберите стиль иллюстраций:\n"]
+        rows: list[list[dict]] = []
+        pair: list[dict] = []
+        for st in STORY_STYLES:
+            lines.append(f"• {st.label} — {st.short_hint}")
+            pair.append(_cb_btn(st.label, f"style:{st.id}"))
+            if len(pair) == 2:
+                rows.append(pair)
+                pair = []
+        if pair:
+            rows.append(pair)
+        rows.append([_cb_btn("↩ Назад", "back:age"), _cb_btn("❌ Отмена", "menu")])
+        self._send(contact, "\n".join(lines), rows)
+
+    def _ask_theme(self, contact: dict) -> None:
+        contact = self.story.update_contact(contact["id"], stage=STAGE_THEME)
+        rows: list[list[dict]] = []
+        pair: list[dict] = []
+        for th in STORY_THEMES:
+            if th.id == "custom":
+                continue
+            pair.append(_cb_btn(th.label, f"theme:{th.id}"))
+            if len(pair) == 2:
+                rows.append(pair)
+                pair = []
+        if pair:
+            rows.append(pair)
+        rows.append([_cb_btn("✏️ Своя тема и сюжет", "theme:custom")])
+        rows.append([_cb_btn("↩ Назад", "back:style"), _cb_btn("❌ Отмена", "menu")])
+        self._send(contact, "🗺 Выберите тему сказки:", rows)
+
+    def _ask_plot(self, contact: dict, theme_id: str) -> None:
+        contact = self.story.update_contact(contact["id"], stage=STAGE_PLOT)
+        theme = get_theme(theme_id)
+        lines = [f"{theme.label}: выберите сюжет\n"]
+        rows: list[list[dict]] = [[_cb_btn("🎲 Удивите меня", "plot:surprise", intent="positive")]]
+        for pl in theme.plots:
+            lines.append(f"• {pl.title} — {pl.moral}")
+            rows.append([_cb_btn(pl.title, f"plot:{pl.id}")])
+        rows.append([_cb_btn("↩ Назад", "back:theme"), _cb_btn("❌ Отмена", "menu")])
+        self._send(contact, "\n".join(lines), rows)
+
+    def _ask_custom_idea(self, contact: dict) -> None:
+        contact = self.story.update_contact(contact["id"], stage=STAGE_CUSTOM_IDEA)
+        self._send(
+            contact,
+            "✏️ Напишите идею своей сказки\n\n"
+            "Например: «Миша и его корги Тоби находят в саду дверь в город динозавров».",
+            [[_cb_btn("↩ Назад", "back:theme"), _cb_btn("❌ Отмена", "menu")]],
+        )
+
+    def _ask_facts(self, contact: dict) -> None:
+        draft = self.story.get_draft(contact)
+        back_target = "custom_idea" if draft.get("theme_id") == "custom" else "plot"
+        contact = self.story.update_contact(contact["id"], stage=STAGE_FACTS)
+        self._send(
+            contact,
+            "✨ Детали о герое (по желанию)\n\n"
+            "Напишите, что ребёнок любит: игрушку, питомца, цвет, увлечение — вплетём в сказку.\n"
+            "Например: любит котёнка Пушка и синий самокат.",
+            [
+                [_cb_btn("⏭ Пропустить", "facts:skip")],
+                [_cb_btn("↩ Назад", f"back:{back_target}"), _cb_btn("❌ Отмена", "menu")],
+            ],
+        )
+
+    def _ask_photo(self, contact: dict) -> None:
+        contact = self.story.update_contact(contact["id"], stage=STAGE_PHOTO)
+        if not (contact.get("consent_at") or "").strip():
+            site = (SITE_URL or "https://sozdaipesnu.ru").rstrip("/")
+            self._send(
+                contact,
+                "🔒 Согласие перед загрузкой фото (152-ФЗ)\n\n"
+                "Подтвердите согласие на обработку фотографии героя для создания книги. "
+                "Исходное фото удаляется автоматически сразу после завершения генерации PDF.",
+                [
+                    [_cb_btn("✅ Согласен(на), загрузить фото", "consent:accept", intent="positive")],
+                    [
+                        _link_btn("Политика", f"{site}/legal/privacy"),
+                        _link_btn("Согласие", f"{site}/legal/consent"),
+                    ],
+                    [_cb_btn("↩ Назад", "back:facts"), _cb_btn("❌ Отмена", "menu")],
+                ],
+            )
+            return
+        self._send(
+            contact,
+            "📸 Пришлите фото героя\n\n"
+            "• Лицо крупно и смотрит в камеру\n"
+            "• Хорошее освещение\n"
+            "• Один человек в кадре, без тёмных очков",
+            [[_cb_btn("↩ Назад", "back:facts"), _cb_btn("❌ Отмена", "menu")]],
+        )
+
+    def _send_cover_offer(self, contact: dict, book: dict) -> None:
+        img_payload = None
+        cover_path = Path(str(book.get("cover_path") or ""))
+        if cover_path.is_file():
+            img_payload = self.api.upload_image(cover_path)
+        price = int(book.get("price_rub") or 399)
+        pkg = f"story_{price}" if price in {399, 299, 249} else "story_399"
+        rerolls_left = max(0, MAX_REROLLS_PER_BOOK - int(book.get("rerolls_used") or 0))
+        row2: list[dict] = []
+        if rerolls_left > 0:
+            row2.append(_cb_btn(f"🔄 Другая обложка ({rerolls_left})", f"reroll:{book['id']}"))
+        row2.append(_cb_btn("✏️ Изменить анкету", "edit_quiz"))
+        buttons = [
+            [_cb_btn(f"✨ Создать сказку — {price} ₽", f"buy:{pkg}:{book['id']}", intent="positive")],
+            row2,
+            [_cb_btn("🏠 Меню", "menu")],
+        ]
+        self._send(
+            contact,
+            f"📖 {book['title']}\n\n"
+            f"«{book['moral']}»\n\n"
+            "Это обложка вашей книги. В полной версии — 10 иллюстрированных страниц и PDF в 3 форматах для печати.",
+            buttons,
+            image_payload=img_payload,
+        )
+
+    # ------------------------------------------------------------------
+    # Роутинг callback и текстовых/фото сообщений
+    # ------------------------------------------------------------------
+
+    def _on_callback(self, contact: dict, payload: str) -> None:
+        if payload == "menu":
+            self._send_menu(contact)
+            return
+        if payload == "faq":
+            self._send_faq(contact)
+            return
+        if payload in {"new_story", "edit_quiz"}:
+            contact = self.story.reset_quiz(contact["id"], stage=STAGE_NAME)
+            self._ask_name(contact)
+            return
+        if payload == "my_books":
+            self._send_my_books(contact)
+            return
+        if payload == "consent:accept":
+            contact = self.story.grant_consent(contact["id"])
+            self._ask_photo(contact)
+            return
+        if payload.startswith("back:"):
+            target = payload.split(":", 1)[1]
+            self._go_back(contact, target)
+            return
+        if payload.startswith("age:"):
+            age_id = payload.split(":", 1)[1]
+            contact = self.story.update_contact(contact["id"], draft_patch={"age_id": age_id})
+            self._ask_style(contact)
+            return
+        if payload.startswith("style:"):
+            style_id = payload.split(":", 1)[1]
+            contact = self.story.update_contact(contact["id"], draft_patch={"style_id": style_id})
+            self._ask_theme(contact)
+            return
+        if payload.startswith("theme:"):
+            theme_id = payload.split(":", 1)[1]
+            contact = self.story.update_contact(
+                contact["id"],
+                draft_patch={"theme_id": theme_id, "plot_id": "custom_plot" if theme_id == "custom" else ""},
+            )
+            if theme_id == "custom":
+                self._ask_custom_idea(contact)
+            else:
+                self._ask_plot(contact, theme_id)
+            return
+        if payload.startswith("plot:"):
+            plot_id = payload.split(":", 1)[1]
+            contact = self.story.update_contact(contact["id"], draft_patch={"plot_id": plot_id})
+            self._ask_facts(contact)
+            return
+        if payload == "facts:skip":
+            contact = self.story.update_contact(contact["id"], draft_patch={"facts": ""})
+            self._ask_photo(contact)
+            return
+        if payload.startswith("reroll:"):
+            book_id = payload.split(":", 1)[1]
+            self._handle_reroll(contact, book_id)
+            return
+        if payload.startswith("buy:"):
+            parts = payload.split(":", 2)
+            if len(parts) == 3:
+                self._handle_buy(contact, pkg_id=parts[1], book_id=parts[2])
+            return
+        if payload.startswith("check_pay:"):
+            book_id = payload.split(":", 1)[1]
+            self._handle_check_pay(contact, book_id)
+            return
+        if payload.startswith("pdf:"):
+            parts = payload.split(":", 2)
+            if len(parts) == 3:
+                self._handle_pdf_download(contact, fmt_id=parts[1], book_id=parts[2])
+            return
+        if payload.startswith("open_book:"):
+            book_id = payload.split(":", 1)[1]
+            book = self.story.get_book(book_id)
+            if book and book["contact_id"] == contact["id"] and book["status"] == "done":
+                self._send_ready_formats(contact, book)
+            else:
+                self._send_menu(contact)
+            return
+
+    def _go_back(self, contact: dict, target: str) -> None:
+        draft = self.story.get_draft(contact)
+        if target == "menu":
+            self._send_menu(contact)
+        elif target == "name":
+            self._ask_name(contact)
+        elif target == "age":
+            self._ask_age(contact)
+        elif target == "style":
+            self._ask_style(contact)
+        elif target == "theme":
+            self._ask_theme(contact)
+        elif target == "custom_idea":
+            self._ask_custom_idea(contact)
+        elif target == "plot":
+            self._ask_plot(contact, str(draft.get("theme_id") or "new_year"))
+        elif target == "facts":
+            self._ask_facts(contact)
+        else:
+            self._send_menu(contact)
+
+    def _on_message(self, contact: dict, *, text: str, image_urls: list[str]) -> None:
+        low = text.lower().strip()
+        if low in {"/start", "start", "начать", "старт", "/menu", "меню"}:
+            self._send_welcome(contact)
+            return
+
+        stage = str(contact.get("funnel_stage") or STAGE_IDLE)
+        if stage == STAGE_PHOTO:
+            if not (contact.get("consent_at") or "").strip():
+                self._ask_photo(contact)
+                return
+            if not image_urls:
+                self._send(
+                    contact,
+                    "Прикрепите, пожалуйста, одну фотографию героя как изображение 😊",
+                    [[_cb_btn("↩ Назад", "back:facts"), _cb_btn("❌ Отмена", "menu")]],
+                )
+                return
+            self._handle_photo_upload(contact, image_urls[0])
+            return
+
+        if stage == STAGE_NAME:
+            clean = " ".join(text.split())[:40]
+            if len(clean) < 2:
+                self._send(contact, "Напишите имя чуть длиннее (хотя бы 2 буквы) 😊")
+                return
+            try:
+                check_art_safety(clean)
+            except ValueError as exc:
+                self._send(contact, str(exc))
+                return
+            contact = self.story.update_contact(contact["id"], draft_patch={"hero_name": clean})
+            self._ask_age(contact)
+            return
+
+        if stage == STAGE_CUSTOM_IDEA:
+            clean = text.strip()[:400]
+            if len(clean) < 6:
+                self._send(contact, "Опишите идею хотя бы в паре слов, чтобы сказка получилась яркой ✨")
+                return
+            try:
+                check_art_safety(clean)
+            except ValueError as exc:
+                self._send(contact, str(exc))
+                return
+            contact = self.story.update_contact(contact["id"], draft_patch={"custom_idea": clean})
+            self._ask_facts(contact)
+            return
+
+        if stage == STAGE_FACTS:
+            clean = "" if low in {"пропустить", "нет", "-"} else text.strip()[:300]
+            if clean:
+                try:
+                    check_art_safety(clean)
+                except ValueError as exc:
+                    self._send(contact, str(exc))
+                    return
+            contact = self.story.update_contact(contact["id"], draft_patch={"facts": clean})
+            self._ask_photo(contact)
+            return
+
+        self._send_welcome(contact)
+
+    def _handle_photo_upload(self, contact: dict, url: str) -> None:
+        cid = str(contact["id"])
+        with _SEEN_LOCK:
+            if cid in _IN_FLIGHT_CONTACTS:
+                self._send(contact, "⏳ Уже рисую вашу обложку, подождите 15–30 секунд…")
+                return
+            _IN_FLIGHT_CONTACTS.add(cid)
+        try:
+            self._send(
+                contact,
+                "✨ Фото получил! Пишу завязку сказки и рисую бесплатную обложку… Обычно это 15–30 секунд.",
+            )
+            raw = self.api.download_attachment(url)
+            if not raw:
+                self._send(
+                    contact,
+                    "Не удалось загрузить фото из сообщения — попробуйте прислать снимок ещё раз.",
+                )
+                return
+            try:
+                book = self.story.create_free_cover(contact=contact, photo_bytes=raw)
+            except ValueError as exc:
+                self._send(contact, str(exc), [[_cb_btn("🏠 Меню", "menu")]])
+                return
+            except StoryImageError:
+                self._send(
+                    contact,
+                    "Сервис иллюстраций сейчас перегружен. Попробуйте отправить фото ещё раз через минуту.",
+                    [[_cb_btn("🏠 Меню", "menu")]],
+                )
+                return
+            self._send_cover_offer(contact, book)
+        finally:
+            with _SEEN_LOCK:
+                _IN_FLIGHT_CONTACTS.discard(cid)
+
+    def _handle_reroll(self, contact: dict, book_id: str) -> None:
+        cid = str(contact["id"])
+        with _SEEN_LOCK:
+            if cid in _IN_FLIGHT_CONTACTS:
+                self._send(contact, "⏳ Предыдущая обложка ещё рисуется, подождите пару секунд…")
+                return
+            _IN_FLIGHT_CONTACTS.add(cid)
+        try:
+            self._send(contact, "🎨 Рисую новый вариант обложки… (~15–30 сек)")
+            try:
+                book = self.story.reroll_cover(contact_id=contact["id"], book_id=book_id)
+            except (ValueError, StoryImageError) as exc:
+                self._send(contact, str(exc), [[_cb_btn("🏠 Меню", "menu")]])
+                return
+            self._send_cover_offer(contact, book)
+        finally:
+            with _SEEN_LOCK:
+                _IN_FLIGHT_CONTACTS.discard(cid)
+
+    def _handle_buy(self, contact: dict, *, pkg_id: str, book_id: str) -> None:
+        book = self.story.get_book(book_id)
+        if not book or book["contact_id"] != contact["id"]:
+            self._send(contact, "Книга не найдена.")
+            return
+        try:
+            order = self.story.start_payment(
+                contact_id=contact["id"],
+                book_id=book_id,
+                package_id=pkg_id,
+            )
+        except ValueError as exc:
+            self._send(contact, str(exc))
+            return
+
+        pay_url = order.get("payment_url")
+        price = int(order["package"]["price_rub"])
+        if pay_url:
+            self._send(
+                contact,
+                f"💳 Оплата книги «{book['title']}» — {price} ₽\n\n"
+                "После оплаты бот автоматически начнёт рисовать 10 иллюстраций и пришлёт готовый PDF сюда в чат.",
+                [
+                    [_link_btn(f"💳 Оплатить {price} ₽", pay_url)],
+                    [_cb_btn("🔄 Проверить оплату", f"check_pay:{book_id}")],
+                    [_cb_btn("🏠 Меню", "menu")],
+                ],
+            )
+        else:
+            self._send(
+                contact,
+                f"Заказ #{order['order_id'][:8]} ({price} ₽) создан. {order['message']}",
+                [[_cb_btn("🏠 Меню", "menu")]],
+            )
+
+    def _handle_check_pay(self, contact: dict, book_id: str) -> None:
+        book = self.story.get_book(book_id)
+        if not book or book["contact_id"] != contact["id"]:
+            return
+        st = str(book["status"])
+        if st in {"queued", "generating"}:
+            self._send(contact, "✅ Оплата подтверждена! Книга уже рисуется и скоро придёт сюда.")
+        elif st == "done":
+            self._send_ready_formats(contact, book)
+        else:
+            self._send(contact, "Оплата ещё не поступила. Если вы уже оплатили, подождите 20–30 секунд и нажмите ещё раз.")
+
+    def _send_my_books(self, contact: dict) -> None:
+        books = self.story.list_done_books(contact["id"], limit=6)
+        if not books:
+            self._send(contact, "У вас пока нет завершённых книг.", [[_cb_btn("📖 Создать сказку", "new_story")]])
+            return
+        rows = [[_cb_btn(f"📖 {b['title']}", f"open_book:{b['id']}")] for b in books]
+        rows.append([_cb_btn("🏠 Меню", "menu")])
+        self._send(contact, "📚 Ваши готовые сказки — выберите книгу, чтобы скачать PDF:", rows)
+
+    def _handle_pdf_download(self, contact: dict, *, fmt_id: str, book_id: str) -> None:
+        book = self.story.get_book(book_id)
+        if not book or book["contact_id"] != contact["id"] or book["status"] != "done":
+            self._send(contact, "Книга ещё не готова.")
+            return
+        self._send(contact, "📄 Собираю и отправляю ваш PDF…")
+        try:
+            pdf_path, filename = self.story.ensure_pdf_for_format(book_id=book_id, format_id=fmt_id)
+            raw = pdf_path.read_bytes()
+        except Exception as exc:
+            log.exception("PDF build failed book=%s fmt=%s", book_id, fmt_id)
+            self._send(contact, f"Не удалось собрать PDF: {exc}")
+            return
+        payload = self.api.upload_file_bytes(filename, raw, content_type="application/pdf")
+        if not payload:
+            self._send(contact, "Не получилось отправить файл в чат — попробуйте нажать кнопку формата ещё раз.")
+            return
+        self.api.send_file(
+            user_id=contact["max_user_id"],
+            text=(
+                f"📖 «{book['title']}» ({filename})\n\n"
+                "Приятного чтения! Вы можете скачать и другие форматы по кнопкам выше."
+            ),
+            file_payload=payload,
+        )
+
+    # ------------------------------------------------------------------
+    # Уведомления после оплаты, прогресс, доставка форматов и дожимы
+    # ------------------------------------------------------------------
+
+    def notify_order_paid(self, book: dict) -> None:
+        if not self.api.configured():
+            return
+        self.api.send_message(
+            user_id=book["max_user_id"],
+            text=(
+                f"✅ Оплата получена! Начинаем создавать сказку «{book['title']}».\n\n"
+                "Рисуем 10 иллюстраций с вашим героем (~2–4 минуты). Как только книга будет готова — "
+                "пришлём все форматы PDF прямо сюда."
+            ),
+        )
+
+    def _send_ready_formats(self, contact: dict, book: dict) -> None:
+        guide_bytes = self.story.build_format_guide()
+        guide_payload = self.api.upload_image_bytes(
+            "formats.jpg",
+            guide_bytes,
+            content_type="image/jpeg",
+        )
+        buttons = [
+            [_cb_btn(fmt.button_text, f"pdf:{fmt.id}:{book['id']}")]
+            for fmt in PDF_FORMATS
+        ]
+        buttons.append(
+            [_link_btn("🎵 Песня или колыбельная к этой сказке", self._studio_song_url(book["id"]))]
+        )
+        buttons.append([_cb_btn("📖 Создать ещё одну сказку", "new_story")])
+        self._send(
+            contact,
+            f"🎉 Сказка «{book['title']}» полностью готова!\n\n"
+            "Выберите формат PDF для скачивания и печати (можно забрать все три):",
+            buttons,
+            image_payload=guide_payload,
+        )
+
+    def deliver_queued_book(self, book: dict) -> None:
+        contact = self.story.get_contact_by_id(book["contact_id"])
+        if not contact:
+            return
+        status_mid = ""
+        init_res = self._send(
+            contact,
+            f"🖌 Начинаю рисовать книгу «{book['title']}»… (0 / 10 сцен)",
+        )
+        if isinstance(init_res, dict):
+            msg_obj = init_res.get("message") if isinstance(init_res.get("message"), dict) else {}
+            body = msg_obj.get("body") if isinstance(msg_obj.get("body"), dict) else {}
+            status_mid = str(body.get("mid") or "")
+
+        def _on_progress(done_n: int, total_n: int) -> None:
+            if done_n not in {1, 5, 9, total_n}:
+                return
+            progress_text = f"🎨 Рисую иллюстрации для «{book['title']}»: {done_n} / {total_n}"
+            if status_mid:
+                self.api.edit_message(status_mid, text=progress_text)
+            else:
+                self._send(contact, progress_text)
+
+        try:
+            finished = self.story.generate_all_pages(book, on_progress=_on_progress)
+        except Exception as exc:
+            log.exception("story generation failed book=%s", book["id"])
+            self._send(
+                contact,
+                f"😔 Не удалось завершить иллюстрации для «{book['title']}»: {exc}\n"
+                "Мы сохранили уже нарисованные страницы — поддержка или перезапуск скоро помогут.",
+                [[_cb_btn("🏠 Меню", "menu")]],
+            )
+            return
+
+        self._send_ready_formats(contact, finished)
+
+    def process_due_nudges(self, *, limit: int = 20) -> int:
+        if not self.api.configured():
+            return 0
+        sent = 0
+        for book in self.story.list_due_nudges(limit=limit):
+            stage = int(book.get("nudge_stage") or 0)
+            cover_path = Path(str(book.get("cover_path") or ""))
+            img_payload = self.api.upload_image(cover_path) if cover_path.is_file() else None
+            if stage == 0:
+                price = 299
+                pkg = "story_299"
+                text = (
+                    f"🎁 Акция для вас: книга за 299 ₽ вместо 399 ₽\n\n"
+                    f"Сказка «{book['title']}» ждёт своего героя: обложка уже готова, осталось создать 10 страниц и PDF.\n\n"
+                    "Скидка 100 ₽ действует 24 часа."
+                )
+            else:
+                price = 249
+                pkg = "story_249"
+                text = (
+                    f"🔥 Последнее предложение: книга за 249 ₽ вместо 399 ₽\n\n"
+                    f"Сказка «{book['title']}» ждёт своего героя: обложка готова, заберите полную книгу со скидкой 150 ₽.\n\n"
+                    "Предложение действует 24 часа."
+                )
+            ok = self.api.send_message(
+                user_id=book["max_user_id"],
+                text=text,
+                image_payload=img_payload,
+                buttons=[
+                    [_cb_btn(f"✨ Создать сказку — {price} ₽", f"buy:{pkg}:{book['id']}", intent="positive")],
+                    [_cb_btn("🏠 Меню", "menu")],
+                ],
+            )
+            if ok:
+                self.story.advance_nudge(book["id"], from_stage=stage)
+                sent += 1
+            else:
+                self.story.delay_nudge(book["id"], minutes=20)
+        return sent

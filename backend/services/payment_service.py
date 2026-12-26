@@ -16,6 +16,7 @@ import requests
 
 from backend.database.db import get_connection, utc_now
 from backend.logger import log
+from backend.services.story_catalog import STORY_PRICES
 from backend.settings import (
     GETPLATINUM_ACCOUNT,
     GETPLATINUM_API_KEY,
@@ -57,6 +58,18 @@ PACKAGES: dict[str, dict[str, Any]] = {
     },
 }
 
+STORY_PACKAGES: dict[str, dict[str, Any]] = {
+    pkg_id: {
+        "id": pkg_id,
+        "kind": "story",
+        "notes": 0,
+        "price_rub": int(price),
+        "label": "Персональная книга-сказка PDF — СоздайСвоюСказку",
+        "discount": ("" if pkg_id == "story_399" else f"−{round((1 - int(price) / 399) * 100)}%"),
+    }
+    for pkg_id, price in STORY_PRICES.items()
+}
+
 _GENERATION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,80}$")
 
 
@@ -81,28 +94,30 @@ class PaymentService:
             fail = f"{fail}&g={token}"
         return success, fail
 
+    @staticmethod
+    def story_return_urls(order_id: str) -> tuple[str, str]:
+        return (
+            f"{SITE_URL}/story-paid?order={order_id}",
+            f"{SITE_URL}/story-paid?order={order_id}&status=failed",
+        )
+
     def list_packages(self) -> list[dict]:
         return list(PACKAGES.values())
 
-    def create_order(
+    def _persist_and_init_order(
         self,
         *,
         user_id: str,
-        package_id: str,
+        package: dict[str, Any],
+        stored_package_id: str,
         user_email: str = "",
         user_display_name: str = "",
         generation_id: str | None = None,
     ) -> dict:
-        pkg_str = str(package_id or "").strip()
-        if pkg_str.isdigit():
-            pkg_str = f"notes_{pkg_str}"
-        package = PACKAGES.get(pkg_str)
-        if not package:
-            raise ValueError(f"Неизвестный пакет: {package_id}")
-
         order_id = str(uuid.uuid4())
         now = utc_now()
         provider = PAYMENT_PROVIDER or "stub"
+        notes = int(package.get("notes") or 0)
 
         with get_connection() as conn:
             conn.execute(
@@ -115,8 +130,8 @@ class PaymentService:
                 (
                     order_id,
                     user_id,
-                    package_id,
-                    package["notes"],
+                    stored_package_id,
+                    notes,
                     package["price_rub"],
                     provider,
                     now,
@@ -142,6 +157,48 @@ class PaymentService:
             "message": self._status_message(provider, payment_url),
         }
 
+    def create_order(
+        self,
+        *,
+        user_id: str,
+        package_id: str,
+        user_email: str = "",
+        user_display_name: str = "",
+        generation_id: str | None = None,
+    ) -> dict:
+        pkg_str = str(package_id or "").strip()
+        if pkg_str.isdigit():
+            pkg_str = f"notes_{pkg_str}"
+        package = PACKAGES.get(pkg_str)
+        if not package:
+            raise ValueError(f"Неизвестный пакет: {package_id}")
+        return self._persist_and_init_order(
+            user_id=user_id,
+            package=package,
+            stored_package_id=package_id,
+            user_email=user_email,
+            user_display_name=user_display_name,
+            generation_id=generation_id,
+        )
+
+    def create_story_order(
+        self,
+        *,
+        contact_id: str,
+        book_id: str,
+        package_id: str,
+    ) -> dict:
+        pkg_str = str(package_id or "").strip()
+        package = STORY_PACKAGES.get(pkg_str)
+        if not package:
+            raise ValueError(f"Неизвестный тариф сказки: {package_id}")
+        return self._persist_and_init_order(
+            user_id=f"story:{contact_id}",
+            package=package,
+            stored_package_id=package["id"],
+            generation_id=book_id,
+        )
+
     def get_order(self, *, user_id: str, order_id: str) -> dict:
         with get_connection() as conn:
             row = conn.execute(
@@ -150,7 +207,7 @@ class PaymentService:
             ).fetchone()
         if not row:
             raise ValueError("Заказ не найден")
-        package = PACKAGES.get(row["package_id"], {})
+        package = PACKAGES.get(row["package_id"]) or STORY_PACKAGES.get(row["package_id"]) or {}
         return {
             "order_id": row["id"],
             "status": row["status"],
@@ -167,8 +224,10 @@ class PaymentService:
         order_id: str,
         provider_payment_id: str | None = None,
     ) -> dict | None:
-        """Идемпотентное начисление: два webhook подряд не удвоят ноты."""
+        """Идемпотентное начисление: два webhook подряд не удвоят ноты и не перезапустят сказку."""
         missed = False
+        story_to_activate = False
+        story_user_id = ""
         try:
             with get_connection() as conn:
                 row = conn.execute(
@@ -177,6 +236,37 @@ class PaymentService:
                 ).fetchone()
                 if not row:
                     missed = True
+                elif str(row["package_id"] or "").startswith("story_"):
+                    story_user_id = str(row["user_id"] or "")
+                    if str(row["status"] or "").lower() == "paid":
+                        return {
+                            "order_id": order_id,
+                            "user_id": story_user_id,
+                            "notes_added": 0,
+                            "balance": 0,
+                            "kind": "story",
+                            "already_paid": True,
+                        }
+                    cur = conn.execute(
+                        """
+                        UPDATE payment_orders
+                        SET status = 'paid',
+                            provider_payment_id = ?,
+                            paid_at = ?
+                        WHERE id = ? AND status = 'pending'
+                        """,
+                        (provider_payment_id or "", utc_now(), order_id),
+                    )
+                    if cur.rowcount != 1:
+                        return {
+                            "order_id": order_id,
+                            "user_id": story_user_id,
+                            "notes_added": 0,
+                            "balance": 0,
+                            "kind": "story",
+                            "already_paid": True,
+                        }
+                    story_to_activate = True
                 elif str(row["status"] or "").lower() == "paid":
                     balance_row = conn.execute(
                         "SELECT balance FROM users WHERE id = ?",
@@ -245,9 +335,30 @@ class PaymentService:
                         }
         except LookupError:
             missed = True
+        if story_to_activate:
+            self._activate_story_order(order_id)
+            return {
+                "order_id": order_id,
+                "user_id": story_user_id,
+                "notes_added": 0,
+                "balance": 0,
+                "kind": "story",
+            }
         if missed:
             self._note_money_without_notes()
         return None
+
+    @staticmethod
+    def _activate_story_order(order_id: str) -> None:
+        try:
+            from backend.services.story_max_bot import StoryMaxBot
+            from backend.services.story_service import StoryService
+
+            book = StoryService().on_order_paid(order_id)
+            if book:
+                StoryMaxBot().notify_order_paid(book)
+        except Exception:
+            log.exception("story order activation failed: %s", order_id)
 
     @staticmethod
     def _note_money_without_notes() -> None:
@@ -327,12 +438,16 @@ class PaymentService:
 
         account = GETPLATINUM_ACCOUNT.strip().lower().removesuffix(".getplatinum.ru")
         url = f"https://{account}.getplatinum.ru/api/public/pay/init-payment-url"
-        notes = int(package["notes"])
+        is_story = package.get("kind") == "story"
+        notes = int(package.get("notes") or 0)
         amount = int(package["price_rub"]) * 100
-        position_name = (
-            f"Пакет {notes} {'нота' if notes == 1 else 'ноты' if 2 <= notes <= 4 else 'нот'} "
-            f"— СоздайСвоюПесню"
-        )
+        if is_story:
+            position_name = str(package.get("label") or "Персональная книга-сказка PDF — СоздайСвоюСказку")
+        else:
+            position_name = (
+                f"Пакет {notes} {'нота' if notes == 1 else 'ноты' if 2 <= notes <= 4 else 'нот'} "
+                f"— СоздайСвоюПесню"
+            )
 
         safe_email = ""
         if user_email and "@" in user_email:
@@ -364,9 +479,16 @@ class PaymentService:
                 "name": safe_name,
             },
             "notificationUrl": f"{SITE_URL}/api/payment/webhook/getplatinum",
-            "customParams": {"package_id": package["id"], "notes": notes},
+            "customParams": (
+                {"package_id": package["id"], "kind": "story", "notes": 0}
+                if is_story
+                else {"package_id": package["id"], "notes": notes}
+            ),
         }
-        success_url, fail_url = self.return_urls(order_id, generation_id)
+        if is_story:
+            success_url, fail_url = self.story_return_urls(order_id)
+        else:
+            success_url, fail_url = self.return_urls(order_id, generation_id)
         payload["successUrl"] = success_url
         payload["failUrl"] = fail_url
         gid = self.sanitize_generation_id(generation_id)

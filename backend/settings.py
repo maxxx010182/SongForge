@@ -169,6 +169,13 @@ MAX_BOT_USERNAME = os.getenv("MAX_BOT_USERNAME", "id720401732483_bot").strip().l
 # Опционально: свой секрет вебхука. Пусто — стабильно считаем из токена.
 MAX_WEBHOOK_SECRET = os.getenv("MAX_WEBHOOK_SECRET", "").strip()
 
+# --- MAX-бот «СоздайСвоюСказку · по фото» ---
+STORY_MAX_BOT_TOKEN = os.getenv("STORY_MAX_BOT_TOKEN", "").strip()
+STORY_MAX_BOT_USERNAME = (
+    os.getenv("STORY_MAX_BOT_USERNAME", "id720401732483_1_bot").strip().lstrip("@")
+)
+STORY_MAX_WEBHOOK_SECRET = os.getenv("STORY_MAX_WEBHOOK_SECRET", "").strip()
+
 # --- Админ-панель (/admin) ---
 # Только эти email при первом входе в /admin становятся super_admin (через запятую).
 ADMIN_BOOTSTRAP_EMAILS: frozenset[str] = frozenset(

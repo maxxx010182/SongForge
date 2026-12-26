@@ -665,6 +665,81 @@ def init_db() -> None:
             """
         )
 
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS story_contacts (
+                id TEXT PRIMARY KEY,
+                max_user_id TEXT NOT NULL UNIQUE,
+                max_chat_id TEXT NOT NULL DEFAULT '',
+                name TEXT NOT NULL DEFAULT '',
+                consent_at TEXT NOT NULL DEFAULT '',
+                funnel_stage TEXT NOT NULL DEFAULT 'idle',
+                draft_json TEXT NOT NULL DEFAULT '{}',
+                active_book_id TEXT NOT NULL DEFAULT '',
+                free_covers_used INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS story_books (
+                id TEXT PRIMARY KEY,
+                contact_id TEXT NOT NULL,
+                max_user_id TEXT NOT NULL,
+                status TEXT NOT NULL,
+                hero_name TEXT NOT NULL DEFAULT '',
+                age_id TEXT NOT NULL DEFAULT '',
+                theme_id TEXT NOT NULL DEFAULT '',
+                plot_id TEXT NOT NULL DEFAULT '',
+                style_id TEXT NOT NULL DEFAULT '',
+                facts TEXT NOT NULL DEFAULT '',
+                title TEXT NOT NULL DEFAULT '',
+                moral TEXT NOT NULL DEFAULT '',
+                hero_visual TEXT NOT NULL DEFAULT '',
+                photo_path TEXT NOT NULL DEFAULT '',
+                cover_path TEXT NOT NULL DEFAULT '',
+                story_json TEXT NOT NULL DEFAULT '{}',
+                pages_json TEXT NOT NULL DEFAULT '[]',
+                pdf_paths_json TEXT NOT NULL DEFAULT '{}',
+                rerolls_used INTEGER NOT NULL DEFAULT 0,
+                price_rub INTEGER NOT NULL DEFAULT 399,
+                order_id TEXT NOT NULL DEFAULT '',
+                paid_at TEXT NOT NULL DEFAULT '',
+                nudge_stage INTEGER NOT NULL DEFAULT 0,
+                next_nudge_at TEXT,
+                fail_msg TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_story_books_contact ON story_books(contact_id, created_at)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_story_books_status ON story_books(status)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_story_books_nudge ON story_books(next_nudge_at)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_story_books_order ON story_books(order_id)"
+        )
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS story_temp_refs (
+                token TEXT PRIMARY KEY,
+                file_path TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+
 def _migrate_studio_images_columns(conn: sqlite3.Connection) -> None:
     existing = {row[1] for row in conn.execute("PRAGMA table_info(studio_images)")}
     if "has_references" not in existing:

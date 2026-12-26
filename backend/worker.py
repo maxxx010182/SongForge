@@ -2,20 +2,76 @@
 
 from __future__ import annotations
 
+import threading
 import time
 
 from backend.logger import log
 from backend.services.max_bot import MaxBot
 from backend.services.music_poll_service import MusicPollService
+from backend.services.story_max_bot import StoryMaxBot
+from backend.services.story_service import StoryService
 from backend.settings import WORKER_POLL_INTERVAL_SEC
 
 NUDGE_EVERY_SEC = 30
 COPY_EVERY_SEC = 600
+MAX_STORY_WORKERS = 2
+
+_STORY_THREADS_LOCK = threading.Lock()
+_STORY_ACTIVE_THREADS = 0
+
+
+def _spawn_story_book(story_bot: StoryMaxBot, book: dict) -> None:
+    global _STORY_ACTIVE_THREADS
+
+    def _run() -> None:
+        global _STORY_ACTIVE_THREADS
+        try:
+            story_bot.deliver_queued_book(book)
+        except Exception:
+            log.exception("Story worker book failed: %s", book.get("id"))
+        finally:
+            with _STORY_THREADS_LOCK:
+                _STORY_ACTIVE_THREADS = max(0, _STORY_ACTIVE_THREADS - 1)
+
+    with _STORY_THREADS_LOCK:
+        _STORY_ACTIVE_THREADS += 1
+    threading.Thread(
+        target=_run,
+        name=f"story-{str(book.get('id') or '')[:8]}",
+        daemon=True,
+    ).start()
+
+
+def process_due_story_jobs(
+    *,
+    story_service: StoryService | None = None,
+    story_bot: StoryMaxBot | None = None,
+    sync: bool = False,
+) -> int:
+    svc = story_service or StoryService()
+    bot = story_bot or StoryMaxBot(story=svc)
+    started = 0
+    while True:
+        with _STORY_THREADS_LOCK:
+            busy = _STORY_ACTIVE_THREADS >= MAX_STORY_WORKERS
+        if busy and not sync:
+            break
+        book = svc.claim_next_queued_book()
+        if not book:
+            break
+        started += 1
+        if sync:
+            bot.deliver_queued_book(book)
+        else:
+            _spawn_story_book(bot, book)
+    return started
 
 
 def run_forever() -> None:
     poll_service = MusicPollService()
     max_bot = MaxBot()
+    story_service = StoryService()
+    story_bot = StoryMaxBot(story=story_service)
     last_nudge = 0.0
     last_copy = 0.0
     log.info(
@@ -31,14 +87,29 @@ def run_forever() -> None:
                 poll_service.process_task(task_id)
             except Exception:
                 log.exception("Worker task failed: %s", task_id)
+        try:
+            started_books = process_due_story_jobs(
+                story_service=story_service,
+                story_bot=story_bot,
+            )
+            if started_books:
+                log.info("Story books claimed for generation: %s", started_books)
+        except Exception:
+            log.exception("Story job claim failed")
         now = time.time()
         if now - last_nudge >= NUDGE_EVERY_SEC:
             last_nudge = now
             try:
                 sent = max_bot.process_due_nudges()
                 extra = max_bot.process_due_followups()
-                if sent or extra:
-                    log.info("MAX nudges sent: %s followups: %s", sent, extra)
+                story_nudged = story_bot.process_due_nudges()
+                if sent or extra or story_nudged:
+                    log.info(
+                        "MAX nudges sent: %s followups: %s story: %s",
+                        sent,
+                        extra,
+                        story_nudged,
+                    )
             except Exception:
                 log.exception("MAX nudge pass failed")
             try:

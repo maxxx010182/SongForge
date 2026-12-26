@@ -670,6 +670,25 @@
         @media(prefers-reduced-motion:reduce){
             html[data-holiday="newyear"] header.site-header::after{animation:none}
         }
+        /* ===== ДЕТСКИЙ УГОЛОК ===== */
+        .kids-corner-grid{display:grid;grid-template-columns:1fr;gap:.85rem}
+        @media(min-width:768px){.kids-corner-grid{grid-template-columns:1fr 1fr}}
+        .kids-corner-card{container-type:inline-size;display:flex;flex-direction:column;gap:.75rem;padding:1rem;border-radius:1rem;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);transition:border-color .15s,background .15s}
+        .kids-corner-card:hover{border-color:rgba(var(--sf-accent-rgb),.38);background:rgba(0,0,0,.44)}
+        .kids-corner-card h3{margin:0;font-size:.98rem;font-weight:700;color:#fafafa;line-height:1.3}
+        .kids-corner-card p{margin:0;font-size:.82rem;color:#d4d4d8;line-height:1.48}
+        .kids-corner-card footer{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:.55rem;padding-top:.2rem}
+        .kids-story-card>img{width:100%;max-width:136px;aspect-ratio:1/1;object-fit:cover;border-radius:.75rem;border:1px solid rgba(250,204,21,.28);flex:0 0 auto}
+        @container (min-width:340px){
+            .kids-story-card:has(> img){display:grid;grid-template-columns:108px minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:.9rem;row-gap:.35rem;align-items:start}
+            .kids-story-card:has(> img)>img{grid-row:1 / span 3;width:108px;max-width:none}
+            .kids-story-card:has(> img)>h3,.kids-story-card:has(> img)>p,.kids-story-card:has(> img)>footer{grid-column:2}
+        }
+        .kids-cta-btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:44px;padding:.55rem 1rem;border-radius:.8rem;font-size:.82rem;font-weight:700;cursor:pointer;text-decoration:none;transition:transform .15s,filter .15s}
+        .kids-cta-btn:hover{filter:brightness(1.08)}
+        .kids-cta-btn:focus-visible,.kids-corner-card a:focus-visible{outline:2px solid var(--sf-accent);outline-offset:2px}
+        .kids-cta-btn.is-primary{background:linear-gradient(135deg,var(--sf-accent),var(--sf-accent-light));color:var(--sf-accent-on);border:none}
+        .kids-cta-btn.is-soft{background:rgba(var(--sf-accent-rgb),.14);color:var(--sf-accent);border:1px solid rgba(var(--sf-accent-rgb),.36)}
     </style>
 </head>
 <body class="text-zinc-200">
@@ -722,6 +741,7 @@
             <div class="space-y-2">
                 <div class="announce-card"><strong class="text-yellow-400/90">Ранний доступ.</strong> Сниженные цены ограниченное время. Делитесь идеями, мы улучшаем студию каждую неделю.</div>
                 <div class="announce-card subtle"><strong class="text-zinc-200">Трудно начать с чистого листа?</strong> Ответьте на 5 коротких вопросов в нашем MAX-боте — он превратит ваши мысли в готовый сценарий песни.<div class="mt-2"><a href="https://max.ru/id720401732483_bot" target="_blank" rel="noopener noreferrer" data-sf-goal="max_bot_click" class="inline-flex items-center gap-1.5 font-medium text-yellow-400 hover:text-yellow-300 hover:underline transition">Начать с ботом в MAX</a></div></div>
+                <div class="announce-card subtle"><strong class="text-amber-300">🌙 Детский уголок.</strong> Колыбельная с именем малыша или книга-сказка на 12 страниц с лицом ребёнка по фото в PDF.<div class="mt-2"><button type="button" id="sidebarKidsBtn" class="inline-flex items-center gap-1.5 font-medium text-yellow-400 hover:text-yellow-300 hover:underline transition bg-transparent border-0 p-0 cursor-pointer text-left">Перейти в детский уголок →</button></div></div>
             </div>
         </div>
         <div class="sidebar-tips-slot">
@@ -848,6 +868,40 @@
                 </button>
             </div>
         </div>
+
+        <!-- Детский уголок · сказки и колыбельные -->
+        <section id="kidsCornerSection" aria-labelledby="kidsCornerHeading" class="glass-panel p-5 sm:p-6 mb-6 border border-amber-400/20">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                    <h2 id="kidsCornerHeading" class="text-base sm:text-lg font-semibold text-white flex items-center gap-2">
+                        <span>🌙 Детский уголок · сказки и колыбельные</span>
+                    </h2>
+                    <p class="text-xs text-zinc-400 mt-0.5">Нежные песни перед сном в нашей студии и иллюстрированные книги-сказки по фото ребёнка в MAX</p>
+                </div>
+            </div>
+            <div class="kids-corner-grid">
+                <article class="kids-corner-card">
+                    <h3>Колыбельная с именем ребёнка</h3>
+                    <p>Тёплая спокойная песенка для засыпания: вставьте имя малыша, любимую игрушку или вечернюю историю — студия подберёт мягкий голос и нежную мелодию.</p>
+                    <footer>
+                        <button type="button" id="kidsLullabyPresetBtn" class="kids-cta-btn is-soft">
+                            <i class="fa-solid fa-moon" aria-hidden="true"></i>Создать колыбельную в студии
+                        </button>
+                    </footer>
+                </article>
+                <article class="kids-corner-card kids-story-card">
+                    <img src="/assets/story-welcome.jpg" alt="Пример обложки детской сказки по фото: Ариша и Волшебный Фонарик" width="1024" height="1024" loading="lazy">
+                    <h3>Книга-сказка по фото в PDF</h3>
+                    <p>Ребёнок на всех 10 иллюстрациях по одному фото + 12-страничный PDF для печати в 3 форматах. Первая обложка — бесплатно!</p>
+                    <footer>
+                        <a href="https://max.ru/id720401732483_1_bot" target="_blank" rel="noopener noreferrer" data-sf-goal="story_bot_click" class="kids-cta-btn is-primary">
+                            <i class="fa-solid fa-book-open" aria-hidden="true"></i>Создать сказку в MAX
+                        </a>
+                        <span class="text-[11px] text-zinc-400">152-ФЗ: фото удаляется после создания</span>
+                    </footer>
+                </article>
+            </div>
+        </section>
 
         <!-- Решения AI-продюсера -->
         <div id="producerPlanBlock" class="glass-panel p-6 mb-6 hidden">
@@ -4711,6 +4765,38 @@ initProfileThemes();initChips();initSidebarActions();initArtStudio();setStudioMo
       var ideaEl = document.getElementById('ideaInput');
       if (ideaEl && !ideaEl.value.trim()) ideaEl.value = presetIdea.slice(0, 1200);
       if (!currentIdea) currentIdea = presetIdea.slice(0, 1200);
+    } else if (qs.get('utm_source') === 'story_pdf') {
+      showToast('Вы пришли по QR-коду из сказки! Опишите идею — и AI создаст песню или колыбельную к книге.');
+    }
+    var sidebarKidsBtn = document.getElementById('sidebarKidsBtn');
+    if (sidebarKidsBtn) {
+      sidebarKidsBtn.addEventListener('click', function() {
+        switchToView('create');
+        var sec = document.getElementById('kidsCornerSection');
+        if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    }
+    var kidsLullabyBtn = document.getElementById('kidsLullabyPresetBtn');
+    if (kidsLullabyBtn) {
+      kidsLullabyBtn.addEventListener('click', function() {
+        switchToView('create');
+        if (typeof setStudioMode === 'function') setStudioMode('producer');
+        var ideaEl = document.getElementById('ideaInput');
+        if (ideaEl) {
+          var tmpl = 'Нежная тёплая колыбельная для ребёнка по имени [Имя]: тихая акустическая гитара и мягкое фортепиано, спокойный любящий голос, звёздное небо и любимый плюшевый мишка перед сном.';
+          ideaEl.value = tmpl;
+          currentIdea = tmpl;
+          var panel = document.getElementById('studioMainPanel');
+          if (panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          try {
+            ideaEl.focus();
+            var idx = tmpl.indexOf('[Имя]');
+            if (idx >= 0 && typeof ideaEl.setSelectionRange === 'function') ideaEl.setSelectionRange(idx, idx + 5);
+          } catch(e) {}
+        }
+        if (typeof window.sfTrackGoal === 'function') window.sfTrackGoal('kids_lullaby_preset');
+        showToast('Шаблон колыбельной подставлен! Замените [Имя] и нажмите «Создать песню».');
+      });
     }
     var openView = (qs.get('view') || '').toLowerCase();
     if (openView && 'library,explore,profile,payment,create,art'.split(',').indexOf(openView) >= 0 && payParam !== 'success' && payParam !== 'failed') {

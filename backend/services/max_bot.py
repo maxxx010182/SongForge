@@ -98,7 +98,7 @@ from backend.services.messenger_service import (
 )
 from backend.services import helper_desk
 from backend.services.rate_limit import limiter
-from backend.settings import SITE_URL
+from backend.settings import SITE_URL, STORY_MAX_BOT_USERNAME
 
 UPDATE_TYPES = [
     "bot_started",
@@ -394,8 +394,16 @@ def _step_image_url(slug: str) -> str:
     return f"{base}/assets/{name}"
 
 
-def _studio_buttons(url: str, label: str = "Вперёд и с песней!") -> list[list[dict]]:
-    return [[_link_btn(label, url)]]
+def _studio_buttons(
+    url: str,
+    label: str = "Вперёд и с песней!",
+    *,
+    story_url: str = "",
+) -> list[list[dict]]:
+    rows = [[_link_btn(label, url)]]
+    if story_url:
+        rows.append([_link_btn("📖 Сказка по фото ребёнка в PDF", story_url)])
+    return rows
 
 
 def _nudge_survey_buttons() -> list[list[dict]]:
@@ -1493,10 +1501,13 @@ class MaxBot:
         if extra:
             text = extra + "\n\n" + text
         self.messenger.mark_sent_to_site(contact)
+        story_link = ""
+        if (contact.get("brief_whom") or "") == "ребёнку" and STORY_MAX_BOT_USERNAME:
+            story_link = f"https://max.ru/{STORY_MAX_BOT_USERNAME.lstrip('@')}"
         self._send(
             contact,
             text + "\n\n" + legal,
-            _studio_buttons(url),
+            _studio_buttons(url, story_url=story_link),
             format=STUDIO_FORMAT,
         )
 

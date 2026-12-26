@@ -1,5 +1,7 @@
 import hmac
 import json
+import os
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -103,6 +105,8 @@ from backend.services.consultant import ConsultantService
 from backend.services import helper_desk
 from backend.services.max_bot import MaxBot
 from backend.services.messenger_service import MessengerService, webhook_secret
+from backend.services.story_image_engine import resolve_temp_ref
+from backend.services.story_max_bot import StoryMaxBot, story_webhook_secret
 from backend.services.beta_guards import BetaGuards
 from backend.services.generation_quota_service import GenerationQuotaService
 from backend.services.guest_service import GuestService
@@ -137,6 +141,8 @@ from backend.settings import (
     ROOT_DIR,
     MUSIC_PROVIDER,
     SITE_URL,
+    STORY_MAX_BOT_TOKEN,
+    STORY_MAX_BOT_USERNAME,
     TELEGRAM_AUTH_ENABLED,
     TELEGRAM_BOT_TOKEN,
     TELEGRAM_BOT_USERNAME,
@@ -175,6 +181,8 @@ job_queue = JobQueue()
 music_poll_service = MusicPollService()
 messenger_service = MessengerService()
 max_bot = MaxBot(auth=auth_service, messenger=messenger_service)
+story_max_bot = StoryMaxBot()
+_STORY_WEBHOOK_POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix="story-wh")
 
 
 @asynccontextmanager
@@ -183,10 +191,14 @@ async def lifespan(_app: FastAPI):
         await run_in_threadpool(max_bot.subscribe_webhook)
     except Exception:
         log.exception("MAX webhook subscribe failed")
+    try:
+        await run_in_threadpool(story_max_bot.subscribe_webhook)
+    except Exception:
+        log.exception("Story MAX webhook subscribe failed")
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.222", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.223", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -1380,6 +1392,70 @@ async def max_webhook(request: Request):
     except Exception:
         log.exception("MAX webhook handler failed")
     return {"ok": True}
+
+
+def _dispatch_story_webhook(payload: dict | list | None) -> None:
+    try:
+        story_max_bot.handle_payload(payload)
+    except Exception:
+        log.exception("Story MAX webhook handler failed")
+
+
+@app.post("/api/webhooks/max-story")
+async def max_story_webhook(request: Request):
+    if not STORY_MAX_BOT_TOKEN:
+        raise HTTPException(status_code=503, detail="Story MAX bot is not configured")
+    secret = story_webhook_secret()
+    incoming = (request.headers.get("x-max-bot-api-secret") or "").strip()
+    if not secret or not incoming or not hmac.compare_digest(incoming, secret):
+        raise HTTPException(status_code=403, detail="Forbidden")
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = None
+    if os.getenv("PYTEST_CURRENT_TEST"):
+        await run_in_threadpool(_dispatch_story_webhook, payload)
+    else:
+        _STORY_WEBHOOK_POOL.submit(_dispatch_story_webhook, payload)
+    return {"ok": True}
+
+
+@app.get("/api/story-ref/{token}")
+async def get_story_temp_ref(token: str):
+    path = resolve_temp_ref(token)
+    if not path:
+        raise HTTPException(status_code=404, detail="Reference expired")
+    ext = path.suffix.lower()
+    media = "image/png" if ext == ".png" else "image/jpeg"
+    return FileResponse(
+        path,
+        media_type=media,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/story-paid", response_class=HTMLResponse)
+async def story_paid_page(status: str = "success"):
+    bot_handle = (STORY_MAX_BOT_USERNAME or "id720401732483_1_bot").lstrip("@")
+    bot_url = f"https://max.ru/{bot_handle}"
+    is_fail = (status or "").strip().lower() == "failed"
+    heading = "Оплата не завершена" if is_fail else "Сказка уже рисуется!"
+    note = (
+        "Платёж не был завершён. Вы можете вернуться в чат бота и попробовать оплату ещё раз."
+        if is_fail
+        else "Оплата прошла успешно. Вернитесь в чат «СоздайСвоюСказку · по фото» — все 10 иллюстраций и 3 формата PDF придут прямо туда через пару минут."
+    )
+    return HTMLResponse(
+        f"""<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{heading} — СоздайСвоюСказку</title>
+<style>body{{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0e0c18;color:#f5f2ff;font-family:system-ui,-apple-system,sans-serif;padding:24px}}
+.card{{max-width:460px;background:#191529;border:1px solid rgba(250,204,21,.28);border-radius:20px;padding:28px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.45)}}
+h1{{margin:0 0 12px;font-size:24px;color:#facc15}}p{{margin:0 0 22px;line-height:1.55;color:#d8d2ea;font-size:15px}}
+a.btn{{display:inline-block;padding:13px 24px;border-radius:12px;background:linear-gradient(135deg,#f59e0b,#facc15);color:#14101f;font-weight:700;text-decoration:none;font-size:15px}}</style></head>
+<body><main class="card"><h1>{heading}</h1><p>{note}</p>
+<a class="btn" href="{bot_url}">Вернуться в чат бота</a></main></body></html>"""
+    )
 
 
 @app.get("/api/admin/me", response_model=AdminMeResponse)

@@ -20,6 +20,7 @@ from backend.services.nudge_schedule import (
     normalize_tz,
     studio_slots,
 )
+from backend.services.max_api import derive_max_webhook_secret
 from backend.settings import MAX_BOT_TOKEN, MAX_WEBHOOK_SECRET, SITE_URL
 
 LEGAL_DOC_VERSION = "2026-09-14"
@@ -171,13 +172,7 @@ BIZ_TONE_LABELS = {
 
 
 def webhook_secret() -> str:
-    if MAX_WEBHOOK_SECRET:
-        return MAX_WEBHOOK_SECRET.strip()
-    token = (MAX_BOT_TOKEN or "").strip()
-    if not token:
-        return ""
-    digest = hmac.new(b"sf-max-wh", token.encode("utf-8"), hashlib.sha256).hexdigest()
-    return digest[:32]
+    return derive_max_webhook_secret(MAX_WEBHOOK_SECRET, MAX_BOT_TOKEN)
 
 
 def _link_secret() -> bytes:

@@ -22,19 +22,32 @@ class KieImageClient:
     def configured(self) -> bool:
         return bool(KIE_API_KEY)
 
-    def create_task(self, prompt: str) -> str:
+    def create_task(
+        self,
+        prompt: str,
+        *,
+        aspect_ratio: str = ASPECT,
+        resolution: str = RESOLUTION,
+        output_format: str = "jpg",
+        image_input: list[str] | None = None,
+        model: str = MODEL,
+    ) -> str:
         if not KIE_API_KEY:
             raise RuntimeError("image key missing")
+        task_input: dict[str, Any] = {
+            "prompt": prompt,
+            "aspect_ratio": aspect_ratio or ASPECT,
+            "resolution": resolution or RESOLUTION,
+            "output_format": output_format or "jpg",
+        }
+        clean_refs = [str(url).strip() for url in (image_input or []) if str(url).strip()]
+        if clean_refs:
+            task_input["image_input"] = clean_refs
         response = requests.post(
             f"{self._base}/api/v1/jobs/createTask",
             json={
-                "model": MODEL,
-                "input": {
-                    "prompt": prompt,
-                    "aspect_ratio": ASPECT,
-                    "resolution": RESOLUTION,
-                    "output_format": "jpg",
-                },
+                "model": model or MODEL,
+                "input": task_input,
             },
             headers={
                 "Authorization": f"Bearer {KIE_API_KEY}",

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
+import mimetypes
 from pathlib import Path
 
 import requests
@@ -45,6 +48,54 @@ def outcome_kind(status: int, data: dict | None) -> str:
     if status == 403 or any(mark in blob for mark in _CLOSED_MARKS):
         return "closed"
     return "fail"
+
+
+def derive_max_webhook_secret(
+    explicit_secret: str,
+    bot_token: str,
+    *,
+    salt: bytes = b"sf-max-wh",
+) -> str:
+    """Единый детерминированный секрет для MAX webhook."""
+    explicit = (explicit_secret or "").strip()
+    if explicit:
+        return explicit
+    token = (bot_token or "").strip()
+    if not token:
+        return ""
+    digest = hmac.new(salt, token.encode("utf-8"), hashlib.sha256).hexdigest()
+    return digest[:32]
+
+
+def extract_message_image_urls(message: dict) -> list[str]:
+    """Достаёт URL картинок (или image-файлов) из incoming message_created."""
+    if not isinstance(message, dict):
+        return []
+    body = message.get("body") if isinstance(message.get("body"), dict) else {}
+    raw_atts = body.get("attachments") or message.get("attachments") or []
+    if not isinstance(raw_atts, list):
+        return []
+    urls: list[str] = []
+    for att in raw_atts:
+        if not isinstance(att, dict):
+            continue
+        kind = str(att.get("type") or "").lower()
+        if kind not in {"image", "file"}:
+            continue
+        payload = att.get("payload") if isinstance(att.get("payload"), dict) else {}
+        url = str(payload.get("url") or att.get("url") or "").strip()
+        if not url.startswith("http"):
+            continue
+        if kind == "file":
+            fname = str(att.get("filename") or payload.get("filename") or "").lower()
+            mime = str(att.get("mime_type") or payload.get("mime_type") or "").lower()
+            if mime and not mime.startswith("image/"):
+                continue
+            if not mime and fname and not fname.endswith((".jpg", ".jpeg", ".png", ".webp", ".heic")):
+                continue
+        if url not in urls:
+            urls.append(url)
+    return urls
 
 
 def _json_dict(resp: requests.Response) -> dict | None:
@@ -169,48 +220,136 @@ class MaxApi:
     def me(self) -> dict | None:
         return self._request("GET", "/me")
 
-    def upload_image(self, path: Path) -> dict | None:
-        if not self.token or not path.is_file():
+    def upload_bytes(
+        self,
+        *,
+        kind: str,
+        filename: str,
+        data: bytes,
+        content_type: str,
+        timeout: int = 60,
+    ) -> dict | None:
+        """Загрузка байтов в MAX (`kind='image'` или `kind='file'`)."""
+        if not self.token or not data:
             return None
-        meta = self._request("POST", "/uploads", params={"type": "image"})
+        meta = self._request("POST", "/uploads", params={"type": kind})
         if not meta:
             return None
         url = str(meta.get("url") or "")
         if not url:
             return None
         try:
-            with path.open("rb") as fh:
-                resp = requests.post(
-                    url,
-                    files={"data": (path.name, fh, "image/jpeg")},
-                    timeout=40,
-                    verify=_tls_verify(),
-                )
+            resp = requests.post(
+                url,
+                files={"data": (filename, data, content_type)},
+                timeout=timeout,
+                verify=_tls_verify(),
+            )
         except requests.RequestException:
-            log.exception("MAX image upload failed")
+            log.exception("MAX %s upload failed", kind)
             return None
         if resp.status_code >= 400:
             log.warning(
-                "MAX image upload -> %s %s",
+                "MAX %s upload -> %s %s",
+                kind,
                 resp.status_code,
                 (resp.text or "")[:200],
             )
             return None
+        parsed = _json_dict(resp) if resp.content else {}
+        if isinstance(parsed, dict):
+            token = parsed.get("token")
+            photos = parsed.get("photos")
+            if token:
+                return {"token": token}
+            if isinstance(photos, dict) and photos:
+                return {"photos": photos}
+            if isinstance(parsed.get("payload"), dict):
+                return parsed["payload"]
+        # MAX иногда возвращает file-токен сразу в meta при /uploads?type=file
+        if meta.get("token"):
+            return {"token": meta["token"]}
+        return None
+
+    def upload_image(self, path: Path) -> dict | None:
+        if not self.token or not path.is_file():
+            return None
+        mime = mimetypes.guess_type(path.name)[0] or "image/jpeg"
         try:
-            data = resp.json()
-        except ValueError:
-            log.warning("MAX image upload: not JSON")
+            raw = path.read_bytes()
+        except OSError:
             return None
-        if not isinstance(data, dict):
+        return self.upload_bytes(
+            kind="image",
+            filename=path.name,
+            data=raw,
+            content_type=mime,
+            timeout=40,
+        )
+
+    def upload_image_bytes(
+        self,
+        filename: str,
+        data: bytes,
+        content_type: str = "image/jpeg",
+    ) -> dict | None:
+        return self.upload_bytes(
+            kind="image",
+            filename=filename,
+            data=data,
+            content_type=content_type,
+            timeout=60,
+        )
+
+    def upload_file_bytes(
+        self,
+        filename: str,
+        data: bytes,
+        content_type: str = "application/pdf",
+    ) -> dict | None:
+        return self.upload_bytes(
+            kind="file",
+            filename=filename,
+            data=data,
+            content_type=content_type,
+            timeout=120,
+        )
+
+    def download_attachment(self, url: str, *, max_bytes: int = 16 * 1024 * 1024) -> bytes | None:
+        """Безопасное скачивание вложения (фото от пользователя) по URL из MAX."""
+        clean = (url or "").strip()
+        if not clean.startswith("http"):
             return None
-        token = data.get("token")
-        photos = data.get("photos")
-        if token:
-            return {"token": token}
-        if isinstance(photos, dict) and photos:
-            return {"photos": photos}
-        if data.get("payload") and isinstance(data["payload"], dict):
-            return data["payload"]
+        for headers in (None, {"Authorization": self.token} if self.token else None):
+            try:
+                resp = requests.get(
+                    clean,
+                    headers=headers,
+                    timeout=35,
+                    stream=True,
+                    verify=_tls_verify(),
+                )
+            except requests.RequestException:
+                continue
+            if resp.status_code in (401, 403) and headers is None and self.token:
+                resp.close()
+                continue
+            if resp.status_code >= 400:
+                resp.close()
+                return None
+            chunks: list[bytes] = []
+            total = 0
+            try:
+                for chunk in resp.iter_content(chunk_size=65536):
+                    if not chunk:
+                        continue
+                    total += len(chunk)
+                    if total > max_bytes:
+                        return None
+                    chunks.append(chunk)
+                return b"".join(chunks)
+            finally:
+                resp.close()
         return None
 
     def get_cover_payload(self) -> dict | None:
@@ -257,6 +396,7 @@ class MaxApi:
         buttons: list[list[dict]] | None = None,
         image_url: str | None = None,
         image_payload: dict | None = None,
+        file_payload: dict | None = None,
         format: str | None = None,
     ) -> dict | None:
         body: dict = {"text": text}
@@ -267,6 +407,8 @@ class MaxApi:
             attachments.append({"type": "image", "payload": image_payload})
         elif image_url:
             attachments.append({"type": "image", "payload": {"url": image_url}})
+        if file_payload:
+            attachments.append({"type": "file", "payload": file_payload})
         if buttons:
             attachments.append(
                 {"type": "inline_keyboard", "payload": {"buttons": buttons}}
@@ -278,6 +420,24 @@ class MaxApi:
             "/messages",
             params={"user_id": int(user_id)},
             json_body=body,
+            timeout=40 if file_payload else 20,
+        )
+
+    def send_file(
+        self,
+        *,
+        user_id: int | str,
+        text: str,
+        file_payload: dict,
+        buttons: list[list[dict]] | None = None,
+        format: str | None = None,
+    ) -> dict | None:
+        return self.send_message(
+            user_id=user_id,
+            text=text,
+            buttons=buttons,
+            file_payload=file_payload,
+            format=format,
         )
 
     def post_outcome(
