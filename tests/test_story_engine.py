@@ -144,6 +144,26 @@ def test_story_writer_llm_and_fallback() -> None:
     assert "NO text" in cover_prompt
     assert "NO text" in page_prompt
 
+    # Второй проход Редактор-сказочник (polish_story)
+    polish_payload = {
+        "moral": "Даже крошечный фонарик согревает сердце друга в метель.",
+        "pages": [
+            {"scene_title": f"Глава {i}*", "text": f"Отточенный сказочный текст главы {i} для {plan.title}."}
+            for i in range(1, 11)
+        ],
+    }
+    llm_ok.complete.return_value = json.dumps(polish_payload, ensure_ascii=False)
+    polished = StoryWriter(llm=llm_ok).polish_story(
+        plan,
+        hero_name="Миша",
+        age_id="4_6",
+        facts="любит мандарины",
+    )
+    assert len(polished.pages) == 10
+    assert polished.moral == polish_payload["moral"]
+    assert polished.pages[0]["scene_title"] == "Глава 1*"
+    assert polished.pages[0]["illustration_prompt"] == plan.pages[0]["illustration_prompt"]
+
 
 def test_story_image_engine_three_tier_fallback_and_cleanup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     init_db()

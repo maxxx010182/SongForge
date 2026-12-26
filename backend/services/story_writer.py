@@ -20,6 +20,47 @@ from backend.services.story_catalog import (
 _FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
 
 
+_AGE_CRAFT_RULES: dict[str, str] = {
+    "1_3": (
+        "Малыши 1–3 года: мягкая колыбельная ритмика, тёплые повторы, нежные звукоподражания "
+        "(«тук-тук», «хрусть-хрусть», «кап-кап»), простые ясные образы, 1 короткое действие на страницу, никакого страха."
+    ),
+    "4_6": (
+        "Дошкольники 4–6 лет: сказочная образность в духе лучших книг перед сном, милый спутник со смешной повадкой, "
+        "живые короткие реплики, доброе удивление и уютное чувство безопасности."
+    ),
+    "7_9": (
+        "Дети 7–9 лет: захватывающее приключение с тайной, загадкой, испытанием смекалки и характера, "
+        "яркими описаниями мира и искренней дружбой."
+    ),
+    "10_12": (
+        "Школьники 10–12 лет: настоящая сказочная повесть — яркие метафоры, живой диалог, трудный нравственный выбор "
+        "без подсказок со стороны взрослых и достойная победа через смелость и смекалку."
+    ),
+    "13_15": (
+        "Подростки 13–15 лет: атмосферное художественное фэнтези или магический реализм, эмоциональная глубина, "
+        "уважительный тон без инфантильности и сильный внутренний выбор."
+    ),
+    "adult": (
+        "Взрослый подарок: тёплая, поэтичная и чуть ироничная сказка-притча в духе Экзюпери — про близкого человека, "
+        "светлую память, тепло сердца и умение замечать чудо."
+    ),
+}
+
+_BEAT_BLUEPRINT = (
+    "1. Уютный мир и крючок: покажи героя через личную деталь/увлечение и первый огонёк чуда.",
+    "2. Порог сказки: вход в волшебный мир через запахи, звуки и яркие краски.",
+    "3. Верный спутник: встреча с обаятельным другом (со своим характером и забавной чертой).",
+    "4. Тайна и цель: появляется важное доброе дело или загадка, ради которой стоит идти дальше.",
+    "5. Первая попытка и живой диалог: лёгкое препятствие и тёплое общение героев.",
+    "6. Ожидание и тупик: старый путь не работает — кажется, что чудо ускользает.",
+    "7. Выбор сердца: моральная дилемма! Герой осознанно выбирает доброту/честность/заботу/смелость (опираясь на деталь из анкеты).",
+    "8. Кульминация: именно добрый поступок с 7-й страницы пробуждает главное волшебство.",
+    "9. Радость и тихий инсайт: благодарность друзей и живое осознание важной правды без скучной нотации.",
+    "10. Уютный финал: возвращение домой, тёплое послевкусие чуда и ощущение защищённости.",
+)
+
+
 @dataclass
 class StoryPlan:
     title: str
@@ -114,46 +155,57 @@ class StoryWriter:
         theme = get_theme(theme_id)
         plot = get_plot(theme_id, plot_id)
         style = get_style(style_id)
+        age_craft = _AGE_CRAFT_RULES.get(age.id, age.tone)
+        beats_text = "\n".join(_BEAT_BLUEPRINT)
 
         system = (
-            "Ты — талантливый детский писатель и арт-директор иллюстрированных книг. "
-            "Пиши тёплые, добрые, грамотные сказки на русском языке без единой опечатки, без жестокости и страшилок. "
+            "Ты — выдающийся детский писатель-сказочник и художественный редактор иллюстрированных книг "
+            "(на уровне лучших книг Андерсена, Туве Янссон и Джулии Дональдсон). "
+            "Твой стиль — живой, образный, тёплый, музыкальный и безупречно грамотный по-русски. "
+            "Категорически избегай казённых штампов («не растерялся», «вскоре они обнаружили», «мораль сей истории»), "
+            "не читай нотации — показывай доброту, смелость или честность через живой выбор героя на страницах 7–8. "
             "Отвечай СТРОГО одним JSON-объектом без markdown-обёртки и пояснений."
         )
         user_msg = (
             f"Имя главного героя: {clean_name}\n"
-            f"Возрастная группа: {age.label} ({age.tone})\n"
-            f"Объём каждой страницы: {age.words_per_page}\n"
-            f"Тема: {theme.label} ({theme.world_hint})\n"
-            f"Сюжет: {plot.title} — {plot.summary}\n"
-            f"Мораль: {plot.moral}\n"
+            f"Возрастная специфика ({age.label}): {age_craft}\n"
+            f"Объём каждой страницы: {age.words_per_page} (соблюдай ритм, не пиши сухие односложные подписи)\n"
+            f"Мир и тема: {theme.label} ({theme.world_hint})\n"
+            f"Сюжетная завязка: {plot.title} — {plot.summary}\n"
+            f"Смысловой ориентир (вывод): {plot.moral}\n"
             f"Стиль иллюстраций: {style.label}\n"
-            f"Детали/увлечения от родителей: {clean_facts or 'не указаны'}\n"
-            f"Своя идея (если есть): {clean_custom or 'нет'}\n"
-            f"Желаемое название (если уже на обложке): {seed_title or 'придумай короткое яркое название (2–5 слов) с именем героя'}\n\n"
+            f"Личные детали героя от родителей (вплети органично в 1-й и 7–8-й главах как волшебный ключ): "
+            f"{clean_facts or 'не указаны — придумай тёплую бытовую деталь (шарф, фонарик, карманный талисман)'}\n"
+            f"Особая идея: {clean_custom or 'нет'}\n"
+            f"Название книги: {seed_title or 'придумай поэтичное сказочное название (2–5 слов) с именем героя'}\n\n"
+            f"ОБЯЗАТЕЛЬНАЯ ДРАМАТУРГИЯ ПО 10 РАЗВОРОТАМ:\n{beats_text}\n\n"
+            "ХУДОЖЕСТВЕННЫЕ ПРАВИЛА:\n"
+            "• Придумай колоритного верного спутника и сохраняй его внешность на страницах 3–9 (впиши в hero_visual и сцены).\n"
+            "• Напиши 2–3 живые короткие реплики героев — сказку будут читать вслух перед сном.\n"
+            "• Текст страницы и illustration_prompt дополняют друг друга (не пересказывают одно и то же сухо).\n\n"
             "Сформируй JSON:\n"
             "{\n"
-            '  "title": "Короткое название книги (2-5 слов, с именем героя)",\n'
-            '  "moral": "1 тёплое предложение морали на русском",\n'
-            '  "hero_visual": "Brief English visual description of hero consistent cozy outfit & friendly vibe (15-25 words)",\n'
-            '  "cover_scene_prompt": "Brief English visual scene for book cover (20-35 words, no text)",\n'
+            '  "title": "Поэтичное название (2-5 слов, с именем героя)",\n'
+            '  "moral": "1 глубокая, тёплая, не банальная фраза-вывод о добре/дружбе/смелости на русском",\n'
+            '  "hero_visual": "Brief English visual anchor: hero cozy outfit, colors + cute loyal companion appearance (20-35 words)",\n'
+            '  "cover_scene_prompt": "Brief English visual scene for book cover with hero and companion (25-40 words, NO text)",\n'
             '  "pages": [\n'
             "    {\n"
-            '      "scene_title": "Короткий заголовок главы на русском (2-4 слова)",\n'
-            '      "text": "Текст страницы на русском строго в нужном объёме слов, обязательно упоминай имя героя по ходу истории, добрый финал на 10 странице",\n'
-            '      "illustration_prompt": "Detailed English scene prompt describing action, setting, secondary cute characters, warm lighting (25-45 words, NO text)"\n'
+            '      "scene_title": "Короткий красивый заголовок главы на русском (2-4 слова)",\n'
+            '      "text": "Литературный текст страницы на русском с именем героя, сенсорными деталями и живым ритмом",\n'
+            '      "illustration_prompt": "Rich English children-book scene prompt matching this beat (30-50 words, warm lighting, NO text)"\n'
             "    }\n"
             "  ]\n"
             "}\n"
-            f"Массив pages обязан содержать РОВНО {STORY_PAGES_COUNT} последовательных сцен от завязки до счастливого финала."
+            f"Массив pages обязан содержать РОВНО {STORY_PAGES_COUNT} последовательных сцен."
         )
 
         try:
             raw = self._client().complete(
                 system,
                 user_msg,
-                max_tokens=3200,
-                temperature=0.75,
+                max_tokens=3600,
+                temperature=0.78,
             )
             parsed = _parse_story_json(raw)
             if parsed and len(parsed.get("pages") or []) >= STORY_PAGES_COUNT:
@@ -168,6 +220,72 @@ class StoryWriter:
             facts=clean_facts,
             seed_title=seed_title,
         )
+
+    def polish_story(
+        self,
+        plan: StoryPlan,
+        *,
+        hero_name: str,
+        age_id: str,
+        facts: str = "",
+    ) -> StoryPlan:
+        """Второй проход «Редактор-сказочник» перед печатью: усиливает язык, эмоции и мораль."""
+        age = get_age(age_id)
+        age_craft = _AGE_CRAFT_RULES.get(age.id, age.tone)
+        system = (
+            "Ты — главный литературный редактор лучшего детского издательства. "
+            "Тебе передан черновик 10-страничной сказки. Не меняя общий сюжет и количество страниц (ровно 10), "
+            "отшлифуй каждый разворот: сделай речь певучей и живой, убери повторы и шаблонные фразы, "
+            "углуби эмоциональный выбор героя на страницах 7–8 и сделай финал по-настоящему тёплым. "
+            "Проверь орфографию и падежи имени героя. Отвечай СТРОГО одним JSON-объектом."
+        )
+        draft_payload = {
+            "title": plan.title,
+            "moral": plan.moral,
+            "pages": [
+                {"scene_title": p.get("scene_title", ""), "text": p.get("text", "")}
+                for p in plan.pages[:STORY_PAGES_COUNT]
+            ],
+        }
+        user_msg = (
+            f"Герой: {hero_name}. Возраст: {age.label} ({age_craft}). Объём страницы: {age.words_per_page}.\n"
+            f"Детали от родителей: {facts or 'нет'}.\n\n"
+            f"Черновик JSON:\n{json.dumps(draft_payload, ensure_ascii=False)}\n\n"
+            "Верни улучшенный JSON того же формата: {\"moral\": \"...\", \"pages\": [{\"scene_title\": \"...\", \"text\": \"...\"}]} (ровно 10 страниц)."
+        )
+        try:
+            raw = self._client().complete(
+                system,
+                user_msg,
+                max_tokens=2800,
+                temperature=0.65,
+            )
+            parsed = _parse_story_json(raw)
+            new_pages = parsed.get("pages") if isinstance(parsed, dict) else None
+            if isinstance(new_pages, list) and len(new_pages) >= STORY_PAGES_COUNT:
+                merged: list[dict[str, str]] = []
+                for idx, orig in enumerate(plan.pages[:STORY_PAGES_COUNT]):
+                    edited = new_pages[idx] if isinstance(new_pages[idx], dict) else {}
+                    s_title = str(edited.get("scene_title") or orig.get("scene_title") or f"Глава {idx + 1}").strip()[:60]
+                    body = str(edited.get("text") or orig.get("text") or "").strip()
+                    merged.append(
+                        {
+                            "scene_title": s_title,
+                            "text": body,
+                            "illustration_prompt": orig.get("illustration_prompt", ""),
+                        }
+                    )
+                moral = str(parsed.get("moral") or plan.moral).strip()[:180]
+                return StoryPlan(
+                    title=plan.title,
+                    moral=moral or plan.moral,
+                    hero_visual=plan.hero_visual,
+                    cover_scene_prompt=plan.cover_scene_prompt,
+                    pages=merged,
+                )
+        except Exception as exc:
+            log.info("story_writer polish skipped cleanly: %s", exc)
+        return plan
 
 
 def _parse_story_json(raw: str) -> dict | None:

@@ -35,6 +35,7 @@ from backend.services.story_pdf_builder import (
     stamp_cover_title,
 )
 from backend.services.story_writer import (
+    StoryPlan,
     StoryWriter,
     build_cover_prompt,
     build_page_illustration_prompt,
@@ -670,6 +671,37 @@ class StoryService:
             )
             raw_pages = plan.pages
             story_data["pages"] = raw_pages
+
+        # Второй литературный проход («Редактор-сказочник») перед финальной генерацией иллюстраций
+        if not story_data.get("polished") and hasattr(self._writer, "polish_story"):
+            plan_to_polish = StoryPlan(
+                title=book["title"],
+                moral=book["moral"],
+                hero_visual=str(book.get("hero_visual") or story_data.get("hero_visual") or ""),
+                cover_scene_prompt=str(story_data.get("cover_scene_prompt") or ""),
+                pages=raw_pages,
+            )
+            polished = self._writer.polish_story(
+                plan_to_polish,
+                hero_name=book["hero_name"],
+                age_id=book["age_id"],
+                facts=book["facts"],
+            )
+            raw_pages = polished.pages
+            story_data["pages"] = raw_pages
+            story_data["moral"] = polished.moral
+            story_data["polished"] = True
+            with get_connection() as conn:
+                conn.execute(
+                    "UPDATE story_books SET moral = ?, story_json = ?, updated_at = ? WHERE id = ?",
+                    (
+                        polished.moral,
+                        json.dumps(story_data, ensure_ascii=False),
+                        utc_now(),
+                        book_id,
+                    ),
+                )
+            book["moral"] = polished.moral
 
         existing_pages = _load_json(book.get("pages_json") or "[]", [])
         done_by_idx: dict[int, dict] = {}
