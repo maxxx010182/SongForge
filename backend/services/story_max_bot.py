@@ -37,6 +37,7 @@ from backend.services.story_service import (
     STAGE_COVER_READY,
     STAGE_CUSTOM_IDEA,
     STAGE_FACTS,
+    STAGE_GENDER,
     STAGE_IDLE,
     STAGE_NAME,
     STAGE_PHOTO,
@@ -373,7 +374,7 @@ class StoryMaxBot:
         site = (SITE_URL or "https://sozdaipesnu.ru").rstrip("/")
         text = (
             "💬 Как создаётся книга:\n"
-            "1. Вы выбираете имя, возраст (6 групп), один из 10 стилей и любой из 56 сюжетов в 14 мирах (или пишете свою идею).\n"
+            "1. Вы выбираете имя, пол и возраст героя (6 групп), один из 10 стилей и любой из 56 сюжетов в 14 мирах (или пишете свою идею).\n"
             "2. Присылаете 1 крупное фото — нейросеть сохраняет узнаваемое лицо и бесплатно рисует обложку.\n"
             "3. Умный сказочник пишет цельную историю с доброй моралью, а нейросеть рисует 10 иллюстраций с героем — получается готовая книга на 12 страниц (обложка, титул и 10 разворотов). После готовности вы выбираете нужный формат PDF для печати (книга A4, альбом A4 или квадрат 21×21 см).\n\n"
             "🔒 Обработка фото:\n"
@@ -402,6 +403,18 @@ class StoryMaxBot:
             [[_cb_btn("❌ Отмена", "menu")]],
         )
 
+    def _ask_gender(self, contact: dict) -> None:
+        contact = self.story.update_contact(contact["id"], stage=STAGE_GENDER)
+        self._send(
+            contact,
+            "🧒 Кто главный герой сказки?\n\n"
+            "Это нужно, чтобы все глаголы, обращения и окончания в книге были без ошибок.",
+            [
+                [_cb_btn("👧 Девочка", "gender:girl"), _cb_btn("👦 Мальчик", "gender:boy")],
+                [_cb_btn("↩ Назад", "back:name"), _cb_btn("❌ Отмена", "menu")],
+            ],
+        )
+
     def _ask_age(self, contact: dict) -> None:
         contact = self.story.update_contact(contact["id"], stage=STAGE_AGE)
         rows: list[list[dict]] = []
@@ -413,7 +426,7 @@ class StoryMaxBot:
                 pair = []
         if pair:
             rows.append(pair)
-        rows.append([_cb_btn("↩ Назад", "back:name"), _cb_btn("❌ Отмена", "menu")])
+        rows.append([_cb_btn("↩ Назад", "back:gender"), _cb_btn("❌ Отмена", "menu")])
         self._send(
             contact,
             "🎂 Сколько лет герою?\n\nОт возраста зависят сложность слов и атмосфера сказки.",
@@ -480,8 +493,8 @@ class StoryMaxBot:
         self._send(
             contact,
             "✨ Детали о герое (по желанию)\n\n"
-            "Напишите, что ребёнок любит: игрушку, питомца, цвет, увлечение — вплетём в сказку.\n"
-            "Например: любит котёнка Пушка и синий самокат.",
+            "Напишите через запятую любимую игрушку, питомца, цвет или увлечение — вплетём в сказку.\n"
+            "Например: рыжая кошка Буся и хаски Буран, любит рисовать звёзды.",
             [
                 [_cb_btn("⏭ Пропустить", "facts:skip")],
                 [_cb_btn("↩ Назад", f"back:{back_target}"), _cb_btn("❌ Отмена", "menu")],
@@ -553,6 +566,8 @@ class StoryMaxBot:
         draft = self.story.get_draft(contact)
         if prev_stage == STAGE_NAME:
             self._ask_name(contact)
+        elif prev_stage == STAGE_GENDER:
+            self._ask_gender(contact)
         elif prev_stage == STAGE_AGE:
             self._ask_age(contact)
         elif prev_stage == STAGE_STYLE:
@@ -614,6 +629,12 @@ class StoryMaxBot:
         if payload.startswith("back:"):
             target = payload.split(":", 1)[1]
             self._go_back(contact, target)
+            return
+        if payload.startswith("gender:"):
+            raw_g = payload.split(":", 1)[1].strip().lower()
+            gender = "girl" if raw_g in {"girl", "female", "f", "ж"} else "boy"
+            contact = self.story.update_contact(contact["id"], draft_patch={"gender": gender})
+            self._ask_age(contact)
             return
         if payload.startswith("age:"):
             age_id = payload.split(":", 1)[1]
@@ -702,6 +723,8 @@ class StoryMaxBot:
             self._send_menu(contact)
         elif target == "name":
             self._ask_name(contact)
+        elif target == "gender":
+            self._ask_gender(contact)
         elif target == "age":
             self._ask_age(contact)
         elif target == "style":
@@ -775,7 +798,7 @@ class StoryMaxBot:
                 self._send(contact, str(exc))
                 return
             contact = self.story.update_contact(contact["id"], draft_patch={"hero_name": clean})
-            self._ask_age(contact)
+            self._ask_gender(contact)
             return
 
         if stage == STAGE_CUSTOM_IDEA:

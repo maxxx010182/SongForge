@@ -40,6 +40,16 @@ KIE_RESPONSES_FIRST = os.getenv("KIE_RESPONSES_FIRST", "false").lower() in {
 }
 KIE_MODELS = _csv_env("KIE_MODELS", "gemini-3-pro,gemini-3.1-pro,gpt-5-2")
 
+# Отдельный креативный канал для книг-сказок (Claude на Kie или OpenRouter, затем MODEL_PRO)
+STORY_CREATIVE_CLAUDE_MODELS = _csv_env(
+    "STORY_CREATIVE_CLAUDE_MODELS", "claude-sonnet-5-5,claude-fable-5"
+)
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
+OPENROUTER_STORY_MODELS = _csv_env(
+    "OPENROUTER_STORY_MODELS",
+    "anthropic/claude-sonnet-4.6,deepseek/deepseek-chat-v3-0324",
+)
+
 # Запасные ключи. Пустой ключ = провайдер выключен, сайт остаётся на Kie.
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 # Прямой Gemini — запас того же класса, что Kie Pro. Flash сюда не ставим.

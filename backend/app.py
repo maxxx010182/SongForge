@@ -199,7 +199,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.232", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.233", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -1456,6 +1456,14 @@ async def download_story_pdf(book_id: str, format_id: str, sig: str = ""):
         filename=filename,
         headers={"Cache-Control": "private, no-store"},
     )
+
+
+@app.get("/api/story-song-preset/{story_id}")
+async def get_story_song_preset(story_id: str):
+    preset = story_max_bot.story.get_public_song_preset(story_id)
+    if not preset:
+        raise HTTPException(status_code=404, detail="Story preset not found")
+    return preset
 
 
 @app.get("/story-paid", response_class=HTMLResponse)

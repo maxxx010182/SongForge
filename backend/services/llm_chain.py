@@ -39,6 +39,9 @@ from backend.settings import (
     KIE_MODELS,
     KIE_RESPONSES_FIRST,
     KIE_RESPONSES_MODELS,
+    OPENROUTER_API_KEY,
+    OPENROUTER_STORY_MODELS,
+    STORY_CREATIVE_CLAUDE_MODELS,
     XAI_API_KEY,
     XAI_MODELS,
 )
@@ -135,7 +138,29 @@ class LlmChain:
     _responses: KieResponsesClient = field(default_factory=KieResponsesClient)
     _claude: KieClaudeClient = field(default_factory=KieClaudeClient)
     _apipass: OpenaiChatClient | None = None
+    _openrouter: OpenaiChatClient | None = None
     _steps_backup: list[_Step] = field(default_factory=list)
+
+    def complete_creative(
+        self,
+        system_prompt: str,
+        user_text: str,
+        *,
+        max_tokens: int = 4400,
+        temperature: float = 0.82,
+    ) -> str:
+        """Творческая ветка для сказок: OpenRouter / Claude на Kie, затем полная PRO-цепочка."""
+        steps = self._creative_steps()
+        if not steps:
+            raise LlmUnavailable(USER_LYRICS_FAIL_MESSAGE)
+        return self._run_steps(
+            steps,
+            system_prompt,
+            user_text,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            pro=True,
+        )
 
     def complete(
         self,
@@ -150,13 +175,34 @@ class LlmChain:
         steps = self._ordered_steps(model, reserve=reserve)
         if not steps:
             raise LlmUnavailable(USER_LYRICS_FAIL_MESSAGE)
+        pro = self._is_pro(model)
+        return self._run_steps(
+            steps,
+            system_prompt,
+            user_text,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            pro=pro,
+            reserve=reserve,
+        )
+
+    def _run_steps(
+        self,
+        steps: list[_Step],
+        system_prompt: str,
+        user_text: str,
+        *,
+        max_tokens: int,
+        temperature: float,
+        pro: bool,
+        reserve: bool = False,
+    ) -> str:
         live = [step for step in steps if not _is_dead(step.provider, step.model)]
         if not live:
             first = steps[0]
             record_all_failed(provider=first.provider, model=first.model, reason="gone")
             raise LlmUnavailable(USER_LYRICS_FAIL_MESSAGE)
         errors: list[tuple[_Step, str]] = []
-        pro = self._is_pro(model)
         for index, step in enumerate(live):
             if pro and index == 0:
                 timeout = _SONG_TIMEOUT
@@ -207,6 +253,42 @@ class LlmChain:
         last = errors[-1]
         record_all_failed(provider=last[0].provider, model=last[0].model, reason=last[1])
         raise LlmUnavailable(USER_LYRICS_FAIL_MESSAGE)
+
+    def _creative_steps(self) -> list[_Step]:
+        steps: list[_Step] = []
+        seen: set[tuple[str, str]] = set()
+        if OPENROUTER_API_KEY:
+            or_client = self._openrouter_client()
+            for model in OPENROUTER_STORY_MODELS:
+                key = ("OpenRouter", model)
+                if model and key not in seen:
+                    seen.add(key)
+                    steps.append(_Step(provider="OpenRouter", model=model, kind="openai", client=or_client))
+        if KIE_API_KEY:
+            for model in STORY_CREATIVE_CLAUDE_MODELS:
+                key = ("Kie", model)
+                if model and key not in seen:
+                    seen.add(key)
+                    steps.append(_Step(provider="Kie", model=model, kind="claude", client=self._claude))
+        for step in self._ordered_steps(self.MODEL_PRO):
+            key = (step.provider, step.model)
+            if key not in seen:
+                seen.add(key)
+                steps.append(step)
+        return steps
+
+    def _openrouter_client(self) -> OpenaiChatClient:
+        if self._openrouter is None:
+            self._openrouter = OpenaiChatClient(
+                name="OpenRouter",
+                base_url="https://openrouter.ai/api/v1",
+                api_key=OPENROUTER_API_KEY,
+                extra_headers={
+                    "HTTP-Referer": "https://sozdaipesnu.ru",
+                    "X-Title": "SongForge Storybook",
+                },
+            )
+        return self._openrouter
 
     def _is_pro(self, requested_model: str) -> bool:
         return (requested_model or "").strip() in {

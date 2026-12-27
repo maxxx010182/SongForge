@@ -41,6 +41,7 @@ from backend.services.story_writer import (
     StoryWriter,
     build_cover_prompt,
     build_page_illustration_prompt,
+    fallback_song_brief,
 )
 from backend.settings import DATA_DIR, SITE_URL, STORY_MAX_BOT_TOKEN
 
@@ -63,6 +64,7 @@ def verify_story_pdf_sig(book_id: str, format_id: str, sig: str) -> bool:
 
 STAGE_IDLE = "idle"
 STAGE_NAME = "name"
+STAGE_GENDER = "gender"
 STAGE_AGE = "age"
 STAGE_STYLE = "style"
 STAGE_THEME = "theme"
@@ -329,6 +331,7 @@ class StoryService:
         clean_photo = normalize_uploaded_photo(photo_bytes)
         draft = self.get_draft(contact)
         hero_name = str(draft.get("hero_name") or "").strip() or "Малыш"
+        gender = str(draft.get("gender") or "").strip()
         age_id = str(draft.get("age_id") or "4_6")
         style_id = str(draft.get("style_id") or "pixar_3d")
         theme_id = str(draft.get("theme_id") or "new_year")
@@ -349,6 +352,7 @@ class StoryService:
             theme_id=theme_id,
             plot_id=plot_id,
             style_id=style_id,
+            gender=gender,
             facts=facts,
             custom_idea=custom_idea,
         )
@@ -389,6 +393,7 @@ class StoryService:
         story_payload = {
             "title": plan.title,
             "moral": plan.moral,
+            "gender": gender,
             "hero_visual": plan.hero_visual,
             "cover_scene_prompt": plan.cover_scene_prompt,
             "pages": plan.pages,
@@ -699,6 +704,7 @@ class StoryService:
         book_id = book["id"]
         bdir = _story_dir(book_id)
         story_data = _load_json(book.get("story_json") or "{}", {})
+        gender = str(story_data.get("gender") or "").strip()
         raw_pages = list(story_data.get("pages") or [])
         if len(raw_pages) < STORY_PAGES_COUNT:
             plan = self._writer.draft_story(
@@ -707,6 +713,7 @@ class StoryService:
                 theme_id=book["theme_id"],
                 plot_id=book["plot_id"],
                 style_id=book["style_id"],
+                gender=gender,
                 facts=book["facts"],
                 custom_idea=str(story_data.get("custom_idea") or ""),
                 seed_title=book["title"],
@@ -714,7 +721,7 @@ class StoryService:
             raw_pages = plan.pages
             story_data["pages"] = raw_pages
 
-        # Второй литературный проход («Редактор-сказочник») перед финальной генерацией иллюстраций
+        # Второй литературный проход («Редактор-сказочник») перед проверкой критиком
         if not story_data.get("polished") and hasattr(self._writer, "polish_story"):
             plan_to_polish = StoryPlan(
                 title=book["title"],
@@ -727,6 +734,7 @@ class StoryService:
                 plan_to_polish,
                 hero_name=book["hero_name"],
                 age_id=book["age_id"],
+                gender=gender,
                 facts=book["facts"],
             )
             raw_pages = polished.pages
@@ -745,6 +753,76 @@ class StoryService:
                 )
             book["moral"] = polished.moral
 
+        # Агент-критик: проверяет род, грамматику, объём страниц, связность сюжета и мораль
+        if not story_data.get("critic_checked") and hasattr(self._writer, "critique_and_fix_story"):
+            plan_to_check = StoryPlan(
+                title=book["title"],
+                moral=book["moral"],
+                hero_visual=str(book.get("hero_visual") or story_data.get("hero_visual") or ""),
+                cover_scene_prompt=str(story_data.get("cover_scene_prompt") or ""),
+                pages=raw_pages,
+            )
+            checked = self._writer.critique_and_fix_story(
+                plan_to_check,
+                hero_name=book["hero_name"],
+                age_id=book["age_id"],
+                theme_id=book["theme_id"],
+                gender=gender,
+                facts=book["facts"],
+            )
+            raw_pages = checked.pages
+            story_data["pages"] = raw_pages
+            story_data["moral"] = checked.moral
+            story_data["title"] = checked.title
+            story_data["critic_checked"] = True
+            with get_connection() as conn:
+                conn.execute(
+                    "UPDATE story_books SET title = ?, moral = ?, story_json = ?, updated_at = ? WHERE id = ?",
+                    (
+                        checked.title,
+                        checked.moral,
+                        json.dumps(story_data, ensure_ascii=False),
+                        utc_now(),
+                        book_id,
+                    ),
+                )
+            book["title"] = checked.title
+            book["moral"] = checked.moral
+
+        # Готовый бриф песни/колыбельной для перехода по QR-коду в студию на сайте
+        if not story_data.get("song_prompt"):
+            plan_for_song = StoryPlan(
+                title=book["title"],
+                moral=book["moral"],
+                hero_visual=str(book.get("hero_visual") or story_data.get("hero_visual") or ""),
+                cover_scene_prompt=str(story_data.get("cover_scene_prompt") or ""),
+                pages=raw_pages,
+            )
+            if hasattr(self._writer, "build_song_brief"):
+                song_prompt = self._writer.build_song_brief(
+                    plan_for_song,
+                    hero_name=book["hero_name"],
+                    age_id=book["age_id"],
+                    theme_id=book["theme_id"],
+                    gender=gender,
+                    facts=book["facts"],
+                )
+            else:
+                song_prompt = fallback_song_brief(
+                    title=book["title"],
+                    hero_name=book["hero_name"],
+                    gender=gender,
+                    age_id=book["age_id"],
+                    moral=book["moral"],
+                    facts=book["facts"],
+                )
+            story_data["song_prompt"] = song_prompt
+            with get_connection() as conn:
+                conn.execute(
+                    "UPDATE story_books SET story_json = ?, updated_at = ? WHERE id = ?",
+                    (json.dumps(story_data, ensure_ascii=False), utc_now(), book_id),
+                )
+
         # Отдельный агент-иллюстратор строит 10 разных локаций/ракурсов с общим cast_lock персонажей
         if not story_data.get("directed") and hasattr(self._writer, "direct_illustrations"):
             plan_to_direct = StoryPlan(
@@ -760,6 +838,7 @@ class StoryService:
                 age_id=book["age_id"],
                 theme_id=book["theme_id"],
                 style_id=book["style_id"],
+                gender=gender,
                 facts=book["facts"],
             )
             raw_pages = directed.pages
@@ -900,8 +979,10 @@ class StoryService:
             raise ValueError("Материалы книги не найдены")
 
         base = (SITE_URL or "https://sozdaipesnu.ru").rstrip("/")
-        qr_url = f"{base}/?utm_source=story_pdf&utm_medium=qr&utm_campaign=book&story_id={book_id}"
+        qr_url = f"{base}/?story_id={book_id}&utm_source=story_pdf&utm_medium=qr&utm_campaign=book"
         out_path = _story_dir(book_id) / f"book_{fmt.id}.pdf"
+        clean_cover = _story_dir(book_id) / "cover_clean.jpg"
+        story_data = _load_json(book.get("story_json") or "{}", {})
         build_book_pdf(
             output_path=out_path,
             format_id=fmt.id,
@@ -909,6 +990,8 @@ class StoryService:
             hero_name=book["hero_name"],
             moral=book["moral"],
             cover_path=cover_path,
+            cover_clean_path=clean_cover if clean_cover.is_file() else None,
+            gender=str(story_data.get("gender") or ""),
             pages=pages,
             qr_url=qr_url,
         )
@@ -919,6 +1002,30 @@ class StoryService:
                 (json.dumps(pdf_map, ensure_ascii=False), utc_now(), book_id),
             )
         return out_path, filename
+
+    def get_public_song_preset(self, book_id: str) -> dict | None:
+        """Безопасный публичный пресет для автозаполнения студии на сайте при сканировании QR."""
+        book = self.get_book(book_id)
+        if not book or str(book.get("status") or "") != "done":
+            return None
+        story_data = _load_json(book.get("story_json") or "{}", {})
+        song_prompt = str(story_data.get("song_prompt") or "").strip()
+        if not song_prompt:
+            song_prompt = fallback_song_brief(
+                title=book["title"],
+                hero_name=book["hero_name"],
+                gender=str(story_data.get("gender") or ""),
+                age_id=book["age_id"],
+                moral=book["moral"],
+                facts=book["facts"],
+            )
+        return {
+            "ok": True,
+            "book_id": book["id"],
+            "title": book["title"],
+            "hero_name": book["hero_name"],
+            "song_prompt": song_prompt,
+        }
 
     def build_format_guide(self) -> bytes:
         return render_format_guide_image()

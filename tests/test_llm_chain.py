@@ -385,3 +385,25 @@ def test_lyrics_do_not_fall_back_to_canned_song():
         assert "Держи меня" not in str(exc)
         assert "Ночь ложится" not in str(exc)
         assert "Попытка не списана" in str(exc)
+
+
+def test_creative_chain_prefers_claude_then_falls_back_to_pro(monkeypatch, tmp_path):
+    kie = _Kie(fail=False)
+    spare = _Spare()
+    claude = _Claude(fail=False, text="Тёплая сказка от Claude")
+    chain = _chain(monkeypatch, tmp_path, kie, spare, claude)
+    monkeypatch.setattr(llm_chain, "OPENROUTER_API_KEY", "")
+    monkeypatch.setattr(llm_chain, "STORY_CREATIVE_CLAUDE_MODELS", ["claude-sonnet-5-5", "claude-fable-5"])
+
+    out = chain.complete_creative("sys", "сказка про Аришу", max_tokens=4400)
+    assert out == "Тёплая сказка от Claude"
+    assert claude.calls == ["claude-sonnet-5-5"]
+    assert claude.timeouts == [120]
+    assert kie.calls == []
+
+    # Если Claude на Kie недоступен -> плавный переход в полную PRO-цепочку (не 20 сек LITE!)
+    claude_fail = _Claude(fail=True)
+    chain2 = _chain(monkeypatch, tmp_path, kie, spare, claude_fail)
+    out2 = chain2.complete_creative("sys", "сказка про Аришу", max_tokens=4400)
+    assert out2.startswith("Текст от Kie")
+    assert kie.calls == ["gpt-5-2"]

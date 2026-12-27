@@ -134,6 +134,7 @@ class FakeWriter:
         theme_id: str,
         plot_id: str,
         style_id: str,
+        gender: str = "",
         facts: str = "",
         custom_idea: str = "",
         seed_title: str = "",
@@ -226,6 +227,9 @@ def test_full_storybook_funnel_rerolls_nudges_payment_and_pdf(tmp_path: Path, mo
         assert "Как зовут героя?" in api.sent[-1]["text"]
 
         bot.handle_update(_text_upd(uid, "Ариша"))
+        assert "Кто главный герой" in api.sent[-1]["text"]
+
+        bot.handle_update(_cb_upd(uid, "gender:girl"))
         assert "Сколько лет герою?" in api.sent[-1]["text"]
 
         bot.handle_update(_cb_upd(uid, "age:4_6"))
@@ -489,6 +493,7 @@ def test_bot_support_roundtrip_and_clay_style_and_consents(monkeypatch):
     try:
         bot.handle_update(_cb_upd(uid, "new_story"))
         bot.handle_update(_text_upd(uid, "Миша"))
+        bot.handle_update(_cb_upd(uid, "gender:boy"))
         bot.handle_update(_cb_upd(uid, "support:ask"))
         assert "поддержка" in api.sent[-1]["text"].lower()
         bot.handle_update(_text_upd(uid, "Какой формат выбрать для печати?"))
@@ -725,3 +730,191 @@ def test_v232_illustrator_pdf_retry_styles_and_admin_test(
         settings.ADMIN_MAX_USER_ID = prev_owner
         _cleanup_story_uid(uid)
         _cleanup_story_uid(other_uid)
+
+
+def test_v233_gender_critic_creative_pdf_no_crop_and_qr_preset(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.services.story_catalog import get_age, get_plot
+    from backend.services.story_pdf_builder import stamp_cover_title
+    from backend.services.story_writer import (
+        StoryPlan,
+        StoryWriter,
+        _clean_facts_phrase,
+        _fallback_story_plan,
+        _join_hero_title,
+    )
+
+    init_db()
+    limiter.reset()
+    monkeypatch.setattr(ss_mod, "STORY_STORAGE_DIR", tmp_path / "storybooks")
+
+    # 1. Очистка «Есть кошка...» + грамматика заголовка + объём возрастов
+    assert _clean_facts_phrase("Есть кошка Буся и Хаски Буран") == "кошка Буся и Хаски Буран"
+    assert _join_hero_title("Ариша", "Как игрушки искали сон") == "Ариша: Как игрушки искали сон"
+    assert get_age("4_6").min_words >= 60
+
+    # 2. Fallback сказка строго учитывает пол (женский род без «выглянул») и достаточную длину сцен
+    fb = _fallback_story_plan(
+        hero_name="Ариша",
+        gender="girl",
+        theme_world="уютная детская",
+        plot=get_plot("toys", "ty_lullaby"),
+        facts="Есть кошка Буся и Хаски Буран",
+        seed_title="",
+    )
+    all_fb_text = " ".join(p["text"] for p in fb.pages)
+    assert "выглянула" in all_fb_text
+    assert "выглянул " not in all_fb_text
+    assert "вернулась" in all_fb_text
+    assert "вернулся" not in all_fb_text
+    assert "любил Есть" not in all_fb_text
+    assert all(len(p["text"].split()) >= 50 for p in fb.pages)
+
+    # 3. StoryWriter: вызывает complete_creative + MODEL_PRO, критик исправляет текст, композитор готовит бриф песни
+    called_creative: list[int] = []
+    called_tech_models: list[str] = []
+
+    class _MultiAgentMockLlm:
+        MODEL_PRO = "yandexgpt"
+        MODEL_LITE = "yandexgpt-lite"
+
+        def complete_creative(self, system: str, user_msg: str, max_tokens: int = 4400, temperature: float = 0.8):
+            called_creative.append(max_tokens)
+            if "критик" in system.lower():
+                return json.dumps(
+                    {
+                        "title": "Ариша: Тайна сладкого сна",
+                        "moral": "Доброта и забота согревают весь дом.",
+                        "pages": [
+                            {
+                                "scene_title": f"Волшебная глава {i}",
+                                "text": f"Глава {i}: Ариша шла по лесной тропинке вместе с рыжей кошкой Бусей и хаски Бураном, "
+                                "держа светлячка в ладошках и бережно освещая друзьям путь среди пушистых елей.",
+                            }
+                            for i in range(1, 11)
+                        ],
+                    },
+                    ensure_ascii=False,
+                )
+            return json.dumps(
+                {
+                    "title": "Ариша: Тайна сладкого сна",
+                    "moral": "Уют рождается в сердце.",
+                    "hero_visual": "girl in cream sweater with ginger cat Busya and grey husky Buran",
+                    "cover_scene_prompt": "magical lantern grove",
+                    "pages": [
+                        {
+                            "scene_title": f"Сцена {i}",
+                            "text": f"Текст {i}: Ариша открыла дверь в чудо и взяла кошку Бусю с хаски Бураном.",
+                            "illustration_prompt": f"Enchanted grove scene {i}",
+                        }
+                        for i in range(1, 11)
+                    ],
+                },
+                ensure_ascii=False,
+            )
+
+        def complete(self, system: str, user_msg: str, max_tokens: int = 400, temperature: float = 0.7, model: str = ""):
+            called_tech_models.append(model)
+            if "музыкальный продюсер" in system.lower():
+                return (
+                    "Нежная колыбельная для девочки Ариши по сказке «Ариша: Тайна сладкого сна» "
+                    "про кошку Бусю и хаски Бурана, акустическая гитара и мягкое фортепиано."
+                )
+            return json.dumps(
+                {
+                    "cast_lock": "girl in cream sweater with ginger cat Busya and grey husky Buran",
+                    "pages": [
+                        {"page": i, "illustration_prompt": f"Wide storybook panorama #{i}, no bedroom"}
+                        for i in range(1, 11)
+                    ],
+                },
+                ensure_ascii=False,
+            )
+
+    sw = StoryWriter(llm=_MultiAgentMockLlm())
+    drafted = sw.draft_story(
+        hero_name="Ариша",
+        gender="girl",
+        age_id="4_6",
+        theme_id="toys",
+        plot_id="ty_lullaby",
+        style_id="clay",
+        facts="Есть кошка Буся и Хаски Буран",
+    )
+    critiqued = sw.critique_and_fix_story(
+        drafted,
+        hero_name="Ариша",
+        age_id="4_6",
+        theme_id="toys",
+        gender="girl",
+        facts="Есть кошка Буся и Хаски Буран",
+    )
+    directed = sw.direct_illustrations(
+        critiqued,
+        hero_name="Ариша",
+        age_id="4_6",
+        theme_id="toys",
+        style_id="clay",
+        gender="girl",
+        facts="Есть кошка Буся и Хаски Буран",
+    )
+    brief = sw.build_song_brief(
+        directed,
+        hero_name="Ариша",
+        age_id="4_6",
+        theme_id="toys",
+        gender="girl",
+        facts="Есть кошка Буся и Хаски Буран",
+    )
+    assert len(called_creative) == 2
+    assert called_tech_models == ["yandexgpt", "yandexgpt"]
+    assert "шла по лесной" in directed.pages[0]["text"]
+    assert "Бусю" in brief and "Ариши" in brief
+
+    # 4. stamp_cover_title вмещает длинный заголовок без потери слов
+    raw_cov = _png_bytes(1024, 1024)
+    stamped = stamp_cover_title(raw_cov, "Ариша и Как игрушки искали сладкий сон")
+    assert stamped[:2] == b"\xff\xd8"
+
+    # 5. Полный прогон в БД -> song_prompt сохранён -> GET /api/story-song-preset/{id} + index.html
+    uid = _uid()
+    svc = StoryService(writer=sw, image_engine=FakeStoryImages())
+    api = FakeStoryMaxApi()
+    bot = StoryMaxBot(api=api, story=svc)
+    monkeypatch.setattr(app_mod, "story_max_bot", bot)
+    try:
+        contact = svc.get_or_create_contact(max_user_id=uid, name="Мама Ариши")
+        svc.grant_consent(contact["id"])
+        svc.update_contact(
+            contact["id"],
+            draft_patch={
+                "hero_name": "Ариша",
+                "gender": "girl",
+                "age_id": "4_6",
+                "style_id": "clay",
+                "theme_id": "toys",
+                "plot_id": "ty_lullaby",
+                "facts": "Есть кошка Буся и Хаски Буран",
+            },
+        )
+        book = svc.create_free_cover(contact=svc.get_contact_by_id(contact["id"]), photo_bytes=_png_bytes())
+        book_id = book["id"]
+        svc.mark_admin_test_queued(book_id)
+        process_due_story_jobs(story_service=svc, story_bot=bot, sync=True)
+
+        client = TestClient(app_mod.app)
+        preset_ok = client.get(f"/api/story-song-preset/{book_id}")
+        assert preset_ok.status_code == 200
+        pdata = preset_ok.json()
+        assert pdata["ok"] is True
+        assert "Бусю" in pdata["song_prompt"]
+        assert client.get("/api/story-song-preset/nonexistent123").status_code == 404
+
+        home_html = client.get("/").text
+        assert 'id="storyQrBanner"' in home_html
+        assert "/api/story-song-preset/" in home_html
+    finally:
+        _cleanup_story_uid(uid)
