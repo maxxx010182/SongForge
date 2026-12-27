@@ -1078,6 +1078,50 @@ def test_whom_and_occasion_new_grids():
         _cleanup(max_user_id)
 
 
+def test_child_menu_keeps_normal_occasions_and_has_smart_lullaby_branch():
+    bot, api, max_user_id = _bot()
+    try:
+        _cb(bot, max_user_id, "accept")
+        _cb(bot, max_user_id, "whom:child")
+        last = api.sent[-1]
+        occ = [btn.get("payload") or "" for row in last["buttons"] for btn in row]
+        # Обычные детские поводы сохранены, колыбельная добавлена отдельной кнопкой
+        assert "occasion:birthday" in occ
+        assert "occasion:support" in occ
+        assert "occasion:joke" in occ
+        assert "occasion:just" in occ
+        assert "occasion:lullaby" in occ
+
+        # Выбор колыбельной идёт по умному 3-шаговому пути без «рока/вечеринки»
+        _cb(bot, max_user_id, "occasion:lullaby")
+        assert "малыша" in api.sent[-1]["text"].lower()
+        _text(bot, max_user_id, "Ариша, девочка 3 года")
+        assert "игрушка" in api.sent[-1]["text"].lower()
+        _cb(bot, max_user_id, "lullaby:bear")
+        assert "голос" in api.sent[-1]["text"].lower()
+        _cb(bot, max_user_id, "voice:female")
+        recap = api.sent[-1]["text"]
+        assert "колыбельную" in recap.lower()
+        assert "Ариша, девочка 3 года" in recap
+        assert "плюшевый мишка" in recap
+
+        _cb(bot, max_user_id, "confirm:ok")
+        handoff = MessengerService().get_handoff_for_user(
+            MessengerService().get_by_max(max_user_id)["user_id"]
+        )
+        brief = handoff["brief"]
+        assert "колыбельная" in brief.lower()
+        assert "Ариша, девочка 3 года" in brief
+        assert "плюшевый мишка" in brief
+        assert handoff["mood"] == "peaceful"
+        assert handoff["voice"] == "female"
+        # Кнопка на второго бота сказок тоже остаётся
+        urls = [btn.get("url") or "" for row in api.sent[-1]["buttons"] for btn in row]
+        assert any("auth/max" in u for u in urls)
+    finally:
+        _cleanup(max_user_id)
+
+
 def test_detail_lands_in_studio_brief():
     bot, api, max_user_id = _bot()
     try:

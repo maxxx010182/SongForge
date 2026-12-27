@@ -213,7 +213,22 @@ def _whom_buttons() -> list[list[dict]]:
     ]
 
 
-def _occasion_buttons() -> list[list[dict]]:
+def _occasion_buttons(*, for_child: bool = False) -> list[list[dict]]:
+    if for_child:
+        return [
+            [
+                _callback_btn("🎂 День рождения", "occasion:birthday"),
+                _callback_btn("🌙 Колыбельная", "occasion:lullaby"),
+            ],
+            [
+                _callback_btn("🤝 Поддержка", "occasion:support"),
+                _callback_btn("😄 Прикол", "occasion:joke"),
+            ],
+            [
+                _callback_btn("🌿 Без повода", "occasion:just"),
+                _callback_btn("✍️ Напишу сам", "occasion:write"),
+            ],
+        ]
     return [
         [
             _callback_btn("🎂 День рождения", "occasion:birthday"),
@@ -233,6 +248,30 @@ def _occasion_buttons() -> list[list[dict]]:
         ],
         [_callback_btn("✍️ Напишу сам", "occasion:write")],
     ]
+
+
+def _lullaby_child_buttons() -> list[list[dict]]:
+    return [[_callback_btn("⏭ Пока без имени", "lullaby:skip_child")]]
+
+
+def _lullaby_toy_buttons() -> list[list[dict]]:
+    return [
+        [_callback_btn("🧸 Плюшевый мишка", "lullaby:bear")],
+        [_callback_btn("🌙 Без игрушки", "lullaby:skip_toy")],
+    ]
+
+
+_LULLABY_CHILD_PROMPT = (
+    "🌙 Отлично, соберём нежную колыбельную перед сном!\n\n"
+    "Как зовут малыша и кто это (мальчик или девочка)? Напишите текстом, "
+    "например: «Ариша, девочка 3 года» или просто «Дима»."
+)
+
+_LULLABY_TOY_PROMPT = (
+    "🧸 Какая любимая игрушка или уютная деталь поможет сладко заснуть?\n\n"
+    "Нажмите «Плюшевый мишка» или напишите свою (зайчик, котёнок, машинка) "
+    "и любые добрые факты о малыше."
+)
 
 
 def _about_buttons() -> list[list[dict]]:
@@ -829,8 +868,12 @@ class MaxBot:
         self._send_step(contact, _join(prefix, WHOM_TEXT), _whom_buttons(), "whom")
 
     def _send_occasion(self, contact: dict, prefix: str = "") -> None:
+        for_child = (contact.get("brief_whom") or "") == "ребёнку"
         self._send_step(
-            contact, _join(prefix, OCCASION_TEXT), _occasion_buttons(), "occasion"
+            contact,
+            _join(prefix, OCCASION_TEXT),
+            _occasion_buttons(for_child=for_child),
+            "occasion",
         )
 
     def _send_theme(self, contact: dict, prefix: str = "") -> None:
@@ -965,6 +1008,12 @@ class MaxBot:
             self._send_unsaid(contact, prefix)
             return
         if stage == STAGE_DETAIL:
+            if awaiting == "lullaby:child":
+                self._send(contact, _join(prefix, _LULLABY_CHILD_PROMPT), _lullaby_child_buttons())
+                return
+            if awaiting == "lullaby:toy":
+                self._send(contact, _join(prefix, _LULLABY_TOY_PROMPT), _lullaby_toy_buttons())
+                return
             if awaiting in {"own", "patch:own", "detail"}:
                 self._send(contact, _join(prefix, DETAIL_WAIT), _detail_gift_buttons())
                 return
@@ -1070,6 +1119,15 @@ class MaxBot:
         if payload.startswith("detail:"):
             self._apply_detail(contact, payload.split(":", 1)[1])
             return
+        if payload.startswith("lullaby:"):
+            arg = payload.split(":", 1)[1]
+            if arg == "skip_child":
+                self._apply_lullaby_child(contact, "skip")
+            elif arg == "bear":
+                self._apply_lullaby_toy(contact, "плюшевый мишка")
+            elif arg == "skip_toy":
+                self._apply_lullaby_toy(contact, "skip")
+            return
         if payload.startswith("unsaid:"):
             self._apply_unsaid(contact, payload.split(":", 1)[1])
             return
@@ -1167,6 +1225,12 @@ class MaxBot:
             return
         if await_kind in {"occasion", "about"}:
             self._apply_occasion(contact, text)
+            return
+        if await_kind == "lullaby:child" or awaiting == "lullaby:child":
+            self._apply_lullaby_child(contact, text)
+            return
+        if await_kind == "lullaby:toy" or awaiting == "lullaby:toy":
+            self._apply_lullaby_toy(contact, text)
             return
         if await_kind in {"detail", "own"}:
             self._apply_detail(contact, text)
@@ -1285,6 +1349,10 @@ class MaxBot:
         if not mood:
             self._send_occasion(contact, "Напиши повод своими словами — или ткни вариант.")
             return
+        if key == "lullaby" and not patching:
+            contact = self.messenger.start_lullaby_branch(contact)
+            self._send(contact, _LULLABY_CHILD_PROMPT, _lullaby_child_buttons())
+            return
         contact = self.messenger.set_occasion(contact, mood, occasion_key=key)
         if patching:
             self._back_to_confirm(contact)
@@ -1293,6 +1361,19 @@ class MaxBot:
             self._send_unsaid(contact, "Понимаю. Тогда пойдём мягче.")
             return
         self._send_detail(contact)
+
+    def _apply_lullaby_child(self, contact: dict, raw: str) -> None:
+        clean = "" if (raw == "skip" or is_skip(raw)) else " ".join(raw.split())[:120]
+        contact = self.messenger.set_lullaby_child(contact, clean)
+        self._send(contact, _LULLABY_TOY_PROMPT, _lullaby_toy_buttons())
+
+    def _apply_lullaby_toy(self, contact: dict, raw: str) -> None:
+        base_child = (contact.get("brief_detail") or "").strip()
+        toy = "" if (raw == "skip" or is_skip(raw)) else " ".join(raw.split())[:220]
+        parts = [p for p in (base_child, f"Любимая игрушка и детали: {toy}" if toy else "") if p]
+        combined = ". ".join(parts)
+        contact = self.messenger.finish_lullaby_detail(contact, combined)
+        self._send_voice(contact, "Последний шаг — какой голос споёт колыбельную?")
 
     def _apply_theme(self, contact: dict, raw: str) -> None:
         self._apply_about(contact, raw)

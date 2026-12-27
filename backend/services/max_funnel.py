@@ -210,6 +210,12 @@ WHOM_ALIASES = {
 OCCASION_ALIASES = {
     "др": "birthday",
     "день рождения": "birthday",
+    "колыбель": "lullaby",
+    "колыбельная": "lullaby",
+    "колыбельную": "lullaby",
+    "перед сном": "lullaby",
+    "на ночь": "lullaby",
+    "баю": "lullaby",
     "годовщина": "anniversary",
     "свадьба": "wedding",
     "свадьбу": "wedding",
@@ -609,6 +615,17 @@ def human_recap(
     voice: str,
     plot: str = "gift",
 ) -> str:
+    if "колыбел" in (occasion or "").lower() or "колыбел" in (genre or "").lower():
+        bits = []
+        if whom and plot != "just":
+            bits.append(whom)
+        if detail:
+            bits.append(detail)
+        bits.append("спокойная нежная мелодия")
+        voice_bit = _voice_for_mirror(voice)
+        if voice_bit:
+            bits.append(voice_bit)
+        return "Давай сверим колыбельную: " + ", ".join(bits) + "."
     bits = []
     if plot == "just" or not (whom or "").strip():
         if occasion:

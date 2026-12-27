@@ -62,6 +62,7 @@ WHOM_LABELS = {
 }
 OCCASION_LABELS = {
     "birthday": "день рождения",
+    "lullaby": "колыбельная",
     "support": "поддержка",
     "wedding": "свадьба",
     "joke": "прикол",
@@ -233,6 +234,17 @@ def compose_brief(
     voice = (voice or "").strip()
     genre = (genre or "").strip()
     plot = (plot or "gift").strip() or "gift"
+    if "колыбел" in mood.lower() or "колыбел" in genre.lower():
+        voice_phrase = "спокойный баюкающий голос"
+        if voice == "дуэт":
+            voice_phrase = "нежный дуэт мужского и женского голосов"
+        elif voice in {"женский", "мужской"}:
+            voice_phrase = f"спокойный любящий {voice} голос"
+        lullaby_head = (
+            "Нежная тёплая колыбельная перед сном: тихая акустическая гитара и мягкое фортепиано, "
+            f"{voice_phrase}, звёздное небо и сладкий сон."
+        )
+        return f"{lullaby_head} {detail}".strip() if detail else lullaby_head
     just = plot == "just" or whom.lower() in {"себе", "мне", "для себя"}
     parts: list[str] = []
     if just:
@@ -820,6 +832,82 @@ class MessengerService:
                 WHERE id = ?
                 """,
                 (genre, brief, STAGE_SOUND, next_at, now, contact["id"]),
+            )
+        return self.get_by_max(contact["max_user_id"]) or contact
+
+    def start_lullaby_branch(self, contact: dict) -> dict:
+        """Запускает персональную мини-ветку колыбельной (минуя взрослые жанры/ритмы)."""
+        brief = self._gift_brief(
+            contact,
+            brief_mood="колыбельная",
+            brief_genre="Колыбельная",
+            brief_sound="спокойно",
+        )
+        now = utc_now()
+        next_at = hour_ping(contact.get("tz_name") or "")
+        with get_connection() as conn:
+            conn.execute(
+                """
+                UPDATE messenger_contacts
+                SET brief_mood = 'колыбельная',
+                    occasion_key = 'lullaby',
+                    brief_genre = 'Колыбельная',
+                    brief_sound = 'спокойно',
+                    brief = ?,
+                    funnel_stage = ?,
+                    funnel_await = 'lullaby:child',
+                    nudge_step = 0,
+                    next_nudge_at = ?,
+                    last_channel = 'max',
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (brief, STAGE_DETAIL, next_at, now, contact["id"]),
+            )
+        return self.get_by_max(contact["max_user_id"]) or contact
+
+    def set_lullaby_child(self, contact: dict, child_info: str) -> dict:
+        """Сохраняет имя/пол малыша и переводит на шаг любимой игрушки."""
+        detail = f"Ребёнок: {child_info}" if (child_info or "").strip() else ""
+        brief = self._gift_brief(contact, brief_detail=detail)
+        now = utc_now()
+        with get_connection() as conn:
+            conn.execute(
+                """
+                UPDATE messenger_contacts
+                SET brief_detail = ?,
+                    brief = ?,
+                    funnel_stage = ?,
+                    funnel_await = 'lullaby:toy',
+                    last_channel = 'max',
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (detail, brief, STAGE_DETAIL, now, contact["id"]),
+            )
+        return self.get_by_max(contact["max_user_id"]) or contact
+
+    def finish_lullaby_detail(self, contact: dict, detail: str) -> dict:
+        """Фиксирует детали колыбельной и ведёт прямо к выбору голоса."""
+        brief = self._gift_brief(contact, brief_detail=detail)
+        now = utc_now()
+        next_at = hour_ping(contact.get("tz_name") or "")
+        with get_connection() as conn:
+            conn.execute(
+                """
+                UPDATE messenger_contacts
+                SET brief_detail = ?,
+                    brief_lyrics = '',
+                    brief = ?,
+                    funnel_stage = ?,
+                    funnel_await = '',
+                    nudge_step = 0,
+                    next_nudge_at = ?,
+                    last_channel = 'max',
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (detail, brief, STAGE_VOICE, next_at, now, contact["id"]),
             )
         return self.get_by_max(contact["max_user_id"]) or contact
 
