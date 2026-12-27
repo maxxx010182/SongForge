@@ -957,6 +957,15 @@ class StoryMaxBot:
         sig = sign_story_pdf(book_id, fmt_id)
         site = (SITE_URL or "https://sozdaipesnu.ru").rstrip("/")
         dl_url = f"{site}/api/story-pdf/{book_id}/{fmt_id}?sig={sig}"
+        after_rows = [
+            [_link_btn("🎵 Песня или колыбельная к этой сказке", self._studio_song_url(book_id))],
+            [_cb_btn("📐 Другие форматы PDF", f"open_book:{book_id}")],
+            [
+                _cb_btn("📖 Новая сказка", "new_story"),
+                _cb_btn("🏠 Меню", "menu"),
+                _cb_btn("💬 Поддержка", "support:ask"),
+            ],
+        ]
 
         payload = self.api.upload_file_bytes(filename, raw, content_type="application/pdf")
         sent = None
@@ -965,9 +974,10 @@ class StoryMaxBot:
                 user_id=contact["max_user_id"],
                 text=(
                     f"📖 «{book['title']}» ({filename})\n\n"
-                    "Приятного чтения! Вы можете скачать и другие форматы по кнопкам выше."
+                    "Приятного чтения! Вы можете скачать другой формат, создать песню к этой сказке или вернуться в меню:"
                 ),
                 file_payload=payload,
+                buttons=after_rows,
             )
         if not sent:
             self._send(
@@ -976,7 +986,7 @@ class StoryMaxBot:
                 "MAX не прикрепил файл напрямую в чат — скачайте PDF по защищённой ссылке:",
                 [
                     [_link_btn(f"📥 Скачать PDF ({filename})", dl_url)],
-                    [_cb_btn("💬 Поддержка", "support:ask")],
+                    *after_rows,
                 ],
             )
 

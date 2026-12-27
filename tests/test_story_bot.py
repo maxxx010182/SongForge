@@ -350,6 +350,10 @@ def test_full_storybook_funnel_rerolls_nudges_payment_and_pdf(tmp_path: Path, mo
             assert fmt_id in fname
             assert pdf_bytes.startswith(b"%PDF-")
             assert api.sent[-1]["file_payload"] is not None
+            pdf_payloads = [b.get("payload") for row in api.sent[-1]["buttons"] for b in row if b.get("payload")]
+            assert "menu" in pdf_payloads
+            assert "new_story" in pdf_payloads
+            assert f"open_book:{book_id}" in pdf_payloads
     finally:
         _cleanup_story_uid(uid)
 
@@ -713,11 +717,15 @@ def test_v232_illustrator_pdf_retry_styles_and_admin_test(
         assert len(page_calls) == 10
         assert all(c["refs"] and c["refs"][-1].endswith("cover_clean.jpg") for c in page_calls)
 
-        # Fallback: если send_file вернул None -> приходит кнопка с подписанной ссылкой /api/story-pdf/...
+        # Fallback: если send_file вернул None -> приходит кнопка с подписанной ссылкой /api/story-pdf/... и меню
         monkeypatch.setattr(api, "send_file", lambda **_kw: None)
         bot.handle_update(_cb_upd(uid, f"pdf:a4_portrait:{book_id}"))
-        dl_urls = [b.get("url") for row in api.sent[-1]["buttons"] for b in row if b.get("url")]
-        assert len(dl_urls) == 1 and f"/api/story-pdf/{book_id}/a4_portrait?sig=" in dl_urls[0]
+        all_urls = [b.get("url") for row in api.sent[-1]["buttons"] for b in row if b.get("url")]
+        dl_urls = [u for u in all_urls if f"/api/story-pdf/{book_id}/a4_portrait?sig=" in u]
+        assert len(dl_urls) == 1
+        assert any(f"story_id={book_id}" in u for u in all_urls)
+        fb_payloads = [b.get("payload") for row in api.sent[-1]["buttons"] for b in row if b.get("payload")]
+        assert "menu" in fb_payloads and "new_story" in fb_payloads
 
         client = TestClient(app_mod.app)
         assert client.get(f"/api/story-pdf/{book_id}/a4_portrait?sig=bad").status_code == 403
