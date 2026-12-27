@@ -553,6 +553,31 @@ def test_consultant_does_not_repeat_brief():
     assert len(captured["user"]) < 800
 
 
+def test_consultant_system_prompt_has_art_story_and_kids_kb():
+    svc = ConsultantService()
+    prompt = svc._system_prompt()
+    assert "Арт-студия" in prompt
+    assert "Детский уголок" in prompt
+    assert "Книга-сказка" in prompt
+    assert "399" in prompt
+    assert "152-ФЗ" in prompt
+
+
+def test_consultant_story_and_art_free_questions_use_kb_not_song_trial():
+    svc = ConsultantService()
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("offline")
+
+    svc._llm.complete = boom  # type: ignore[method-assign]
+    story_reply = svc.reply("Обложка в сказке по фото бесплатная?")
+    assert "399" in story_reply
+    assert "Детский уголок" in story_reply
+    art_reply = svc.reply("Сколько кистей стоит открытка в арт-студии?")
+    assert "20 кистей" in art_reply
+    assert "Арт-студия" in art_reply
+
+
 def test_webhook_secret_stable():
     with patch("backend.services.messenger_service.MAX_BOT_TOKEN", "abc"), patch(
         "backend.services.messenger_service.MAX_WEBHOOK_SECRET", ""
