@@ -670,25 +670,33 @@
         @media(prefers-reduced-motion:reduce){
             html[data-holiday="newyear"] header.site-header::after{animation:none}
         }
-        /* ===== ДЕТСКИЙ УГОЛОК ===== */
-        .kids-corner-grid{display:grid;grid-template-columns:1fr;gap:.85rem}
-        @media(min-width:768px){.kids-corner-grid{grid-template-columns:1fr 1fr}}
-        .kids-corner-card{container-type:inline-size;display:flex;flex-direction:column;gap:.75rem;padding:1rem;border-radius:1rem;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);transition:border-color .15s,background .15s}
-        .kids-corner-card:hover{border-color:rgba(var(--sf-accent-rgb),.38);background:rgba(0,0,0,.44)}
-        .kids-corner-card h3{margin:0;font-size:.98rem;font-weight:700;color:#fafafa;line-height:1.3}
-        .kids-corner-card p{margin:0;font-size:.82rem;color:#d4d4d8;line-height:1.48}
-        .kids-corner-card footer{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;gap:.55rem;padding-top:.2rem}
-        .kids-story-card>img{width:100%;max-width:136px;aspect-ratio:1/1;object-fit:cover;border-radius:.75rem;border:1px solid rgba(250,204,21,.28);flex:0 0 auto}
-        @container (min-width:340px){
-            .kids-story-card:has(> img){display:grid;grid-template-columns:108px minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:.9rem;row-gap:.35rem;align-items:start}
-            .kids-story-card:has(> img)>img{grid-row:1 / span 3;width:108px;max-width:none}
-            .kids-story-card:has(> img)>h3,.kids-story-card:has(> img)>p,.kids-story-card:has(> img)>footer{grid-column:2}
-        }
-        .kids-cta-btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:44px;padding:.55rem 1rem;border-radius:.8rem;font-size:.82rem;font-weight:700;cursor:pointer;text-decoration:none;transition:transform .15s,filter .15s}
+        /* ===== ДЕТСКИЙ УГОЛОК (САЙДБАР) ===== */
+        .kids-widget-box{display:flex;flex-direction:column;gap:.7rem;padding:.85rem;border-radius:1rem;background:linear-gradient(145deg,rgba(var(--sf-accent-rgb),.08),rgba(0,0,0,.32));border:1px solid rgba(var(--sf-accent-rgb),.24);transition:border-color .15s,background .15s}
+        .kids-widget-box:hover{border-color:rgba(var(--sf-accent-rgb),.42)}
+        .kids-story-row{display:flex;align-items:center;gap:.7rem}
+        .kids-story-row>img{width:56px;height:56px;border-radius:.7rem;object-fit:cover;border:1px solid rgba(var(--sf-accent-rgb),.32);flex:0 0 auto}
+        .kids-story-title{font-size:.86rem;font-weight:700;color:#fafafa;line-height:1.25}
+        .kids-story-sub{font-size:.74rem;color:#d4d4d8;line-height:1.35;margin-top:.18rem}
+        .kids-widget-actions{display:flex;flex-direction:column;gap:.45rem}
+        .kids-cta-btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;width:100%;min-height:44px;padding:.52rem .85rem;border-radius:.75rem;font-size:.78rem;font-weight:700;cursor:pointer;text-decoration:none;transition:transform .15s,filter .15s}
         .kids-cta-btn:hover{filter:brightness(1.08)}
-        .kids-cta-btn:focus-visible,.kids-corner-card a:focus-visible{outline:2px solid var(--sf-accent);outline-offset:2px}
+        .kids-cta-btn:focus-visible,.sf-footer-link:focus-visible{outline:2px solid var(--sf-accent);outline-offset:2px}
         .kids-cta-btn.is-primary{background:linear-gradient(135deg,var(--sf-accent),var(--sf-accent-light));color:var(--sf-accent-on);border:none}
-        .kids-cta-btn.is-soft{background:rgba(var(--sf-accent-rgb),.14);color:var(--sf-accent);border:1px solid rgba(var(--sf-accent-rgb),.36)}
+        .kids-cta-btn.is-soft{background:rgba(var(--sf-accent-rgb),.12);color:var(--sf-accent);border:1px solid rgba(var(--sf-accent-rgb),.32)}
+        .kids-widget-note{font-size:.69rem;color:#a1a1aa;text-align:center;line-height:1.3}
+        /* ===== ФУТЕР ===== */
+        .sf-footer-surface{background:rgba(12,12,16,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.09);border-radius:1.35rem;padding:1.5rem 1.5rem 1.15rem}
+        .sf-footer-grid{display:grid;grid-template-columns:1fr;gap:1.5rem 2rem;text-align:left}
+        @media(min-width:640px){.sf-footer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(min-width:1024px){.sf-footer-grid{grid-template-columns:1.45fr 1.35fr 1fr 1fr}}
+        .sf-footer-grid .sf-channels{justify-content:flex-start}
+        .sf-footer-heading{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#a1a1aa;margin:0 0 .7rem}
+        .sf-footer-links{display:flex;flex-direction:column;gap:.35rem;font-size:.8rem}
+        .sf-footer-occasions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem .9rem;font-size:.8rem}
+        .sf-footer-link{color:#d4d4d8;text-decoration:none;transition:color .15s;line-height:1.35;display:inline-flex;align-items:center;min-height:28px;padding:.15rem 0}
+        .sf-footer-link:hover{color:var(--sf-accent)}
+        .sf-footer-bottom{margin-top:1.5rem;padding-top:1rem;border-top:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;gap:.5rem;align-items:flex-start;justify-content:space-between;font-size:.72rem;color:#a1a1aa}
+        @media(min-width:768px){.sf-footer-bottom{flex-direction:row;align-items:center}}
     </style>
 </head>
 <body class="text-zinc-200">
@@ -741,7 +749,6 @@
             <div class="space-y-2">
                 <div class="announce-card"><strong class="text-yellow-400/90">Ранний доступ.</strong> Сниженные цены ограниченное время. Делитесь идеями, мы улучшаем студию каждую неделю.</div>
                 <div class="announce-card subtle"><strong class="text-zinc-200">Трудно начать с чистого листа?</strong> Ответьте на 5 коротких вопросов в нашем MAX-боте — он превратит ваши мысли в готовый сценарий песни.<div class="mt-2"><a href="https://max.ru/id720401732483_bot" target="_blank" rel="noopener noreferrer" data-sf-goal="max_bot_click" class="inline-flex items-center gap-1.5 font-medium text-yellow-400 hover:text-yellow-300 hover:underline transition">Начать с ботом в MAX</a></div></div>
-                <div class="announce-card subtle"><strong class="text-amber-300">🌙 Детский уголок.</strong> Колыбельная с именем малыша или книга-сказка на 12 страниц с лицом ребёнка по фото в PDF.<div class="mt-2"><button type="button" id="sidebarKidsBtn" class="inline-flex items-center gap-1.5 font-medium text-yellow-400 hover:text-yellow-300 hover:underline transition bg-transparent border-0 p-0 cursor-pointer text-left">Перейти в детский уголок →</button></div></div>
             </div>
         </div>
         <div class="sidebar-tips-slot">
@@ -868,40 +875,6 @@
                 </button>
             </div>
         </div>
-
-        <!-- Детский уголок · сказки и колыбельные -->
-        <section id="kidsCornerSection" aria-labelledby="kidsCornerHeading" class="glass-panel p-5 sm:p-6 mb-6 border border-amber-400/20">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <div>
-                    <h2 id="kidsCornerHeading" class="text-base sm:text-lg font-semibold text-white flex items-center gap-2">
-                        <span>🌙 Детский уголок · сказки и колыбельные</span>
-                    </h2>
-                    <p class="text-xs text-zinc-400 mt-0.5">Нежные песни перед сном в нашей студии и иллюстрированные книги-сказки по фото ребёнка в MAX</p>
-                </div>
-            </div>
-            <div class="kids-corner-grid">
-                <article class="kids-corner-card">
-                    <h3>Колыбельная с именем ребёнка</h3>
-                    <p>Тёплая спокойная песенка для засыпания: вставьте имя малыша, любимую игрушку или вечернюю историю — студия подберёт мягкий голос и нежную мелодию.</p>
-                    <footer>
-                        <button type="button" id="kidsLullabyPresetBtn" class="kids-cta-btn is-soft">
-                            <i class="fa-solid fa-moon" aria-hidden="true"></i>Создать колыбельную в студии
-                        </button>
-                    </footer>
-                </article>
-                <article class="kids-corner-card kids-story-card">
-                    <img src="/assets/story-welcome.jpg" alt="Пример обложки детской сказки по фото: Ариша и Волшебный Фонарик" width="1024" height="1024" loading="lazy">
-                    <h3>Книга-сказка по фото в PDF</h3>
-                    <p>Ребёнок на всех 10 иллюстрациях по одному фото + 12-страничный PDF для печати в 3 форматах. Первая обложка — бесплатно!</p>
-                    <footer>
-                        <a href="https://max.ru/id720401732483_1_bot" target="_blank" rel="noopener noreferrer" data-sf-goal="story_bot_click" class="kids-cta-btn is-primary">
-                            <i class="fa-solid fa-book-open" aria-hidden="true"></i>Создать сказку в MAX
-                        </a>
-                        <span class="text-[11px] text-zinc-400">152-ФЗ: фото удаляется после создания</span>
-                    </footer>
-                </article>
-            </div>
-        </section>
 
         <!-- Решения AI-продюсера -->
         <div id="producerPlanBlock" class="glass-panel p-6 mb-6 hidden">
@@ -1567,16 +1540,29 @@
             </button>
             <p id="randomIdeaPreview" class="text-xs text-zinc-500 mt-2 text-center line-clamp-2">Нажми, чтобы получить идею</p>
         </div>
-        <div>
-            <div class="sidebar-section-title"><span class="flex items-center gap-2"><i class="fa-solid fa-compact-disc text-yellow-400"></i>Жанры</span></div>
-            <div class="flex flex-wrap gap-2" id="genrePopularList">
-                <div data-genre="Поп" class="genre-chip text-xs py-1.5">Поп</div>
-                <div data-genre="Рок" class="genre-chip text-xs py-1.5">Рок</div>
-                <div data-genre="Реп" class="genre-chip text-xs py-1.5">Реп</div>
-                <div data-genre="Электронная" class="genre-chip text-xs py-1.5">Электронная</div>
-                <div data-genre="Ло-фай" class="genre-chip text-xs py-1.5">Ло-фай</div>
+        <section id="kidsCornerSection" aria-labelledby="kidsCornerHeading">
+            <h2 id="kidsCornerHeading" class="sidebar-section-title m-0 font-normal">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-moon text-amber-400" aria-hidden="true"></i>Детский уголок</span>
+            </h2>
+            <div class="kids-widget-box">
+                <div class="kids-story-row">
+                    <img src="/assets/story-welcome.jpg" alt="Пример обложки детской сказки по фото: Ариша и Волшебный Фонарик" width="1024" height="1024" loading="lazy">
+                    <div>
+                        <div class="kids-story-title">Книга-сказка по фото в PDF</div>
+                        <div class="kids-story-sub">Ребёнок на 10 иллюстрациях · 1-я обложка бесплатно</div>
+                    </div>
+                </div>
+                <div class="kids-widget-actions">
+                    <a href="https://max.ru/id720401732483_1_bot" target="_blank" rel="noopener noreferrer" data-sf-goal="story_bot_click" class="kids-cta-btn is-primary">
+                        <i class="fa-solid fa-book-open" aria-hidden="true"></i>Создать сказку в MAX
+                    </a>
+                    <button type="button" id="kidsLullabyPresetBtn" class="kids-cta-btn is-soft">
+                        <i class="fa-solid fa-moon" aria-hidden="true"></i>Колыбельная с именем
+                    </button>
+                </div>
+                <div class="kids-widget-note">152-ФЗ: фото удаляется после создания</div>
             </div>
-        </div>
+        </section>
         <div>
             <div class="sidebar-section-title"><span class="flex items-center gap-2"><i class="fa-solid fa-fire text-orange-400"></i>Похожее на хиты</span></div>
             <div id="communityTopList" class="space-y-2 text-sm"></div>
@@ -1864,52 +1850,62 @@
 </div>
 
 <!-- FOOTER -->
-<div id="mainFooterWrap" class="max-w-7xl mx-auto px-4 pb-32 lg:pb-8 mt-10">
-    <div class="border-t border-zinc-700/70 pt-6 text-center text-xs text-zinc-400 space-y-2">
-        <div class="sf-channels pb-2">
-            <a href="https://t.me/create_your_song" target="_blank" rel="noopener noreferrer" class="sf-channel-link" aria-label="Канал в Telegram">
-                <i class="fa-brands fa-telegram text-sm" aria-hidden="true"></i><span>Telegram</span>
-            </a>
-            <a href="https://max.ru/channel_sozdaisvoyupesnu" target="_blank" rel="noopener noreferrer" class="sf-channel-link" aria-label="Канал в MAX">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.7 13.7L3 21l4.5-1.2A9 9 0 1 0 12 3Z"></path><path d="M8.5 14.5V9.5l3.5 3.2 3.5-3.2v5"></path></svg><span>MAX</span>
-            </a>
-            <a href="https://vk.ru/club236397947" target="_blank" rel="noopener noreferrer" class="sf-channel-link" aria-label="Группа ВКонтакте">
-                <i class="fa-brands fa-vk text-sm" aria-hidden="true"></i><span>ВКонтакте</span>
-            </a>
+<div id="mainFooterWrap" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-32 lg:pb-8 mt-10">
+    <footer class="sf-footer-surface">
+        <div class="sf-footer-grid">
+            <div>
+                <div class="text-sm font-semibold text-zinc-100">СоздайСвоюПесню</div>
+                <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed max-w-xs">Персональные песни в подарок, живые открытки по фото и иллюстрированные книги-сказки для детей.</p>
+                <div class="sf-channels pt-3">
+                    <a href="https://t.me/create_your_song" target="_blank" rel="noopener noreferrer" class="sf-channel-link" aria-label="Канал в Telegram">
+                        <i class="fa-brands fa-telegram text-sm" aria-hidden="true"></i><span>Telegram</span>
+                    </a>
+                    <a href="https://max.ru/channel_sozdaisvoyupesnu" target="_blank" rel="noopener noreferrer" class="sf-channel-link" aria-label="Канал в MAX">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.7 13.7L3 21l4.5-1.2A9 9 0 1 0 12 3Z"></path><path d="M8.5 14.5V9.5l3.5 3.2 3.5-3.2v5"></path></svg><span>MAX</span>
+                    </a>
+                    <a href="https://vk.ru/club236397947" target="_blank" rel="noopener noreferrer" class="sf-channel-link" aria-label="Группа ВКонтакте">
+                        <i class="fa-brands fa-vk text-sm" aria-hidden="true"></i><span>ВКонтакте</span>
+                    </a>
+                </div>
+            </div>
+            <nav aria-label="Песни к празднику">
+                <h3 class="sf-footer-heading">Песни к празднику</h3>
+                <div class="sf-footer-occasions">
+                    <a href="/pesnya-na-den-rozhdeniya" class="sf-footer-link">День рождения</a>
+                    <a href="/pesnya-na-yubiley" class="sf-footer-link">Юбилей</a>
+                    <a href="/pesnya-na-svadbu" class="sf-footer-link">Свадьба</a>
+                    <a href="/pesnya-mame-i-blizkim" class="sf-footer-link">Маме и близким</a>
+                    <a href="/pesnya-na-14-fevralya" class="sf-footer-link">14 февраля</a>
+                    <a href="/pesnya-na-23-fevralya" class="sf-footer-link">23 февраля</a>
+                    <a href="/pesnya-na-8-marta" class="sf-footer-link">8 марта</a>
+                    <a href="/novogodnee-pozdravlenie" class="sf-footer-link">Новый год 2027</a>
+                </div>
+            </nav>
+            <nav aria-label="Форматы и помощь">
+                <h3 class="sf-footer-heading">Форматы и помощь</h3>
+                <div class="sf-footer-links">
+                    <a href="/art-po-foto" class="sf-footer-link">Открытка по фото</a>
+                    <a href="/zhivaya-gif-pozdravlenie" class="sf-footer-link">Живая открытка GIF</a>
+                    <a href="https://max.ru/id720401732483_1_bot" target="_blank" rel="noopener noreferrer" data-sf-goal="story_bot_click" class="sf-footer-link">Сказка по фото в MAX</a>
+                    <a href="#" onclick="switchToView('legal');showSection('faq');return false;" class="sf-footer-link">Частые вопросы (FAQ)</a>
+                    <a href="#" onclick="switchToView('legal');showSection('support');return false;" class="sf-footer-link">Служба поддержки</a>
+                </div>
+            </nav>
+            <nav aria-label="Документы">
+                <h3 class="sf-footer-heading">Документы</h3>
+                <div class="sf-footer-links">
+                    <a href="/legal/offer" target="_blank" rel="noopener" class="sf-footer-link">Публичная оферта</a>
+                    <a href="/legal/terms" target="_blank" rel="noopener" class="sf-footer-link">Соглашение</a>
+                    <a href="/legal/privacy" target="_blank" rel="noopener" class="sf-footer-link">Конфиденциальность</a>
+                    <a href="/legal/consent" target="_blank" rel="noopener" class="sf-footer-link">Согласие на ПД</a>
+                </div>
+            </nav>
         </div>
-        <div>© 2026 СоздайСвоюПесню</div>
-        <div>ИП Мошкин М.А. · ИНН 720401732483 · ОГРНИП 326723200024868</div>
-        <div class="flex justify-center gap-4 flex-wrap">
-            <a href="/legal/terms" target="_blank" rel="noopener" class="hover:text-yellow-400 transition">Соглашение</a>
-            <a href="/legal/privacy" target="_blank" rel="noopener" class="hover:text-yellow-400 transition">Конфиденциальность</a>
-            <a href="/legal/consent" target="_blank" rel="noopener" class="hover:text-yellow-400 transition">Согласие на ПД</a>
-            <a href="/legal/offer" target="_blank" rel="noopener" class="hover:text-yellow-400 transition">Оферта</a>
-            <a href="#" onclick="switchToView('legal');showSection('faq');return false;" class="hover:text-yellow-400 transition">FAQ</a>
-            <a href="#" onclick="switchToView('legal');showSection('support');return false;" class="hover:text-yellow-400 transition">Поддержка</a>
-            <a href="mailto:support@sozdaipesnu.ru" class="hover:text-yellow-400 transition">support@sozdaipesnu.ru</a>
+        <div class="sf-footer-bottom">
+            <div>© 2026 СоздайСвоюПесню · ИП Мошкин М.А. · ИНН 720401732483 · ОГРНИП 326723200024868</div>
+            <a href="mailto:support@sozdaipesnu.ru" class="sf-footer-link">support@sozdaipesnu.ru</a>
         </div>
-        <div class="flex justify-center gap-3 flex-wrap text-[11px] text-zinc-400 pt-1">
-            <a href="/pesnya-na-den-rozhdeniya" class="hover:text-yellow-400 transition">Песня на день рождения</a>
-            <span>·</span>
-            <a href="/pesnya-na-yubiley" class="hover:text-yellow-400 transition">Песня на юбилей</a>
-            <span>·</span>
-            <a href="/pesnya-na-svadbu" class="hover:text-yellow-400 transition">Песня на свадьбу</a>
-            <span>·</span>
-            <a href="/pesnya-mame-i-blizkim" class="hover:text-yellow-400 transition">Песня маме и близким</a>
-            <span>·</span>
-            <a href="/pesnya-na-14-fevralya" class="hover:text-yellow-400 transition">14 февраля</a>
-            <span>·</span>
-            <a href="/pesnya-na-23-fevralya" class="hover:text-yellow-400 transition">23 февраля</a>
-            <span>·</span>
-            <a href="/pesnya-na-8-marta" class="hover:text-yellow-400 transition">8 марта</a>
-            <span>·</span>
-            <a href="/art-po-foto" class="hover:text-yellow-400 transition">Открытка по фото</a>
-            <span>·</span>
-            <a href="/zhivaya-gif-pozdravlenie" class="hover:text-yellow-400 transition">Живая открытка GIF</a>
-            <span>·</span>
-            <a href="/novogodnee-pozdravlenie" class="hover:text-yellow-400 transition">Новый год 2027</a>
-        </div>
-    </div>
+    </footer>
 </div>
 
 <script>
@@ -2704,7 +2700,7 @@ var studioTipsPool=['Расширенный режим и детальный б�
 var studioTipsOffset=0,studioTipsTimer=null,STUDIO_TIPS_VISIBLE=1,STUDIO_TIPS_ROTATE_MS=15000;
 function renderStudioTips(){var list=document.getElementById('studioTipsList');if(!list)return;var html='';for(var i=0;i<STUDIO_TIPS_VISIBLE;i++){html+='<li>'+studioTipsPool[(studioTipsOffset+i)%studioTipsPool.length]+'</li>';}list.style.opacity='0';setTimeout(function(){list.innerHTML=html;list.style.opacity='1';},120);}
 function startStudioTipsRotation(){renderStudioTips();if(studioTipsTimer)clearInterval(studioTipsTimer);studioTipsTimer=setInterval(function(){studioTipsOffset=(studioTipsOffset+1)%studioTipsPool.length;renderStudioTips();},STUDIO_TIPS_ROTATE_MS);}
-function initSidebarActions(){document.querySelectorAll('#genrePopularList .genre-chip').forEach(function(chip){chip.addEventListener('click',function(){document.getElementById('ideaInput').value='Создай трек в жанре '+chip.dataset.genre+', энергичный и современный';switchToView('create');document.getElementById('ideaInput').focus();});});var ideas=["Треп про первый снег и тёплые воспоминания","Электронная баллада о потерянном времени","Рок-композиция про бесконечную дорогу","Lo-fi бит для учёбы под дождём","Поп-песня о внезапной любви в метро","Синтвейв трек про ночной город в огнях","Хип-хоп об упорстве и новом старте","Ambient медитация под северное сияние"];var holidayIdeas=["Тёплая поп-песня про бой курантов, ёлку и загаданные желания на Новый год","Романтичная баллада о зимнем вечере, огнях гирлянд и первом снеге вдвоём","Весёлый танцевальный трек про новогоднюю ночь, бенгальские огни и танцы до утра","Душевная песня-подарок близкому человеку с тёплыми пожеланиями в Новый год","Уютная акустическая песня про мандарины, зимний дом и ожидание чуда","Энергичный поп-рок про старт с чистого листа в наступающем новом году","Нежный lo-fi с перезвоном зимних колокольчиков и атмосферой уютной ночи","Праздничная песня для семейного застолья про радость, тепло и общие мечты"];var lastIdea='';document.getElementById('randomIdeaBtn').addEventListener('click',function(){var pool=(document.documentElement.getAttribute('data-holiday')==='newyear')?holidayIdeas:ideas;var filtered=pool.filter(function(x){return x!==lastIdea;});var src=filtered.length?filtered:pool;var idea=src[Math.floor(Math.random()*src.length)];lastIdea=idea;document.getElementById('ideaInput').value=idea;document.getElementById('randomIdeaPreview').textContent=idea;switchToView('create');document.getElementById('ideaInput').focus();});startStudioTipsRotation();}
+function initSidebarActions(){var ideas=["Треп про первый снег и тёплые воспоминания","Электронная баллада о потерянном времени","Рок-композиция про бесконечную дорогу","Lo-fi бит для учёбы под дождём","Поп-песня о внезапной любви в метро","Синтвейв трек про ночной город в огнях","Хип-хоп об упорстве и новом старте","Ambient медитация под северное сияние"];var holidayIdeas=["Тёплая поп-песня про бой курантов, ёлку и загаданные желания на Новый год","Романтичная баллада о зимнем вечере, огнях гирлянд и первом снеге вдвоём","Весёлый танцевальный трек про новогоднюю ночь, бенгальские огни и танцы до утра","Душевная песня-подарок близкому человеку с тёплыми пожеланиями в Новый год","Уютная акустическая песня про мандарины, зимний дом и ожидание чуда","Энергичный поп-рок про старт с чистого листа в наступающем новом году","Нежный lo-fi с перезвоном зимних колокольчиков и атмосферой уютной ночи","Праздничная песня для семейного застолья про радость, тепло и общие мечты"];var lastIdea='';document.getElementById('randomIdeaBtn').addEventListener('click',function(){var pool=(document.documentElement.getAttribute('data-holiday')==='newyear')?holidayIdeas:ideas;var filtered=pool.filter(function(x){return x!==lastIdea;});var src=filtered.length?filtered:pool;var idea=src[Math.floor(Math.random()*src.length)];lastIdea=idea;document.getElementById('ideaInput').value=idea;document.getElementById('randomIdeaPreview').textContent=idea;switchToView('create');document.getElementById('ideaInput').focus();});startStudioTipsRotation();}
 
 document.getElementById('modeProducerCard').addEventListener('click',function(){setStudioMode('producer');});
 document.getElementById('modeExpertCard').addEventListener('click',function(){setStudioMode('expert');});
@@ -4767,14 +4763,6 @@ initProfileThemes();initChips();initSidebarActions();initArtStudio();setStudioMo
       if (!currentIdea) currentIdea = presetIdea.slice(0, 1200);
     } else if (qs.get('utm_source') === 'story_pdf') {
       showToast('Вы пришли по QR-коду из сказки! Опишите идею — и AI создаст песню или колыбельную к книге.');
-    }
-    var sidebarKidsBtn = document.getElementById('sidebarKidsBtn');
-    if (sidebarKidsBtn) {
-      sidebarKidsBtn.addEventListener('click', function() {
-        switchToView('create');
-        var sec = document.getElementById('kidsCornerSection');
-        if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      });
     }
     var kidsLullabyBtn = document.getElementById('kidsLullabyPresetBtn');
     if (kidsLullabyBtn) {
