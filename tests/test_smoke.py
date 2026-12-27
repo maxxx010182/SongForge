@@ -45,6 +45,7 @@ def test_index_html():
     response = client.get("/")
     assert response.status_code == 200
     assert "text/html" in response.headers.get("content-type", "")
+    assert ".sf-page-shell,#mainFooterWrap{position:relative;z-index:2}" in response.text
 
 
 def test_www_host_redirects_home():

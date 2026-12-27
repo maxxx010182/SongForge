@@ -639,7 +639,7 @@
         .art-confirm-actions{display:flex;align-items:center;justify-content:flex-end;gap:.55rem;padding-top:.25rem}
 
         /* ===== ПРЕМИАЛЬНЫЙ НОВОГОДНИЙ РЕЖИМ (лёгкий WebP-фон 85 КБ + SVG, управляется из /admin) ===== */
-        .sf-page-shell{position:relative;z-index:2}
+        .sf-page-shell,#mainFooterWrap{position:relative;z-index:2}
         .sf-holiday-bg{display:none;position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,rgba(7,12,20,.16) 0%,rgba(7,12,20,.46) 55%,rgba(6,10,16,.84) 100%),url('/assets/ny-bg.webp') center top/cover no-repeat}
         html[data-holiday="newyear"] .sf-holiday-bg{display:block}
         html[data-holiday="newyear"] .glass-panel{background:rgba(10,15,24,.60);border-color:rgba(250,204,21,.16)}
@@ -1865,7 +1865,7 @@
 
 <!-- FOOTER -->
 <div id="mainFooterWrap" class="max-w-7xl mx-auto px-4 pb-32 lg:pb-8 mt-10">
-    <div class="border-t border-zinc-800 pt-6 text-center text-xs text-zinc-600 space-y-2">
+    <div class="border-t border-zinc-700/70 pt-6 text-center text-xs text-zinc-400 space-y-2">
         <div class="sf-channels pb-2">
             <a href="https://t.me/create_your_song" target="_blank" rel="noopener noreferrer" class="sf-channel-link" aria-label="Канал в Telegram">
                 <i class="fa-brands fa-telegram text-sm" aria-hidden="true"></i><span>Telegram</span>
@@ -1888,7 +1888,7 @@
             <a href="#" onclick="switchToView('legal');showSection('support');return false;" class="hover:text-yellow-400 transition">Поддержка</a>
             <a href="mailto:support@sozdaipesnu.ru" class="hover:text-yellow-400 transition">support@sozdaipesnu.ru</a>
         </div>
-        <div class="flex justify-center gap-3 flex-wrap text-[11px] text-zinc-500 pt-1">
+        <div class="flex justify-center gap-3 flex-wrap text-[11px] text-zinc-400 pt-1">
             <a href="/pesnya-na-den-rozhdeniya" class="hover:text-yellow-400 transition">Песня на день рождения</a>
             <span>·</span>
             <a href="/pesnya-na-yubiley" class="hover:text-yellow-400 transition">Песня на юбилей</a>
