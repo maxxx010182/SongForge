@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from backend.logger import log
+from backend.services import helper_desk
 from backend.services.art_director import check_art_safety
 from backend.services.bot_support import (
     SUPPORT_PROMPT_TEXT,
@@ -43,6 +44,7 @@ from backend.services.story_service import (
     STAGE_STYLE,
     STAGE_THEME,
     StoryService,
+    sign_story_pdf,
 )
 from backend.settings import (
     DATA_DIR,
@@ -324,7 +326,7 @@ class StoryMaxBot:
         text = (
             "✨ Создадим сказку, где главный герой — ваш ребёнок!\n\n"
             "• Настоящее лицо героя по 1 фото на всех иллюстрациях\n"
-            "• 14 волшебных миров (56 сюжетов + своя идея) и 8 стилей рисунка\n"
+            "• 14 волшебных миров (56 сюжетов + своя идея) и 10 стилей рисунка\n"
             "• Тёплая история с доброй моралью, любимым питомцем или игрушкой\n"
             "• 12 страниц (обложка, титул и 10 сцен с героем) — выбираете удобный формат PDF для печати\n\n"
             "Первую обложку по вашему фото рисуем бесплатно 👇"
@@ -371,9 +373,9 @@ class StoryMaxBot:
         site = (SITE_URL or "https://sozdaipesnu.ru").rstrip("/")
         text = (
             "💬 Как создаётся книга:\n"
-            "1. Вы выбираете имя, возраст (6 групп), один из 8 стилей и любой из 56 сюжетов в 14 мирах (или пишете свою идею).\n"
+            "1. Вы выбираете имя, возраст (6 групп), один из 10 стилей и любой из 56 сюжетов в 14 мирах (или пишете свою идею).\n"
             "2. Присылаете 1 крупное фото — нейросеть сохраняет узнаваемое лицо и бесплатно рисует обложку.\n"
-            "3. Умный сказочник пишет цельную историю с доброй моралью, а нейросеть рисует 10 иллюстраций с героем — получается готовая книга на 12 страниц (обложка, титул и 10 разворотов). После готовности вы выбираете нужный формат PDF для печати (A4, A5 или квадрат).\n\n"
+            "3. Умный сказочник пишет цельную историю с доброй моралью, а нейросеть рисует 10 иллюстраций с героем — получается готовая книга на 12 страниц (обложка, титул и 10 разворотов). После готовности вы выбираете нужный формат PDF для печати (книга A4, альбом A4 или квадрат 21×21 см).\n\n"
             "🔒 Обработка фото:\n"
             "Фотография используется только для создания вашей книги и автоматически удаляется сразу после генерации."
         )
@@ -528,9 +530,15 @@ class StoryMaxBot:
         row2.append(_cb_btn("✏️ Изменить анкету", "edit_quiz"))
         buttons = [
             [_cb_btn(f"✨ Создать сказку — {price} ₽", f"buy:{pkg}:{book['id']}", intent="positive")],
-            row2,
-            [_cb_btn("🏠 Меню", "menu"), _cb_btn("💬 Поддержка", "support:ask")],
         ]
+        if helper_desk.is_owner(contact.get("max_user_id") or ""):
+            buttons.append([_cb_btn("🧪 Бесплатный тест (админ)", f"admin_free_test:{book['id']}")])
+        buttons.extend(
+            [
+                row2,
+                [_cb_btn("🏠 Меню", "menu"), _cb_btn("💬 Поддержка", "support:ask")],
+            ]
+        )
         self._send(
             contact,
             f"📖 {book['title']}\n\n"
@@ -645,6 +653,30 @@ class StoryMaxBot:
             parts = payload.split(":", 2)
             if len(parts) == 3:
                 self._handle_buy(contact, pkg_id=parts[1], book_id=parts[2])
+            return
+        if payload.startswith("admin_free_test:"):
+            if not helper_desk.is_owner(contact.get("max_user_id") or ""):
+                return
+            book_id = payload.split(":", 1)[1]
+            book = self.story.get_book(book_id)
+            if not book or book["contact_id"] != contact["id"]:
+                self._send(contact, "Книга не найдена.")
+                return
+            if str(book["status"]) in {"queued", "generating"}:
+                self._send(contact, "⏳ Книга уже в очереди и рисуется.")
+                return
+            if str(book["status"]) == "done":
+                self._send_ready_formats(contact, book)
+                return
+            queued = self.story.mark_admin_test_queued(book_id)
+            if queued and queued["status"] == "queued":
+                self._send(
+                    contact,
+                    f"🧪 Админ-тест запущен для «{book['title']}»!\n\n"
+                    "Рисуем 10 иллюстраций с героем (~2–4 минуты) — прогресс и готовый PDF придут прямо сюда.",
+                )
+            else:
+                self._send(contact, "Не удалось запустить тест — проверьте статус книги.")
             return
         if payload.startswith("check_pay:"):
             book_id = payload.split(":", 1)[1]
@@ -898,18 +930,32 @@ class StoryMaxBot:
             log.exception("PDF build failed book=%s fmt=%s", book_id, fmt_id)
             self._send(contact, f"Не удалось собрать PDF: {exc}")
             return
+
+        sig = sign_story_pdf(book_id, fmt_id)
+        site = (SITE_URL or "https://sozdaipesnu.ru").rstrip("/")
+        dl_url = f"{site}/api/story-pdf/{book_id}/{fmt_id}?sig={sig}"
+
         payload = self.api.upload_file_bytes(filename, raw, content_type="application/pdf")
-        if not payload:
-            self._send(contact, "Не получилось отправить файл в чат — попробуйте нажать кнопку формата ещё раз.")
-            return
-        self.api.send_file(
-            user_id=contact["max_user_id"],
-            text=(
-                f"📖 «{book['title']}» ({filename})\n\n"
-                "Приятного чтения! Вы можете скачать и другие форматы по кнопкам выше."
-            ),
-            file_payload=payload,
-        )
+        sent = None
+        if payload:
+            sent = self.api.send_file(
+                user_id=contact["max_user_id"],
+                text=(
+                    f"📖 «{book['title']}» ({filename})\n\n"
+                    "Приятного чтения! Вы можете скачать и другие форматы по кнопкам выше."
+                ),
+                file_payload=payload,
+            )
+        if not sent:
+            self._send(
+                contact,
+                f"📖 «{book['title']}» ({filename}) готова!\n\n"
+                "MAX не прикрепил файл напрямую в чат — скачайте PDF по защищённой ссылке:",
+                [
+                    [_link_btn(f"📥 Скачать PDF ({filename})", dl_url)],
+                    [_cb_btn("💬 Поддержка", "support:ask")],
+                ],
+            )
 
     # ------------------------------------------------------------------
     # Уведомления после оплаты, прогресс, доставка форматов и дожимы

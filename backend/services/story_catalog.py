@@ -107,13 +107,24 @@ STORY_STYLES: tuple[ArtStyle, ...] = (
     ),
     ArtStyle(
         id="clay",
-        label="🧸 Пластилиновая сказка",
-        short_hint="Тёплая handmade-сцена из мягкого пластилина и фетра",
+        label="🧸 Пластилиновый мир",
+        short_hint="Настоящая лепка из пластилина (без ткани и фетра)",
         prompt_rule=(
-            "Authentic handcrafted stop-motion plasticine claymation movie still, polymer clay miniature diorama, "
-            "visible soft matte modeling-clay texture and subtle sculpting marks across BOTH scenery AND the "
-            "sculpted clay hero (sculpted matte clay hair, clay knitted sweater, rounded stylized clay cheeks while "
-            "keeping clear facial likeness, ZERO smooth photorealistic skin, NOT glossy CGI), cozy handmade felt props, warm studio lighting"
+            "Authentic stop-motion plasticine claymation movie still, pure hand-sculpted modeling clay miniature diorama, "
+            "bold chunky sculpted clay textures and subtle finger sculpting marks across BOTH scenery AND the "
+            "sculpted clay hero (sculpted matte plasticine hair strands, sculpted clay sweater, stylized clay facial "
+            "volume while keeping clear facial likeness, ZERO smooth photorealistic human skin, ZERO fabric, ZERO felt, "
+            "ZERO knitted wool, ZERO fluffy fur, NOT CGI render), warm studio miniature spotlight"
+        ),
+    ),
+    ArtStyle(
+        id="felt",
+        label="🧶 Фетр и вязаная сказка",
+        short_hint="Уютные игрушки из мягкого фетра, пуговок и ниток",
+        prompt_rule=(
+            "Charming handcrafted needle-felted wool and cozy knitted fabric miniature diorama, soft felt storybook puppets, "
+            "delicate stitched cloth details, wooden buttons and wool plush companions, knitted cozy sweater textures "
+            "while keeping clear recognizable face of the hero, warm golden handmade craft studio lighting"
         ),
     ),
     ArtStyle(
@@ -151,6 +162,15 @@ STORY_STYLES: tuple[ArtStyle, ...] = (
         prompt_rule=(
             "Crisp modern children's adventure picture-book illustration, clean expressive lines, "
             "vivid balanced colors, playful dynamic framing"
+        ),
+    ),
+    ArtStyle(
+        id="paper_cut",
+        label="✂️ Бумажная диорама",
+        short_hint="Волшебная объёмная книга из резной цветной бумаги",
+        prompt_rule=(
+            "Enchanting layered pop-up cut-paper storybook diorama illustration, crafted multi-plane textured art cardstock, "
+            "clean scissor-cut shadows and warm miniature backlighting between paper trees and stars, cohesive handmade paper craft look"
         ),
     ),
 )
@@ -304,7 +324,7 @@ STORY_THEMES: tuple[StoryTheme, ...] = (
             StoryPlot("ty_night", "Ночное путешествие по комнате", "Фантазия превращает обычный вечер в сказку", "Плюшевый мишка приглашает героя прокатиться на поезде вокруг книжного шкафа."),
             StoryPlot("ty_button", "Пропавшая пуговка зайца", "Забота о друзьях важнее любых игр", "Игрушки вместе ищут любимую пуговку и учатся убирать комнату с улыбкой."),
             StoryPlot("ty_castle", "Крепость из кубиков", "Вместе легко построить целый мир", "Герой помогает кубикам и солдатикам достроить самую высокую башню до луны."),
-            StoryPlot("ty_lullaby", "Как игрушки искали сладкий сон", "Уют и спокойствие приносят добрые сны", "Перед сном герои укладывают сонного щеночка под звёздным одеялом."),
+            StoryPlot("ty_lullaby", "Тайна сладкого сна", "Уют и спокойствие приносят добрые сны", "Перед сном герои укладывают сонного щеночка под звёздным одеялом."),
         ),
     ),
     StoryTheme(

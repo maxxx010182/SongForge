@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import mimetypes
+import time
 from pathlib import Path
 
 import requests
@@ -415,13 +416,39 @@ class MaxApi:
             )
         if attachments:
             body["attachments"] = attachments
-        return self._request(
-            "POST",
-            "/messages",
-            params={"user_id": int(user_id)},
-            json_body=body,
-            timeout=40 if file_payload else 20,
-        )
+        if not file_payload:
+            return self._request(
+                "POST",
+                "/messages",
+                params={"user_id": int(user_id)},
+                json_body=body,
+                timeout=20,
+            )
+        # MAX асинхронно дообрабатывает только что загруженный PDF (`attachment.not.ready`)
+        delays = (1.5, 2.5, 3.5, 5.0, 7.0)
+        for attempt in range(len(delays) + 1):
+            packed = self._call(
+                "POST",
+                "/messages",
+                params={"user_id": int(user_id)},
+                json_body=body,
+                timeout=45,
+            )
+            if packed is None:
+                return None
+            status, data = packed
+            if status < 400 and data is not None:
+                return data
+            code = str(data.get("code") or "").lower() if isinstance(data, dict) else ""
+            msg = str(data.get("message") or "").lower() if isinstance(data, dict) else ""
+            not_ready = status == 400 and (
+                "not.ready" in code or "not.processed" in msg or "attachment" in code
+            )
+            if attempt < len(delays) and (not_ready or status >= 500):
+                time.sleep(delays[attempt])
+                continue
+            return None
+        return None
 
     def send_file(
         self,

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import re
 import uuid
@@ -40,9 +42,24 @@ from backend.services.story_writer import (
     build_cover_prompt,
     build_page_illustration_prompt,
 )
-from backend.settings import DATA_DIR, SITE_URL
+from backend.settings import DATA_DIR, SITE_URL, STORY_MAX_BOT_TOKEN
 
 STORY_STORAGE_DIR = DATA_DIR / "storybooks"
+
+
+def _pdf_sign_secret() -> bytes:
+    seed = (STORY_MAX_BOT_TOKEN or "songforge-story-dev-pdf").encode("utf-8")
+    return hashlib.sha256(seed + b":pdf-dl-v1").digest()
+
+
+def sign_story_pdf(book_id: str, format_id: str) -> str:
+    msg = f"{book_id}:{format_id}".encode("utf-8")
+    return hmac.new(_pdf_sign_secret(), msg, hashlib.sha256).hexdigest()[:24]
+
+
+def verify_story_pdf_sig(book_id: str, format_id: str, sig: str) -> bool:
+    expected = sign_story_pdf(book_id, format_id)
+    return bool(sig) and hmac.compare_digest(expected, str(sig).strip())
 
 STAGE_IDLE = "idle"
 STAGE_NAME = "name"
@@ -361,6 +378,8 @@ class StoryService:
             _remove_file_quiet(str(photo_path))
             raise
 
+        clean_cover_path = bdir / "cover_clean.jpg"
+        clean_cover_path.write_bytes(raw_cover)
         cover_path = bdir / "cover.jpg"
         cover_path.write_bytes(stamped)
 
@@ -466,6 +485,8 @@ class StoryService:
             idempotency_prefix=f"reroll-{book_id}-{next_seed}",
         )
         stamped = stamp_cover_title(raw_cover, book["title"])
+        clean_cover_path = _story_dir(book_id) / "cover_clean.jpg"
+        clean_cover_path.write_bytes(raw_cover)
         cover_path = _story_dir(book_id) / "cover.jpg"
         cover_path.write_bytes(stamped)
         with get_connection() as conn:
@@ -514,6 +535,27 @@ class StoryService:
                 (order["order_id"], STORY_PRICES[pkg], utc_now(), book_id),
             )
         return order
+
+    def mark_admin_test_queued(self, book_id: str) -> dict | None:
+        """Бесплатный запуск генерации книги без оплаты (только для ADMIN_MAX_USER_ID)."""
+        book = self.get_book(book_id)
+        if not book:
+            return None
+        now = utc_now()
+        with get_connection() as conn:
+            conn.execute(
+                """
+                UPDATE story_books
+                SET status = 'queued',
+                    paid_at = ?,
+                    next_nudge_at = NULL,
+                    fail_msg = '',
+                    updated_at = ?
+                WHERE id = ? AND status IN ('cover_ready', 'failed')
+                """,
+                (now, now, book_id),
+            )
+        return self.get_book(book_id)
 
     def on_order_paid(self, order_id: str) -> dict | None:
         """Вызывается после GetPlatinum/stub webhook оплаты сказки."""
@@ -703,6 +745,34 @@ class StoryService:
                 )
             book["moral"] = polished.moral
 
+        # Отдельный агент-иллюстратор строит 10 разных локаций/ракурсов с общим cast_lock персонажей
+        if not story_data.get("directed") and hasattr(self._writer, "direct_illustrations"):
+            plan_to_direct = StoryPlan(
+                title=book["title"],
+                moral=book["moral"],
+                hero_visual=str(book.get("hero_visual") or story_data.get("hero_visual") or ""),
+                cover_scene_prompt=str(story_data.get("cover_scene_prompt") or ""),
+                pages=raw_pages,
+            )
+            directed = self._writer.direct_illustrations(
+                plan_to_direct,
+                hero_name=book["hero_name"],
+                age_id=book["age_id"],
+                theme_id=book["theme_id"],
+                style_id=book["style_id"],
+                facts=book["facts"],
+            )
+            raw_pages = directed.pages
+            cast_lock = directed.cast_lock or directed.hero_visual
+            story_data["pages"] = raw_pages
+            story_data["cast_lock"] = cast_lock
+            story_data["directed"] = True
+            with get_connection() as conn:
+                conn.execute(
+                    "UPDATE story_books SET story_json = ?, updated_at = ? WHERE id = ?",
+                    (json.dumps(story_data, ensure_ascii=False), utc_now(), book_id),
+                )
+
         existing_pages = _load_json(book.get("pages_json") or "[]", [])
         done_by_idx: dict[int, dict] = {}
         for item in existing_pages:
@@ -713,14 +783,17 @@ class StoryService:
 
         refs: list[Path] = []
         orig_photo = Path(str(book.get("photo_path") or ""))
+        cover_clean = bdir / "cover_clean.jpg"
         cover_path = Path(str(book.get("cover_path") or ""))
+        cover_ref = cover_clean if cover_clean.is_file() else cover_path
         if orig_photo.is_file():
             refs.append(orig_photo)
-        if cover_path.is_file():
-            refs.append(cover_path)
+        if cover_ref.is_file():
+            refs.append(cover_ref)
 
         age = get_age(book["age_id"])
         hero_visual = str(book.get("hero_visual") or story_data.get("hero_visual") or "")
+        cast_lock = str(story_data.get("cast_lock") or hero_visual)
 
         results: list[dict] = []
         for idx, page_spec in enumerate(raw_pages[:STORY_PAGES_COUNT], start=1):
@@ -736,6 +809,8 @@ class StoryService:
                 style_id=book["style_id"],
                 age_label=age.label,
                 page_num=idx,
+                cast_lock=cast_lock,
+                has_cover_ref=bool(cover_ref.is_file()),
             )
             try:
                 img_bytes, provider = self._images.generate_image(

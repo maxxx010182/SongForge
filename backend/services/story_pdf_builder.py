@@ -778,8 +778,8 @@ def render_format_guide_image() -> bytes:
     sb = draw.textbbox((0, 0), sub, font=sub_f)
     draw.text(((w - (sb[2] - sb[0])) // 2, 78), sub, font=sub_f, fill=(180, 178, 194))
 
-    col_w = 370
-    gap = 35
+    col_w = 344
+    gap = 24
     start_x = (w - (col_w * 3 + gap * 2)) // 2
 
     title_f = _font(22, bold=True)

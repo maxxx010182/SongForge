@@ -544,3 +544,184 @@ def test_bot_support_roundtrip_and_clay_style_and_consents(monkeypatch):
                 (uid, song_uid),
             )
             conn.execute("DELETE FROM helper_chats WHERE reply_max_user_id IN (?, ?)", (uid, song_uid))
+
+
+def test_v232_illustrator_pdf_retry_styles_and_admin_test(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend import settings
+    from backend.services.bot_support import SUPPORT_PROMPT_TEXT
+    from backend.services.max_api import MaxApi
+    from backend.services.story_catalog import STORY_STYLES, get_plot, get_style
+    from backend.services.story_pdf_builder import render_format_guide_image
+    from backend.services.story_writer import (
+        StoryPlan,
+        StoryWriter,
+        build_page_illustration_prompt,
+    )
+
+    init_db()
+    limiter.reset()
+    monkeypatch.setattr(ss_mod, "STORY_STORAGE_DIR", tmp_path / "storybooks")
+    monkeypatch.setattr(app_mod, "STORY_MAX_BOT_TOKEN", "story-test-token")
+    monkeypatch.setattr(ss_mod, "STORY_MAX_BOT_TOKEN", "story-test-token")
+
+    # 1. Разделение пластилина и фетра + 10-й стиль + заголовок ty_lullaby + текст поддержки без «возврата»
+    assert len(STORY_STYLES) == 10
+    assert "ZERO felt" in get_style("clay").prompt_rule
+    assert "needle-felted" in get_style("felt").prompt_rule
+    assert get_style("paper_cut").label == "✂️ Бумажная диорама"
+    assert get_plot("toys", "ty_lullaby").title == "Тайна сладкого сна"
+    assert "возврат" not in SUPPORT_PROMPT_TEXT.lower()
+    assert "сотрудничеств" in SUPPORT_PROMPT_TEXT.lower()
+
+    # Проверка ширины макета 3 форматов
+    guide_bytes = render_format_guide_image()
+    assert guide_bytes.startswith(b"\xff\xd8")
+
+    # 2. Художник-иллюстратор direct_illustrations + жёсткое разделение 2 референсов (без комнаты с обложки)
+    prompts_10 = [
+        {"page": i, "illustration_prompt": f"Outdoor scene #{i} in enchanted snowy forest, different camera angle #{i}"}
+        for i in range(1, 11)
+    ]
+
+    class _MockLlm:
+        def complete(self, system: str, user_msg: str, max_tokens: int = 2000, temperature: float = 0.7) -> str:
+            return json.dumps(
+                {
+                    "cast_lock": "girl in cream knitted sweater with ginger cat Busya and husky Buran",
+                    "pages": prompts_10,
+                },
+                ensure_ascii=False,
+            )
+
+    sw = StoryWriter(llm=_MockLlm())
+    raw_plan = StoryPlan(
+        title="Ариша: Как игрушки нашли свет",
+        moral="Дружба сильнее темноты.",
+        hero_visual="cream sweater",
+        cover_scene_prompt="cozy bedroom at night",
+        pages=[{"scene_title": f"Глава {i}", "text": f"Сцена {i}", "illustration_prompt": "bedroom"} for i in range(1, 11)],
+    )
+    directed = sw.direct_illustrations(
+        raw_plan,
+        hero_name="Ариша",
+        age_id="4_6",
+        theme_id="toys",
+        style_id="clay",
+        facts="кошка Буся и хаски Буран",
+    )
+    assert "Busya" in directed.cast_lock and "Buran" in directed.cast_lock
+    assert len(directed.pages) == 10
+    assert "Outdoor scene #4" in directed.pages[3]["illustration_prompt"]
+
+    page_prompt = build_page_illustration_prompt(
+        scene_prompt=directed.pages[3]["illustration_prompt"],
+        hero_visual=directed.hero_visual,
+        style_id="clay",
+        age_label="4–6 лет",
+        page_num=4,
+        cast_lock=directed.cast_lock,
+        has_cover_ref=True,
+    )
+    assert "COMPLETELY IGNORE AND REPLACE the background" in page_prompt
+    assert "Busya" in page_prompt
+
+    # 3. MaxApi.send_file retry при 400 attachment.not.ready -> 200 OK
+    calls = {"n": 0}
+    real_max = MaxApi("tok-123")
+
+    def _fake_call(method: str, path: str, *, params=None, json_body=None, timeout: int = 20):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return 400, {"code": "attachment.not.ready", "message": "file processing"}
+        return 200, {"message": {"body": {"mid": "mid_retry_ok"}}}
+
+    monkeypatch.setattr(real_max, "_call", _fake_call)
+    monkeypatch.setattr("backend.services.max_api.time.sleep", lambda _s: None)
+    ok_res = real_max.send_file(user_id=12345, text="PDF", file_payload={"token": "f1"})
+    assert calls["n"] == 2
+    assert ok_res == {"message": {"body": {"mid": "mid_retry_ok"}}}
+
+    # 4. Бесплатный тест только для ADMIN_MAX_USER_ID + cover_clean.jpg + подписанная ссылка скачивания PDF
+    uid = _uid()
+    other_uid = _uid()
+    fake_images = FakeStoryImages()
+    svc = StoryService(writer=FakeWriter(), image_engine=fake_images)
+    api = FakeStoryMaxApi()
+    bot = StoryMaxBot(api=api, story=svc)
+    prev_owner = settings.ADMIN_MAX_USER_ID
+    settings.ADMIN_MAX_USER_ID = str(uid)
+    monkeypatch.setattr(app_mod, "story_max_bot", bot)
+    try:
+        # Чужой не может нажать admin_free_test и не видит кнопку
+        c_other = svc.get_or_create_contact(max_user_id=other_uid, name="Чужой")
+        svc.grant_consent(c_other["id"])
+        svc.update_contact(
+            c_other["id"],
+            draft_patch={
+                "hero_name": "Иван",
+                "age_id": "4_6",
+                "style_id": "clay",
+                "theme_id": "toys",
+                "plot_id": "ty_lullaby",
+            },
+        )
+        b_other = svc.create_free_cover(contact=svc.get_contact_by_id(c_other["id"]), photo_bytes=_png_bytes())
+        bot._send_cover_offer(svc.get_contact_by_id(c_other["id"]), b_other)
+        other_btns = [b["text"] for row in api.sent[-1]["buttons"] for b in row]
+        assert not any("Бесплатный тест" in t for t in other_btns)
+        bot.handle_update(_cb_upd(other_uid, f"admin_free_test:{b_other['id']}"))
+        assert svc.get_book(b_other["id"])["status"] == "cover_ready"
+
+        # Владелец видит кнопку и запускает бесплатный тест
+        c_own = svc.get_or_create_contact(max_user_id=uid, name="Владелец")
+        svc.grant_consent(c_own["id"])
+        svc.update_contact(
+            c_own["id"],
+            draft_patch={
+                "hero_name": "Ариша",
+                "age_id": "4_6",
+                "style_id": "clay",
+                "theme_id": "toys",
+                "plot_id": "ty_lullaby",
+                "facts": "кошка Буся и хаски Буран",
+            },
+        )
+        b_own = svc.create_free_cover(contact=svc.get_contact_by_id(c_own["id"]), photo_bytes=_png_bytes())
+        book_id = b_own["id"]
+        assert (tmp_path / "storybooks" / book_id / "cover_clean.jpg").is_file()
+
+        bot._send_cover_offer(svc.get_contact_by_id(c_own["id"]), b_own)
+        own_btns = [b["text"] for row in api.sent[-1]["buttons"] for b in row]
+        assert any("Бесплатный тест" in t for t in own_btns)
+
+        bot.handle_update(_cb_upd(uid, f"admin_free_test:{book_id}"))
+        assert svc.get_book(book_id)["status"] == "queued"
+
+        claimed = process_due_story_jobs(story_service=svc, story_bot=bot, sync=True)
+        assert claimed == 1
+        assert svc.get_book(book_id)["status"] == "done"
+        # Страницы получали чистую обложку cover_clean.jpg как второй референс
+        page_calls = [c for c in fake_images.calls if c["prefix"].startswith(f"pg-{book_id}-")]
+        assert len(page_calls) == 10
+        assert all(c["refs"] and c["refs"][-1].endswith("cover_clean.jpg") for c in page_calls)
+
+        # Fallback: если send_file вернул None -> приходит кнопка с подписанной ссылкой /api/story-pdf/...
+        monkeypatch.setattr(api, "send_file", lambda **_kw: None)
+        bot.handle_update(_cb_upd(uid, f"pdf:a4_portrait:{book_id}"))
+        dl_urls = [b.get("url") for row in api.sent[-1]["buttons"] for b in row if b.get("url")]
+        assert len(dl_urls) == 1 and f"/api/story-pdf/{book_id}/a4_portrait?sig=" in dl_urls[0]
+
+        client = TestClient(app_mod.app)
+        assert client.get(f"/api/story-pdf/{book_id}/a4_portrait?sig=bad").status_code == 403
+        rel_path = "/" + dl_urls[0].split("://", 1)[1].split("/", 1)[1]
+        pdf_resp = client.get(rel_path)
+        assert pdf_resp.status_code == 200
+        assert pdf_resp.headers.get("content-type") == "application/pdf"
+        assert pdf_resp.content.startswith(b"%PDF-")
+    finally:
+        settings.ADMIN_MAX_USER_ID = prev_owner
+        _cleanup_story_uid(uid)
+        _cleanup_story_uid(other_uid)

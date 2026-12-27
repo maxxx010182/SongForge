@@ -107,6 +107,7 @@ from backend.services.max_bot import MaxBot
 from backend.services.messenger_service import MessengerService, webhook_secret
 from backend.services.story_image_engine import resolve_temp_ref
 from backend.services.story_max_bot import StoryMaxBot, story_webhook_secret
+from backend.services.story_service import verify_story_pdf_sig
 from backend.services.beta_guards import BetaGuards
 from backend.services.generation_quota_service import GenerationQuotaService
 from backend.services.guest_service import GuestService
@@ -198,7 +199,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.231", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.232", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -1431,6 +1432,29 @@ async def get_story_temp_ref(token: str):
         path,
         media_type=media,
         headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/api/story-pdf/{book_id}/{format_id}")
+async def download_story_pdf(book_id: str, format_id: str, sig: str = ""):
+    if not verify_story_pdf_sig(book_id, format_id, sig):
+        raise HTTPException(status_code=403, detail="Invalid signature")
+    book = story_max_bot.story.get_book(book_id)
+    if not book or str(book.get("status") or "") != "done":
+        raise HTTPException(status_code=404, detail="Book not found")
+    try:
+        pdf_path, filename = await run_in_threadpool(
+            story_max_bot.story.ensure_pdf_for_format,
+            book_id=book_id,
+            format_id=format_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return FileResponse(
+        pdf_path,
+        media_type="application/pdf",
+        filename=filename,
+        headers={"Cache-Control": "private, no-store"},
     )
 
 

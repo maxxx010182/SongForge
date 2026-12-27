@@ -61,6 +61,16 @@ _BEAT_BLUEPRINT = (
 )
 
 
+def _join_hero_title(hero_name: str, plot_title: str) -> str:
+    tail = (plot_title or "").strip()
+    if not tail:
+        return f"{hero_name} и волшебная сказка"
+    low = tail.lower()
+    if low.startswith(("как ", "где ", "когда ", "почему ", "кто ", "что ")):
+        return f"{hero_name}: {tail}"
+    return f"{hero_name} и {tail}"
+
+
 @dataclass
 class StoryPlan:
     title: str
@@ -68,6 +78,7 @@ class StoryPlan:
     hero_visual: str
     cover_scene_prompt: str
     pages: list[dict[str, str]]  # [{"scene_title": ..., "text": ..., "illustration_prompt": ...}]
+    cast_lock: str = ""
 
 
 def build_cover_prompt(
@@ -112,18 +123,35 @@ def build_page_illustration_prompt(
     style_id: str,
     age_label: str,
     page_num: int,
+    cast_lock: str = "",
+    has_cover_ref: bool = True,
 ) -> str:
-    """Единый промпт для каждой из 10 страниц с сохранением внешности героя."""
+    """Единый промпт для каждой из 10 страниц: персонажи с обложки, но полностью новая сцена и ракурс."""
     style = get_style(style_id)
-    visual_anchor = f"Consistent hero appearance & outfit: {hero_visual}. " if hero_visual else ""
+    cast_desc = (cast_lock or hero_visual or "").strip()
+    visual_anchor = (
+        f"Recurring characters cast to preserve: {cast_desc}. " if cast_desc else ""
+    )
+    if has_cover_ref:
+        ref_rules = (
+            "REFERENCE ROLES (STRICT): Reference image 1 is ONLY for the child hero's recognizable face, eyes, and hair shape "
+            f"(age group: {age_label}). Reference image 2 is ONLY for consistent character outfit design and recurring "
+            "companion pets/toys (keep their exact colors, species/type, and count when present in this scene). "
+            "CRITICAL SCENE RULE: COMPLETELY IGNORE AND REPLACE the background, room, bedroom, bed, window, walls, shelf, "
+            "and props from Reference image 2! DO NOT place characters back into the cover setting. "
+        )
+    else:
+        ref_rules = (
+            "The main character must keep the recognizable face, hair, and likeness of the person in the reference photo "
+            f"(age group: {age_label}). "
+        )
     return (
         f"{style.prompt_rule}. "
-        f"Children's storybook illustration for page {page_num} of 10. "
-        f"The main character must keep the recognizable face, hair, and likeness of the person in the reference photos "
-        f"(age group: {age_label}), rendered authentically in the {style.label} art medium. {visual_anchor}"
-        f"Scene action: {scene_prompt}. "
-        f"Warm cohesive storybook palette, clear focal character, full-bleed scenic composition. "
-        f"Art medium fidelity: keep character and background united in the chosen artistic medium, never as a raw photo cutout. "
+        f"Children's storybook illustration for scene {page_num} of 10. "
+        f"{ref_rules}{visual_anchor}"
+        f"NEW LOCATION, CAMERA ANGLE & ACTION: {scene_prompt}. "
+        f"Candid storytelling composition: characters engaged inside the plot setting, never repeating a static straight-at-camera portrait. "
+        f"Art medium fidelity: keep character and background united in the {style.label} medium ({style.short_hint}), never a raw photo cutout. "
         f"CRITICAL RULE: NO text, NO letters, NO captions, NO speech bubbles, NO watermarks in the image."
     )
 
@@ -290,6 +318,94 @@ class StoryWriter:
             log.info("story_writer polish skipped cleanly: %s", exc)
         return plan
 
+    def direct_illustrations(
+        self,
+        plan: StoryPlan,
+        *,
+        hero_name: str,
+        age_id: str,
+        theme_id: str,
+        style_id: str,
+        facts: str = "",
+    ) -> StoryPlan:
+        """Отдельный агент «Художник-иллюстратор»: делает 10 разных локаций и ракурсов без клонирования фона обложки."""
+        age = get_age(age_id)
+        theme = get_theme(theme_id)
+        style = get_style(style_id)
+        system = (
+            "You are the Lead Children's Book Art Director & Storyboard Artist. "
+            "You receive a 10-page illustrated story in Russian plus the cover description and user details. "
+            "Your critical goal is visual variety and character continuity:\n"
+            "1) Create a crisp English `cast_lock`: hero's consistent outfit colors + EXACT list/count/appearance "
+            "of any recurring companions/pets/toys mentioned in `hero_visual` or `facts` (never add extra pets, never include furniture/rooms).\n"
+            "2) Write 10 DISTINCT English visual `illustration_prompt` descriptions matching each page's Russian plot.\n"
+            "   • EVERY page MUST feature a DIFFERENT camera angle/shot (wide panorama, over-the-shoulder trail view, "
+            "medium playful crouching action, low-angle wonder gaze, doorway perspective, etc.) and candid interaction—NEVER 10 identical centered front-facing room portraits!\n"
+            "   • Move characters out of the cover's room/backdrop across magical settings fitting `theme` and the chapter text "
+            "(paths, meadows, bridges, starry hills, caves, workshops, celebrations, peaceful return).\n"
+            "Reply STRICTLY with one valid JSON object without markdown."
+        )
+        scenes_brief = [
+            {
+                "page": idx + 1,
+                "scene_title": p.get("scene_title", ""),
+                "text": p.get("text", ""),
+                "old_prompt": p.get("illustration_prompt", ""),
+            }
+            for idx, p in enumerate(plan.pages[:STORY_PAGES_COUNT])
+        ]
+        user_msg = (
+            f"Title: {plan.title}\n"
+            f"Hero: {hero_name} (age: {age.label})\n"
+            f"Theme world: {theme.label} — {theme.world_hint}\n"
+            f"Art style: {style.label} — {style.short_hint}\n"
+            f"User facts/companions/toys (preserve exact companions/count if any): {facts or 'none specified'}\n"
+            f"Existing hero_visual: {plan.hero_visual}\n"
+            f"Cover backdrop already used (DO NOT clone this room on pages 1–9): {plan.cover_scene_prompt}\n\n"
+            f"Story pages:\n{json.dumps(scenes_brief, ensure_ascii=False)}\n\n"
+            "Return JSON strictly:\n"
+            "{\n"
+            '  "cast_lock": "Short English description of hero outfit + exact recurring companions/toys (zero rooms/furniture)",\n'
+            '  "pages": [\n'
+            '    {"page": 1, "illustration_prompt": "Rich English Art-Director scene (35-55 words): distinct setting, distinct camera framing, candid action, lighting, NO text"}\n'
+            "  ]\n"
+            "}\n"
+            f"Must contain exactly {STORY_PAGES_COUNT} items in `pages`."
+        )
+        try:
+            raw = self._client().complete(
+                system,
+                user_msg,
+                max_tokens=3000,
+                temperature=0.72,
+            )
+            parsed = _parse_story_json(raw)
+            new_pages = parsed.get("pages") if isinstance(parsed, dict) else None
+            if isinstance(new_pages, list) and len(new_pages) >= STORY_PAGES_COUNT:
+                cast_lock = str(parsed.get("cast_lock") or plan.hero_visual).strip()[:280]
+                directed: list[dict[str, str]] = []
+                for idx, orig in enumerate(plan.pages[:STORY_PAGES_COUNT]):
+                    item = new_pages[idx] if isinstance(new_pages[idx], dict) else {}
+                    ill = str(item.get("illustration_prompt") or orig.get("illustration_prompt") or "").strip()
+                    directed.append(
+                        {
+                            "scene_title": orig.get("scene_title", f"Глава {idx + 1}"),
+                            "text": orig.get("text", ""),
+                            "illustration_prompt": ill,
+                        }
+                    )
+                return StoryPlan(
+                    title=plan.title,
+                    moral=plan.moral,
+                    hero_visual=cast_lock or plan.hero_visual,
+                    cover_scene_prompt=plan.cover_scene_prompt,
+                    pages=directed,
+                    cast_lock=cast_lock,
+                )
+        except Exception as exc:
+            log.info("story_writer direct_illustrations fallback used: %s", exc)
+        return plan
+
 
 def _parse_story_json(raw: str) -> dict | None:
     text = (raw or "").strip()
@@ -314,7 +430,9 @@ def _normalize_plan(
     plot,
     seed_title: str,
 ) -> StoryPlan:
-    title = (seed_title or str(data.get("title") or "")).strip() or f"{hero_name} и {plot.title}"
+    title = (seed_title or str(data.get("title") or "")).strip() or _join_hero_title(hero_name, plot.title)
+    if title.startswith(f"{hero_name} и ") and title[len(f"{hero_name} и "):].lstrip().lower().startswith(("как ", "где ", "когда ", "почему ")):
+        title = _join_hero_title(hero_name, title[len(f"{hero_name} и "):])
     moral = str(data.get("moral") or "").strip() or plot.moral
     hero_visual = str(data.get("hero_visual") or "").strip() or "cozy fairytale adventurer outfit, joyful smile"
     cover_scene = str(data.get("cover_scene_prompt") or "").strip() or plot.summary
@@ -363,7 +481,7 @@ def _fallback_story_plan(
     facts: str,
     seed_title: str,
 ) -> StoryPlan:
-    title = (seed_title or "").strip() or f"{hero_name} и {plot.title}"
+    title = (seed_title or "").strip() or _join_hero_title(hero_name, plot.title)
     fact_bit = f" Больше всего на свете {hero_name} любил {facts}." if facts else ""
     beats = (
         ("Необычное утро", f"Однажды солнечным утром {hero_name} выглянул в окно и заметил удивительный золотой огонёк.{fact_bit} Впереди ждало настоящее сказочное приключение!"),

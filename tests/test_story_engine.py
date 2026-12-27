@@ -58,7 +58,7 @@ def _make_sample_png(width: int = 512, height: int = 512, color: tuple[int, int,
 
 def test_catalog_structure() -> None:
     assert len(STORY_AGES) == 6
-    assert len(STORY_STYLES) == 8
+    assert len(STORY_STYLES) == 10
     assert len(STORY_THEMES) == 15
     assert all(len(t.plots) == 4 for t in STORY_THEMES if t.id != "custom")
     assert len(get_theme("custom").plots) == 1

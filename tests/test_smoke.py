@@ -124,14 +124,16 @@ def test_legal_pages_have_canonical():
         assert "законного представителя" not in response.text
         assert "cdn.tailwindcss.com" not in response.text
         assert "fonts.googleapis.com" not in response.text
-        assert "17 декабря 2026 г." in response.text
+        assert "27 декабря 2026 г." in response.text
         if path == "/legal/privacy":
             assert "При записи своего голоса" not in response.text
             assert "Сервис генерации музыки" in response.text
             assert "фото-референсы" in response.text
+            assert "СоздайСвоюСказку" in response.text
         if path in ("/legal/terms", "/legal/offer"):
             assert "Кисти" in response.text
             assert "152.1 ГК РФ" in response.text
+            assert "книги-сказки" in response.text or "книгу-сказку" in response.text
     assert "← На главную" in client.get("/legal/privacy").text
     assert "← Вернуться в бота сказок" in client.get("/legal/privacy?bot=story").text
     assert "https://max.ru/" in client.get("/legal/privacy?bot=story").text
