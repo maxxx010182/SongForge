@@ -31,6 +31,9 @@ class AiMusicAnalyst:
         "structure (структура трека, например verse-chorus-verse-chorus-bridge-chorus). "
         "Если жанр или настроение не заданы пользователем — определи их по смыслу идеи, "
         "а не подставляй Pop по умолчанию. "
+        "Для колыбельной (lullaby / перед сном): ставь genre='Lullaby', subgenre='Gentle Lullaby', "
+        "mood='calm', energy='low', bpm 62-74, мягкие инструменты (felt piano, fingerpicked acoustic guitar, "
+        "music box celesta, warm light strings) и тёплый баюкающий вокал без ударных. "
         "Не упоминай имена артистов. Будь конкретным и профессиональным."
     )
 
@@ -206,6 +209,38 @@ class AiMusicAnalyst:
             vocal_description = "expressive modern vocals"
             bpm = 120
         mood_en = cls._resolve_mood(mood, idea)
+        if genre_en.lower() == "lullaby":
+            analysis = MusicAnalysis(
+                genre="Lullaby",
+                subgenre="Gentle Lullaby",
+                mood="calm",
+                bpm=min(bpm, 72) if bpm != 120 else 68,
+                energy="low",
+                instruments=[
+                    "soft felt piano",
+                    "delicate acoustic guitar",
+                    "music box celesta",
+                    "warm light strings",
+                ],
+                atmosphere="peaceful starry bedtime warmth",
+                vocal=vocal,
+                vocal_description=(
+                    vocal_description
+                    if reference and reference.has_content
+                    else "warm intimate soothing lullaby vocals"
+                ),
+                production_style="soft intimate acoustic lullaby mix",
+                commercial_intent="commercial",
+                structure="intro-verse-chorus-verse-chorus-bridge-chorus-outro",
+                instrumental=instrumental,
+                idea=idea,
+            )
+            return apply_user_to_analysis(
+                analysis,
+                genre=genre,
+                mood=mood,
+                vocal_hint=vocal_hint,
+            )
         analysis = MusicAnalysis(
             genre=genre_en,
             subgenre=subgenre,

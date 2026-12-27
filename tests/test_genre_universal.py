@@ -155,3 +155,78 @@ def test_enforce_style_deduplicates_instruments_and_skips_long_prose_tail():
     assert "with warm analog textures" not in low
     assert "celebration of love" not in low
     assert len(out) <= 450
+
+
+def test_normalize_idea_placeholders_cleans_unfilled_and_keeps_song_tags():
+    from backend.utils.text import normalize_idea_placeholders
+
+    tmpl = (
+        "Нежная тёплая колыбельная для ребёнка ([пол]) по имени [Имя]: "
+        "тихая акустическая гитара и мягкое фортепиано, спокойный баюкающий голос, "
+        "звёздное небо и любимая игрушка [плюшевый мишка или укажите свою] перед сном. "
+        "[Можете добавить ещё интересные факты о ребёнке]"
+    )
+    cleaned_empty = normalize_idea_placeholders(tmpl)
+    assert "[" not in cleaned_empty
+    assert "]" not in cleaned_empty
+    assert "укажите" not in cleaned_empty
+    assert "Можете добавить" not in cleaned_empty
+    assert "плюшевый мишка перед сном." in cleaned_empty
+    assert "для ребёнка:" in cleaned_empty
+
+    filled = (
+        "Нежная тёплая колыбельная для ребёнка ([девочка]) по имени [Ариша]: "
+        "любимая игрушка [зайчик] перед сном. [Любит звёзды и котят]"
+    )
+    cleaned_filled = normalize_idea_placeholders(filled)
+    assert cleaned_filled == (
+        "Нежная тёплая колыбельная для ребёнка (девочка) по имени Ариша: "
+        "любимая игрушка зайчик перед сном. Любит звёзды и котят"
+    )
+
+    own_song = "[Intro]\nТихо ночь пришла\n[Verse 1 - soft vocal]\nСпи, малыш"
+    assert normalize_idea_placeholders(own_song) == own_song
+
+
+def test_lullaby_pipeline_not_hijacked_by_guitar_or_sticky_pop():
+    from backend.services.ai_music_analyst import AiMusicAnalyst
+    from backend.services.ai_prompt_composer import AiPromptComposer
+    from backend.services.idea_parser import merge_parsed_with_request, parse_idea
+    from backend.services.lyrics_craft_prompt import lyrics_screenplay_user_hint
+
+    idea = (
+        "Нежная тёплая колыбельная для ребёнка по имени Соня: "
+        "тихая акустическая гитара и мягкое фортепиано, звёздное небо"
+    )
+    assert infer_genre_from_idea(idea) == ("Lullaby", "Gentle Lullaby")
+    parsed = parse_idea(idea)
+    eff_genre, _, _, _, _, _, _ = merge_parsed_with_request(parsed, genre="Поп")
+    assert eff_genre == "Колыбельная"
+
+    fallback_plan = AiMusicAnalyst._fallback(idea)
+    assert fallback_plan.genre == "Lullaby"
+    assert fallback_plan.energy == "low"
+    assert fallback_plan.bpm <= 72
+
+    composer = AiPromptComposer.__new__(AiPromptComposer)
+    neg = composer._build_negative_tags("Lullaby")
+    assert "heavy drums" in neg
+    assert "upbeat pop" in neg
+
+    style = enforce_style(
+        "Modern Pop, electric guitars, 120 BPM",
+        ProductionPlan(genre="Lullaby", subgenre="Gentle Lullaby", mood="calm", bpm=68, energy="low"),
+    ).lower()
+    assert "lullaby" in style
+    assert "modern pop" not in style
+    assert "electric guitars" not in style
+
+    hint = lyrics_screenplay_user_hint(
+        genre="Lullaby",
+        subgenre="Gentle Lullaby",
+        mood="calm",
+        energy="low",
+        idea=idea,
+        backing_vocal=False,
+    )
+    assert "КОЛЫБЕЛЬНОЙ" in hint

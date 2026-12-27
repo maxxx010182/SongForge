@@ -42,6 +42,7 @@ from backend.utils.text import (
     lyrics_look_english,
     lyrics_look_incomplete,
     lyrics_look_lazy,
+    normalize_idea_placeholders,
     resolve_lyrics_language,
     scrub_idea_echo_from_lyrics,
     sung_lyrics_len,
@@ -96,6 +97,9 @@ class PromptBuilder:
         own_lyrics: str = "",
     ) -> tuple[ProductionPlan, SunoPromptPayload]:
         """Parse idea → Reference → Analyst → Composer → Suno payload."""
+        raw_idea = idea.strip()
+        if not (own_lyrics or "").strip() and not extract_provided_song(raw_idea):
+            idea = normalize_idea_placeholders(raw_idea)
         custom_mode = style_mode == "custom" and custom_description.strip()
         request_genre = genre.strip()
         request_mood = mood.strip()

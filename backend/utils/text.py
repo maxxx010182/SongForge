@@ -230,6 +230,78 @@ def lyrics_look_english(lyrics: str) -> bool:
     return latin_chars > cyrillic * 2
 
 
+_SONG_TAG_BRACKET_RE = re.compile(
+    r"^(?:intro|verse|pre-?chorus|chorus|post-?chorus|bridge|final\s+chorus|"
+    r"outro|solo|instrumental|interlude|break|drop|build-?up|breakdown|"
+    r"куплет|припев|предприпев|интро|бридж|аутро|проигрыш|финал)\b",
+    re.IGNORECASE,
+)
+
+
+def normalize_idea_placeholders(text: str) -> str:
+    """Очищает незаполненные [подсказки] шаблонов (например, колыбельной)."""
+    raw = (text or "").strip()
+    if not raw or "[" not in raw:
+        return raw
+
+    out = raw
+    # Опциональное приглашение в конце (" [Можете добавить ...] ")
+    out = re.sub(
+        r"\s*[\[\(]\s*можете\s+добавить[^\]\)\n]{0,160}[\]\)]\.?",
+        "",
+        out,
+        flags=re.IGNORECASE,
+    )
+    out = re.sub(
+        r"\s*\[\s*(?:дополнительно|необязательно|опционально)\s*:[^\]\n]{0,160}\]\.?",
+        "",
+        out,
+        flags=re.IGNORECASE,
+    )
+    # Игрушка по умолчанию с подсказкой -> оставляем сам вариант игрушки
+    out = re.sub(
+        r"\[\s*(плюшев(?:ый|ого)\s+мишк[ауи]|[^\]\n]{2,60}?)\s+или\s+укажите\s+сво[юйе][^\]\n]*\]",
+        r"\1",
+        out,
+        flags=re.IGNORECASE,
+    )
+    out = re.sub(r"\[\s*укажите[^\]\n]{0,80}\]", "", out, flags=re.IGNORECASE)
+    # Незаполненные ([пол]) / [пол] и «по имени [Имя]» / [Имя]
+    out = re.sub(
+        r"\s*\(\s*\[\s*пол(?:\s+реб[её]нка|\s*[:/][^\]\n]{1,40})?\s*\]\s*\)",
+        "",
+        out,
+        flags=re.IGNORECASE,
+    )
+    out = re.sub(
+        r"\s*\[\s*пол(?:\s+реб[её]нка|\s*[:/][^\]\n]{1,40})?\s*\]",
+        "",
+        out,
+        flags=re.IGNORECASE,
+    )
+    out = re.sub(
+        r"\s*(?:по\s+имени|с\s+именем)\s*\[\s*имя(?:\s+реб[её]нка)?\s*\]",
+        "",
+        out,
+        flags=re.IGNORECASE,
+    )
+    out = re.sub(r"\[\s*имя(?:\s+реб[её]нка)?\s*\]", "", out, flags=re.IGNORECASE)
+
+    # Заполненные пользователем значения внутри [скобок] раскрываем без скобок, не трогая Suno-теги
+    def _unwrap_fill(match: re.Match[str]) -> str:
+        inner = match.group(1).strip()
+        if not inner:
+            return ""
+        if _SONG_TAG_BRACKET_RE.match(inner):
+            return match.group(0)
+        return inner
+
+    out = re.sub(r"\[([^\]\n]{1,160})\]", _unwrap_fill, out)
+    out = re.sub(r"[ \t]{2,}", " ", out)
+    out = re.sub(r"\s+([,:;.!?])", r"\1", out)
+    return out.strip()
+
+
 def scrub_idea_echo_from_lyrics(lyrics: str, idea: str) -> str:
     """Remove lines that repeat the user's prompt verbatim."""
     if not lyrics.strip() or not idea.strip():

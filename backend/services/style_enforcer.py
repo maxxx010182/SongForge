@@ -14,6 +14,19 @@ _MIN_STYLE_LEN = 80
 # Сигнатуры жанров: head (в начало style) + чужие теги, которые вычищаем при конфликте.
 # Универсально: Jazz не должен уезжать в Modern Pop, Rock — в hip-hop и т.д.
 _GENRE_PROFILES: dict[str, dict[str, object]] = {
+    "lullaby": {
+        "aliases": ("lullaby", "колыбель"),
+        "head": (
+            "gentle Russian lullaby, soft felt piano, delicate acoustic guitar, "
+            "warm music box celesta, slow 68 BPM, intimate warm soothing vocal, "
+            "peaceful bedtime atmosphere"
+        ),
+        "strip": (
+            r"modern\s+pop|upbeat\s+pop|dance\s+pop|heavy\s+metal|rock\s+band|"
+            r"electric\s+guitars|hip[\s-]?hop|808\s+drums|trap\s+beat|edm\s+drop|"
+            r"club\s+energy|stadium\s+rock|aggressive\s+drums|screaming"
+        ),
+    },
     "hip-hop": {
         "aliases": ("hip-hop", "hip hop", "rap", "trap", "drill"),
         "head": "Russian hip-hop, rap vocals, 808 drums, boom bap flow, urban beat",
@@ -161,6 +174,7 @@ def _genre_key(plan: ProductionPlan) -> str:
     blob = f"{plan.genre} {plan.subgenre}".lower()
     # Более специфичные первыми
     for key in (
+        "lullaby",
         "drill",
         "trap",
         "hip-hop",

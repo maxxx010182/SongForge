@@ -73,11 +73,17 @@ _GENRE_FROM_UI: dict[str, str] = {
     "амбиент": "Ambient",
     "бачата": "Bachata",
     "фламенко": "Flamenco",
+    "колыбельная": "Lullaby",
 }
 
 # Порядок важен: более специфичные жанры раньше общего Pop.
 # Ключи — подстроки в идее (RU + EN). Не завязано только на рэп.
 _GENRE_HINTS: list[tuple[str, str, tuple[str, ...]]] = [
+    (
+        "Lullaby",
+        "Gentle Lullaby",
+        ("колыбел", "lullaby", "баю-бай", "перед сном", "сладкого сна"),
+    ),
     (
         "Hip-Hop",
         "Modern Hip-Hop",
@@ -96,11 +102,8 @@ _GENRE_HINTS: list[tuple[str, str, tuple[str, ...]]] = [
     ),
     ("Trap", "Dark Trap", ("трэп", "trap")),
     ("Drill", "UK Drill", ("дрилл", "drill")),
-    (
-        "Metal",
-        "Heavy Metal",
-        ("металл", "metal", "heavy metal", "дэт", "death metal", "блэк-метал"),
-    ),
+    ("Metal", "Heavy Metal", ("металл", "metal", "heavy metal", "дэт", "death metal", "блэк-метал")),
+    ("Ballad", "Emotional Ballad", ("баллад", "ballad", "лирическ", "акустическ")),
     (
         "Rock",
         "Alternative Rock",
@@ -132,7 +135,6 @@ _GENRE_HINTS: list[tuple[str, str, tuple[str, ...]]] = [
             "dance",
         ),
     ),
-    ("Ballad", "Emotional Ballad", ("баллад", "ballad", "лирическ")),
     ("Lo-Fi", "Chill Lo-Fi", ("лофи", "lo-fi", "lofi", "чиллhop", "chillhop")),
     ("R&B", "Modern R&B", ("r&b", "рнб", "р&б", "rnb", "соул", "soul")),
     ("Jazz", "Contemporary Jazz", ("джаз", "jazz", "свинг", "swing")),
@@ -161,6 +163,7 @@ _MOOD_HINTS: list[tuple[str, tuple[str, ...]]] = [
 ]
 
 SUBGENRE_BY_GENRE: dict[str, str] = {
+    "Lullaby": "Gentle Lullaby",
     "Pop": "Modern Pop",
     "Rock": "Alternative Rock",
     "Hip-Hop": "Modern Hip-Hop",

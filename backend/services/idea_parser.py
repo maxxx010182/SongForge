@@ -15,6 +15,8 @@ from backend.services.genre_resolver import (
 _RAP_GENRES = {"hip-hop", "hip hop", "trap", "drill"}
 
 _GENRE_KEYWORDS: list[tuple[str, str]] = [
+    ("колыбел", "Колыбельная"),
+    ("lullaby", "Колыбельная"),
     ("рэп", "Реп"),
     ("реп", "Реп"),
     ("рэпчик", "Реп"),

@@ -147,6 +147,26 @@ def lyrics_screenplay_user_hint(
 
     if any(
         t in blob
+        for t in ("колыбел", "lullaby", "баю-бай", "перед сном", "сладкого сна")
+    ):
+        return (
+            "Режиссура КОЛЫБЕЛЬНОЙ (идеальное убаюкивание для Suno V6): "
+            "пиши плавным, мягким, баюкающим размером (без резких шипящих, выкриков и быстрых ритмов); "
+            "delivery-теги только нежные: [Intro - soft music box and warm felt piano], "
+            "[Verse 1 - tender whispery vocal, gentle cradling rhythm], "
+            "[Chorus - warm soothing lullaby hook, soft hummed harmonies], "
+            "[Verse 2 - peaceful starry night imagery], "
+            "[Bridge - quiet hushed lull, fading warmth], "
+            "[Outro - fading acoustic chime, soft whispered goodnight]. "
+            "Бережно вплети имя и пол ребёнка (если указан пол — соблюдай точный род обращений: "
+            "мальчик → малыш/сынок/он, девочка → малышка/доченька/она; если пол не указан — "
+            "нежно по имени или «солнышко/малыш» без случайного рода), любимую игрушку и тёплые детали из брифа; "
+            "добавь убаюкивающий рефрен («баю-бай», «спи сладко», звёзды, луна). "
+            "Никаких барабанов, стадионной подачи или неубранных [скобок] из шаблона."
+        )
+
+    if any(
+        t in blob
         for t in (
             "стадион",
             "stadium",
@@ -182,7 +202,7 @@ def lyrics_screenplay_user_hint(
             "достаточный объём текста под ~4 мин."
         )
 
-    if any(t in blob for t in ("детск", "kids", "children", "сказк", "колыбел", "lullaby")):
+    if any(t in blob for t in ("детск", "kids", "children", "сказк")):
         return (
             "Режиссура lyrics: детская/простая — понятные слова, короче обычной, "
             "но с припевом и повтором; без тяжёлой stadium-режиссуры."

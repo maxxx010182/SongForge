@@ -47,6 +47,10 @@ class AiPromptComposer:
     )
 
     GENRE_NEGATIVE: dict[str, str] = {
+        "lullaby": (
+            "heavy drums, loud percussion, distorted guitar, upbeat pop, dance beat, "
+            "edm drop, bass boost, aggressive rap, shouting, stadium crowd, fast tempo, bright club synths"
+        ),
         "pop": "heavy metal, scream, aggressive distortion",
         "rock": "synth pop cliché, weak drums, thin guitars",
         "hip-hop": "country twang, opera vocals, weak 808",
@@ -57,6 +61,7 @@ class AiPromptComposer:
     }
 
     STYLE_WEIGHT: dict[str, float] = {
+        "lullaby": 0.90,
         "pop": 0.85,
         "rock": 0.80,
         "electronic": 0.85,

@@ -4771,19 +4771,20 @@ initProfileThemes();initChips();initSidebarActions();initArtStudio();setStudioMo
         if (typeof setStudioMode === 'function') setStudioMode('producer');
         var ideaEl = document.getElementById('ideaInput');
         if (ideaEl) {
-          var tmpl = 'Нежная тёплая колыбельная для ребёнка по имени [Имя]: тихая акустическая гитара и мягкое фортепиано, спокойный любящий голос, звёздное небо и любимый плюшевый мишка перед сном.';
+          var tmpl = 'Нежная тёплая колыбельная для ребёнка ([пол]) по имени [Имя]: тихая акустическая гитара и мягкое фортепиано, спокойный баюкающий голос, звёздное небо и любимая игрушка [плюшевый мишка или укажите свою] перед сном. [Можете добавить ещё интересные факты о ребёнке]';
           ideaEl.value = tmpl;
           currentIdea = tmpl;
+          if (ideaEl.scrollHeight > ideaEl.clientHeight && ideaEl.rows < 6) ideaEl.rows = 6;
           var panel = document.getElementById('studioMainPanel');
           if (panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
           try {
             ideaEl.focus();
-            var idx = tmpl.indexOf('[Имя]');
+            var idx = tmpl.indexOf('[пол]');
             if (idx >= 0 && typeof ideaEl.setSelectionRange === 'function') ideaEl.setSelectionRange(idx, idx + 5);
           } catch(e) {}
         }
         if (typeof window.sfTrackGoal === 'function') window.sfTrackGoal('kids_lullaby_preset');
-        showToast('Шаблон колыбельной подставлен! Замените [Имя] и нажмите «Создать песню».');
+        showToast('Шаблон колыбельной подставлен! Заполните подсказки в [скобках] и нажмите «Создать песню».');
       });
     }
     var openView = (qs.get('view') || '').toLowerCase();
