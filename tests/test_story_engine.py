@@ -293,3 +293,145 @@ def test_pdf_builder_all_three_formats_and_stamp(tmp_path: Path) -> None:
         size_mb = len(data) / (1024 * 1024)
         print(f"[{fmt.id}] PDF size: {size_mb:.2f} MB")
         assert size_mb < 35.0, f"{fmt.id} PDF unexpectedly large: {size_mb:.2f} MB"
+
+
+def test_story_image_prefer_backup_and_vision_qa_retry(tmp_path: Path, monkeypatch) -> None:
+    from backend import settings
+    from backend.database.db import get_connection, init_db
+    from backend.services import kie_client as kie_mod
+    from backend.services import story_service as ss_mod
+    from backend.services.story_image_engine import StoryImageEngine
+    from backend.services.story_service import StoryService
+    from backend.services.story_writer import StoryPlan, StoryWriter
+
+    # 1. prefer_backup=True разворачивает порядок моделей СОЮЗ: сначала nano-banana-2
+    sample_png = _make_sample_png(512, 512, (60, 130, 190))
+    souz_models_seen: list[str] = []
+
+    class _OrderSouz:
+        def configured(self) -> bool:
+            return True
+
+        def create_image_job(self, *, prompt: str, model: str, **kwargs):
+            souz_models_seen.append(model)
+            return {"job_id": "job_b", "status": "completed", "url": "https://cdn.example/backup.png"}
+
+    kie_off = MagicMock()
+    kie_off.configured.return_value = False
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.content = sample_png
+
+    eng = StoryImageEngine(souz=_OrderSouz(), kie=kie_off)
+    with patch("backend.services.story_image_engine.requests.get", return_value=mock_resp):
+        img_b, prov = eng.generate_image(prompt="scene", reference_paths=[], prefer_backup=True)
+    assert img_b == sample_png
+    assert prov == "souz:nano-banana-2"
+    assert souz_models_seen == ["nano-banana-2"]
+
+    # 2. StoryWriter.inspect_story_image: ловит {"ok": false} и работает fail-open без ключа/при сбое
+    monkeypatch.setattr(settings, "KIE_API_KEY", "")
+    writer = StoryWriter()
+    assert writer.inspect_story_image(sample_png, expected_desc="girl walking") == (True, "")
+
+    monkeypatch.setattr(settings, "KIE_API_KEY", "test-key")
+    monkeypatch.setattr(settings, "STORY_VISION_MODELS", ("gpt-5-2",))
+
+    def _fake_vision_bad(self, system_prompt, user_text, image_data_url, **kwargs):
+        assert image_data_url.startswith("data:image/jpeg;base64,")
+        return '{"ok": false, "defect": "girl has three arms holding phone and sketchbook"}'
+
+    monkeypatch.setattr(kie_mod.KieClient, "complete_with_image", _fake_vision_bad)
+    ok, defect = writer.inspect_story_image(sample_png, expected_desc="girl at mirror")
+    assert ok is False
+    assert "three arms" in defect
+
+    # 3. StoryService.generate_all_pages перегенерирует бракованный кадр 1 раз с prefer_backup=True
+    init_db()
+    monkeypatch.setattr(ss_mod, "STORY_STORAGE_DIR", tmp_path / "storybooks")
+    monkeypatch.setattr(settings, "STORY_VISION_QA_ENABLED", True)
+
+    class _QaImages:
+        def __init__(self) -> None:
+            self.calls: list[dict] = []
+
+        def generate_image(self, *, prompt: str, reference_paths=None, aspect_ratio="1:1", resolution="1K", idempotency_prefix="story", prefer_backup=False):
+            self.calls.append({"prefix": idempotency_prefix, "prefer_backup": prefer_backup, "prompt": prompt})
+            if prefer_backup:
+                return _make_sample_png(512, 512, (20, 180, 90)), "souz:nano-banana-2"
+            return sample_png, "souz:gpt-image-2.5"
+
+    class _QaWriter(StoryWriter):
+        def draft_cover_outline(self, **kwargs):
+            return StoryPlan(
+                title="Ариша и Зеркало",
+                moral="Доброта важнее всего.",
+                hero_visual="blonde girl",
+                cover_scene_prompt="cover",
+                pages=[],
+            )
+
+        def inspect_story_image(self, image_bytes: bytes, *, expected_desc: str = ""):
+            if expected_desc.startswith("Defect scene 2"):
+                # Проверяем размер/цвет: первый вариант с 3 руками отклоняем, retry (зеленый) пропускаем
+                from PIL import Image
+                from io import BytesIO
+                with Image.open(BytesIO(image_bytes)) as im:
+                    if im.getpixel((10, 10))[:2] == (60, 130):
+                        return False, "remove third arm"
+            return True, ""
+
+    qa_imgs = _QaImages()
+    qa_writer = _QaWriter()
+    svc = StoryService(writer=qa_writer, image_engine=qa_imgs)
+    uid = 9900001234
+    try:
+        contact = svc.get_or_create_contact(max_user_id=uid, name="QA Tester")
+        svc.grant_consent(contact["id"])
+        svc.update_contact(
+            contact["id"],
+            draft_patch={
+                "hero_name": "Ариша",
+                "gender": "girl",
+                "age_id": "4_6",
+                "style_id": "paper_cut",
+                "theme_id": "new_year",
+                "plot_id": "ny_toys",
+            },
+        )
+        book = svc.create_free_cover(contact=svc.get_contact_by_id(contact["id"]), photo_bytes=sample_png)
+        book_id = book["id"]
+        with get_connection() as conn:
+            plan_pages = [
+                {
+                    "scene_title": f"Глава {i}",
+                    "text": f"Ариша идёт по сказке на шаге {i}.",
+                    "illustration_prompt": ("Defect scene 2 at ice mirror" if i == 2 else f"Clean scene {i}"),
+                }
+                for i in range(1, 11)
+            ]
+            story_payload = {
+                "pages": plan_pages,
+                "critic_checked": True,
+                "directed": True,
+                "song_prompt": "Колыбельная для Ариши.",
+                "cast_lock": "blonde girl",
+            }
+            conn.execute(
+                "UPDATE story_books SET status='queued', story_json=?, pages_json='[]' WHERE id=?",
+                (__import__("json").dumps(story_payload, ensure_ascii=False), book_id),
+            )
+        qa_imgs.calls.clear()
+        done = svc.generate_all_pages(svc.get_book(book_id))
+        retry_calls = [c for c in qa_imgs.calls if c["prefer_backup"]]
+        assert len(retry_calls) == 1
+        assert retry_calls[0]["prefix"] == f"pg-{book_id}-2-qa"
+        assert "CRITICAL ANATOMY FIX: remove third arm" in retry_calls[0]["prompt"]
+        pages_res = __import__("json").loads(done["pages_json"])
+        assert pages_res[1]["provider"] == "souz:nano-banana-2+qa"
+    finally:
+        with get_connection() as conn:
+            c = conn.execute("SELECT id FROM story_contacts WHERE max_user_id = ?", (str(uid),)).fetchone()
+            if c:
+                conn.execute("DELETE FROM story_books WHERE contact_id = ?", (c["id"],))
+                conn.execute("DELETE FROM story_contacts WHERE id = ?", (c["id"],))

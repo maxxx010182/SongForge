@@ -6,7 +6,7 @@ import random
 from dataclasses import dataclass
 
 STORY_PAGES_COUNT = 10
-STORY_PDF_TOTAL_PAGES = 12  # 1 обложка + 1 титул + 10 страниц сказки = кратно 4 для печати
+STORY_PDF_TOTAL_PAGES = 12  # 1 обложка + 10 глав + 1 финальная QR-страница = кратно 4 для печати
 MAX_FREE_COVER_GENERATIONS_PER_DAY = 5
 MAX_REROLLS_PER_BOOK = 2
 

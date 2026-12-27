@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import base64
 import inspect
 import json
 import re
 from dataclasses import dataclass
+from io import BytesIO
 
 from backend.logger import log
 from backend.services.art_director import check_art_safety
@@ -208,6 +210,8 @@ def build_page_illustration_prompt(
         f"{ref_rules}{visual_anchor}"
         f"NEW LOCATION, CAMERA ANGLE & ACTION: {scene_prompt}. "
         f"Candid storytelling composition: characters engaged inside the plot setting, never repeating a static straight-at-camera portrait. "
+        f"ANATOMY & PROP SAFETY: Every human character must have strictly TWO arms and TWO natural hands (NEVER 3 arms or extra limbs); "
+        f"animals have 4 natural paws; hold AT MOST ONE object at a time (never combine multiple held props with reaching). "
         f"Art medium fidelity: keep character and background united in the {style.label} medium ({style.short_hint}), never a raw photo cutout. "
         f"CRITICAL RULE: NO text, NO letters, NO captions, NO speech bubbles, NO watermarks in the image."
     )
@@ -717,6 +721,10 @@ class StoryWriter:
             "medium playful crouching action, low-angle wonder gaze, doorway perspective, etc.) and candid interaction—NEVER 10 identical centered front-facing room portraits!\n"
             "   • Move characters out of the cover's room/backdrop across magical settings fitting `theme` and the chapter text "
             "(paths, meadows, bridges, starry hills, caves, workshops, celebrations, peaceful return).\n"
+            "3) STRICT ANATOMY & PROP LIMIT (CRITICAL): NEVER design poses combining two held props AND reaching/touching at once "
+            "(for example NEVER hold a phone + sketchbook + touch a mirror — that triggers 3-arm AI errors!). "
+            "A character may hold AT MOST ONE item per scene; if touching/hugging something, keep the other hand empty at their side. "
+            "Show strictly one instance of the hero (never duplicate the hero outside clear mirror reflections).\n"
             "Reply STRICTLY with one valid JSON object without markdown."
         )
         scenes_brief = [
@@ -840,6 +848,79 @@ class StoryWriter:
             moral=plan.moral,
             facts=clean_facts,
         )
+
+    def inspect_story_image(
+        self,
+        image_bytes: bytes,
+        *,
+        expected_desc: str = "",
+    ) -> tuple[bool, str]:
+        """Vision QA критик иллюстраций: ищет грубый анатомический нейрослоп (3-я рука, лишние конечности, клоны).
+
+        Всегда fail-open `(True, "")` при отсутствии ключа Kie или сетевом сбое.
+        """
+        if not image_bytes:
+            return True, ""
+        # Если в конструктор передан офлайн/мок-клиент без vision-метода — не ходим в реальную сеть из тестов
+        if self._llm is not None and not callable(getattr(self._llm, "complete_with_image", None)):
+            return True, ""
+        try:
+            from backend import settings
+            from backend.services.kie_client import KieClient
+        except Exception:
+            return True, ""
+
+        if self._llm is None and not getattr(settings, "KIE_API_KEY", ""):
+            return True, ""
+
+        try:
+            from PIL import Image
+
+            with Image.open(BytesIO(image_bytes)) as im:
+                rgb = im.convert("RGB")
+                rgb.thumbnail((512, 512))
+                buf = BytesIO()
+                rgb.save(buf, format="JPEG", quality=78, optimize=True)
+                jpeg_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        except Exception:
+            return True, ""
+
+        data_url = f"data:image/jpeg;base64,{jpeg_b64}"
+        system = (
+            "You are a strict Visual Anatomy & Quality Inspector for a children's printed fairytale book. "
+            "Carefully count arms, hands, heads, and bodies. Report a defect ONLY for unmistakable glaring glitches:\n"
+            "1) Extra limbs: a child/person has 3 or more arms, 3 hands, extra legs, or a floating/fused extra limb.\n"
+            "2) Unintended clone: the main child appears twice side-by-side in the same foreground (ignore natural mirror/water reflections if clean).\n"
+            "3) Broken anatomy: 2 heads on one body, melted unrecognizable face, or 5+ legs on an animal.\n"
+            "Do NOT fail normal stylized illustrations (clay, felt, paper-cut, watercolor) or minor finger quirks.\n"
+            'Reply STRICTLY with one JSON object: {"ok": true} OR {"ok": false, "defect": "short English anatomy fix instruction"}'
+        )
+        user_msg = (
+            f"Scene brief: {(expected_desc or 'children storybook illustration')[:260]}\n"
+            "Check every character's arms and hands carefully. Is anatomy clean?"
+        )
+        models = tuple(getattr(settings, "STORY_VISION_MODELS", ()) or ("gpt-5-2", "gemini-3-pro"))
+        client = self._llm if self._llm is not None else KieClient()
+        for model_name in models:
+            try:
+                raw = client.complete_with_image(
+                    system,
+                    user_msg,
+                    data_url,
+                    max_tokens=160,
+                    temperature=0.0,
+                    model=model_name,
+                    timeout=25,
+                )
+                parsed = _parse_story_json(raw)
+                if isinstance(parsed, dict) and "ok" in parsed:
+                    if bool(parsed.get("ok")) is False:
+                        defect = " ".join(str(parsed.get("defect") or "Remove third/extra arm and simplify pose").split())[:220]
+                        return False, defect
+                    return True, ""
+            except Exception as exc:
+                log.info("story Vision QA %s failed (non-blocking): %s", model_name, exc)
+        return True, ""
 
 
 def _parse_story_json(raw: str) -> dict | None:

@@ -14,6 +14,7 @@ from typing import Any
 
 from PIL import Image, ImageOps
 
+from backend import settings
 from backend.database.db import get_connection, init_db, utc_now
 from backend.logger import log
 from backend.services.art_director import check_art_safety
@@ -922,6 +923,38 @@ class StoryService:
                     resolution="1K",
                     idempotency_prefix=f"pg-{book_id}-{idx}",
                 )
+                if settings.STORY_VISION_QA_ENABLED and callable(getattr(type(self._writer), "inspect_story_image", None)):
+                    try:
+                        qa_ok, qa_defect = self._writer.inspect_story_image(
+                            img_bytes,
+                            expected_desc=scene_prompt,
+                        )
+                        if not qa_ok:
+                            log.warning(
+                                "story Vision QA flagged book=%s page=%s (%s): %s; retrying on backup model",
+                                book_id,
+                                idx,
+                                provider,
+                                qa_defect,
+                            )
+                            fix_prompt = (
+                                f"{full_prompt} CRITICAL ANATOMY FIX: {qa_defect}. "
+                                f"Simplify pose to strictly TWO natural arms and TWO hands only, max ONE held object."
+                            )
+                            try:
+                                retry_bytes, retry_provider = self._images.generate_image(
+                                    prompt=fix_prompt,
+                                    reference_paths=refs,
+                                    aspect_ratio="1:1",
+                                    resolution="1K",
+                                    idempotency_prefix=f"pg-{book_id}-{idx}-qa",
+                                    prefer_backup=True,
+                                )
+                                img_bytes, provider = retry_bytes, f"{retry_provider}+qa"
+                            except Exception as retry_exc:
+                                log.info("story Vision QA retry failed for book=%s page=%s: %s", book_id, idx, retry_exc)
+                    except Exception as qa_exc:
+                        log.debug("story Vision QA skipped for book=%s page=%s: %s", book_id, idx, qa_exc)
             except StoryImageError as exc:
                 with get_connection() as conn:
                     conn.execute(

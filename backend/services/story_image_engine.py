@@ -116,14 +116,16 @@ class StoryImageEngine:
         aspect_ratio: str = "1:1",
         resolution: str = "1K",
         idempotency_prefix: str = "story",
+        prefer_backup: bool = False,
     ) -> tuple[bytes, str]:
         """Возвращает `(image_bytes, provider_used)`."""
         refs = [p for p in (reference_paths or []) if p and p.is_file()]
         errors: list[str] = []
 
-        # Уровни 1 и 2: СОЮЗ (gpt-image-2.5 -> nano-banana-2)
+        # Уровни 1 и 2: СОЮЗ (gpt-image-2.5 -> nano-banana-2; при prefer_backup сначала nano-banana-2)
         if self._souz.configured():
-            for model in ("gpt-image-2.5", "nano-banana-2"):
+            souz_models = ("nano-banana-2", "gpt-image-2.5") if prefer_backup else ("gpt-image-2.5", "nano-banana-2")
+            for model in souz_models:
                 try:
                     raw = self._run_souz(
                         model=model,

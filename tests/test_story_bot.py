@@ -937,3 +937,25 @@ def test_v233_gender_critic_creative_pdf_no_crop_and_qr_preset(
         assert "/api/story-song-preset/" in home_html
     finally:
         _cleanup_story_uid(uid)
+
+
+def test_story_bot_highlights_free_three_formats_and_12page_qr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    init_db()
+    limiter.reset()
+    monkeypatch.setattr(ss_mod, "STORY_STORAGE_DIR", tmp_path / "storybooks")
+    uid = _uid()
+    api = FakeStoryMaxApi()
+    svc = StoryService(writer=FakeWriter(), image_engine=FakeStoryImages())
+    bot = StoryMaxBot(api=api, story=svc)
+    try:
+        bot.handle_update({"update_type": "bot_started", "user": {"user_id": uid, "name": "Мама Оля"}})
+        welcome_txt = api.sent[-1]["text"]
+        assert "Все 3 формата PDF уже включены бесплатно" in welcome_txt
+        assert "финальная QR-страница для песни" in welcome_txt
+
+        bot.handle_update(_cb_upd(uid, "faq"))
+        faq_txt = api.sent[-1]["text"]
+        assert "финальная QR-страница" in faq_txt
+        assert "бесплатно получаете сразу все 3 формата PDF" in faq_txt
+    finally:
+        _cleanup_story_uid(uid)

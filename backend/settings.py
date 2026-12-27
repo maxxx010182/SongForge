@@ -47,6 +47,8 @@ OPENROUTER_STORY_MODELS = _csv_env(
     "OPENROUTER_STORY_MODELS",
     "anthropic/claude-sonnet-4.6,deepseek/deepseek-chat-v3-0324",
 )
+STORY_VISION_QA_ENABLED = os.getenv("STORY_VISION_QA_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
+STORY_VISION_MODELS = _csv_env("STORY_VISION_MODELS", "gpt-5-2,gemini-3-pro")
 
 # Запасные ключи. Пустой ключ = провайдер выключен, сайт остаётся на Kie.
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()

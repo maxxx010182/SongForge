@@ -124,8 +124,59 @@ def _wrap_lines_with_dropcap(
         cur = rest_words[idx]
         idx += 1
 
-    # Мягкая отбивка если сразу после буквицы был пробел (например предлог «В лесу»)
-    _ = first_chunk_join
+    return cap, lines
+
+
+def _wrap_lines_l_flow(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    *,
+    drop_width: int,
+    right_width: int,
+    full_width: int,
+    right_line_count: int,
+) -> tuple[str, list[tuple[str, bool]]]:
+    """Разбивает текст для L-обтекания: первые строки справа от картинки (с буквицей), затем во всю ширину.
+
+    Возвращает `(буквица, [(строка, in_right_zone), ...])`.
+    """
+    clean = " ".join((text or "").split())
+    if len(clean) < 2:
+        return clean, []
+    cap = clean[0].upper()
+    rest_words = clean[1:].lstrip().split()
+    if not rest_words:
+        return cap, []
+
+    lines: list[tuple[str, bool]] = []
+    cur = rest_words[0]
+    idx = 1
+
+    while True:
+        line_i = len(lines)
+        in_right = line_i < right_line_count
+        if line_i < 2:
+            limit_w = drop_width
+        elif in_right:
+            limit_w = right_width
+        else:
+            limit_w = full_width
+
+        while idx < len(rest_words):
+            cand = f"{cur} {rest_words[idx]}"
+            bw = draw.textbbox((0, 0), cand, font=font)[2]
+            if bw <= limit_w:
+                cur = cand
+                idx += 1
+            else:
+                break
+        lines.append((cur, in_right))
+        if idx >= len(rest_words):
+            break
+        cur = rest_words[idx]
+        idx += 1
+
     return cap, lines
 
 
@@ -576,30 +627,26 @@ def _render_cover_page(
             draw.text((cx_mid - (lb[2] - lb[0]) // 2, cy), line, font=tf, fill=(64, 38, 22))
             cy += tlh
 
+        del hero_name
         div_y = tbox[3] + int(ch * 0.04)
         div_half = int(cw * 0.28)
         draw.line([(cx_mid - div_half, div_y), (cx_mid - 16, div_y)], fill=(214, 170, 92, 200), width=2)
         draw.line([(cx_mid + 16, div_y), (cx_mid + div_half, div_y)], fill=(214, 170, 92, 200), width=2)
         _draw_sparkle(draw, cx_mid, div_y, max(6, int(min(cw, ch) * 0.015)), (204, 148, 52, 230))
 
-        if hero_name:
-            hf = _serif_font(max(20, int(min(target_w, target_h) * 0.025)), italic=True)
-            htxt = f"Волшебное приключение · {hero_name}"
-            hb = draw.textbbox((0, 0), htxt, font=hf)
-            draw.text((cx_mid - (hb[2] - hb[0]) // 2, div_y + int(ch * 0.06)), htxt, font=hf, fill=(102, 74, 52))
-
         if moral:
-            mbox = (tx0 + int(cw * 0.04), div_y + int(ch * 0.16), tx1 - int(cw * 0.04), ty1 - int(ch * 0.04))
+            mbox = (tx0 + int(cw * 0.04), div_y + int(ch * 0.07), tx1 - int(cw * 0.04), ty1 - int(ch * 0.04))
             mf, mlines, mlh = _fit_text_block(
                 draw,
                 f"«{moral}»",
                 mbox,
-                max_font=max(18, int(min(target_w, target_h) * 0.022)),
+                max_font=max(20, int(min(target_w, target_h) * 0.024)),
                 min_font=15,
                 font_factory=lambda s: _serif_font(s, italic=True),
             )
-            my = mbox[1]
-            for line in mlines[:3]:
+            mlines_vis = mlines[:3]
+            my = mbox[1] + max(0, (mbox[3] - mbox[1] - len(mlines_vis) * mlh) // 3)
+            for line in mlines_vis:
                 lb = draw.textbbox((0, 0), line, font=mf)
                 draw.text((cx_mid - (lb[2] - lb[0]) // 2, my), line, font=mf, fill=(142, 92, 28))
                 my += mlh
@@ -619,7 +666,7 @@ def _render_cover_page(
     return page.convert("RGB")
 
 
-def _render_dedication_page(
+def _render_outro_qr_page(
     *,
     title: str,
     hero_name: str,
@@ -627,21 +674,28 @@ def _render_dedication_page(
     cover_img: Image.Image,
     target_w: int,
     target_h: int,
+    qr_url: str,
+    page_num: int = 12,
     cover_clean_img: Image.Image | None = None,
 ) -> Image.Image:
-    """Настоящий сказочный титул-форзац без офисных прямоугольных рамок: виньетка, ленты, эпиграф."""
+    """Финальная 12-я страница книги: памятное посвящение герою, крупный QR-код для песни и витрина возможностей сервиса."""
     art_src = cover_clean_img or cover_img
-    page = _create_storybook_page_canvas(target_w, target_h, art_src, seed=7)
-    draw = ImageDraw.Draw(page)
-    cx = target_w // 2
+    page = _create_storybook_page_canvas(target_w, target_h, art_src, seed=12)
     min_dim = min(target_w, target_h)
+    pad = int(min_dim * 0.058)
+    is_landscape = target_w > int(target_h * 1.12)
 
-    # 1. Круглый иллюстрированный медальон с двойной золотой оправой и звёздочками
-    med_d = int(min_dim * 0.25)
-    med_top = int(target_h * 0.09)
-    med_x = cx - med_d // 2
+    # 1. Круглый памятный медальон
+    med_d = int(min_dim * (0.24 if is_landscape else 0.18))
+    if is_landscape:
+        med_cx = pad + int((target_w - 2 * pad) * 0.21)
+        med_top = int(target_h * 0.11)
+    else:
+        med_cx = target_w // 2
+        med_top = int(target_h * 0.065)
+    med_x = med_cx - med_d // 2
+
     vign = _circular_vignette(art_src, med_d)
-    # Мягкая тень под медальоном
     sh = Image.new("RGBA", page.size, (0, 0, 0, 0))
     ImageDraw.Draw(sh).ellipse(
         (med_x + 4, med_top + 6, med_x + med_d + 4, med_top + med_d + 6),
@@ -652,78 +706,176 @@ def _render_dedication_page(
     page.paste(vign, (med_x, med_top), vign)
 
     draw = ImageDraw.Draw(page)
-    ring_pad = max(8, med_d // 26)
+    ring_pad = max(7, med_d // 26)
     draw.ellipse((med_x - 2, med_top - 2, med_x + med_d + 2, med_top + med_d + 2), outline=(255, 250, 240), width=4)
     draw.ellipse((med_x - ring_pad, med_top - ring_pad, med_x + med_d + ring_pad, med_top + med_d + ring_pad), outline=(212, 164, 72, 220), width=2)
     med_cy = med_top + med_d // 2
-    sr = max(7, min_dim // 125)
+    sr = max(7, min_dim // 130)
     for sx, sy in (
         (med_x - ring_pad - sr * 2, med_cy),
         (med_x + med_d + ring_pad + sr * 2, med_cy),
-        (cx, med_top - ring_pad - sr - 4),
+        (med_cx, med_top - ring_pad - sr - 4),
     ):
         _draw_sparkle(draw, sx, sy, sr, (206, 154, 58, 225))
 
-    pad_x = int(target_w * 0.10)
-    center_w = target_w - 2 * pad_x
+    # 2. Текст посвящения и тёплый финал
+    if is_landscape:
+        left_x0 = pad
+        left_x1 = pad + int((target_w - 2 * pad) * 0.42)
+        ded_y = med_top + med_d + int(target_h * 0.045)
+        ded_w = left_x1 - left_x0
+        k_fnt = _serif_font(max(16, int(min_dim * 0.021)), italic=True)
+        k_txt = f"Эта сказка — о тебе, {hero_name}!"
+        for kl in _wrap_lines(draw, k_txt, k_fnt, ded_w)[:2]:
+            kb = draw.textbbox((0, 0), kl, font=k_fnt)
+            draw.text((med_cx - (kb[2] - kb[0]) // 2, ded_y), kl, font=k_fnt, fill=(166, 112, 30))
+            ded_y += int(max(16, int(min_dim * 0.021)) * 1.32)
 
-    # 2. Тёплая воздушная шапка-посвящение без ошибок склонения имён
-    kicker_y = med_top + med_d + int(target_h * 0.04)
-    kicker_fnt = _serif_font(max(17, int(min_dim * 0.023)), italic=True)
-    kicker = f"Эта сказка — о тебе, {hero_name}!"
-    kb = draw.textbbox((0, 0), kicker, font=kicker_fnt)
-    draw.text((cx - (kb[2] - kb[0]) // 2, kicker_y), kicker, font=kicker_fnt, fill=(166, 112, 30))
+        t_box = (left_x0 + 8, ded_y + 10, left_x1 - 8, int(target_h * 0.67))
+        t_fnt, t_lines, t_lh = _fit_text_block(
+            draw, title, t_box, max_font=int(min_dim * 0.042), min_font=22, font_factory=_display_font, line_mult=1.2
+        )
+        cy = t_box[1] + max(0, (t_box[3] - t_box[1] - len(t_lines) * t_lh) // 2)
+        for line in t_lines:
+            lb = draw.textbbox((0, 0), line, font=t_fnt)
+            draw.text((med_cx - (lb[2] - lb[0]) // 2, cy), line, font=t_fnt, fill=(64, 38, 22))
+            cy += t_lh
 
-    # 3. Выразительный книжный заголовок
-    title_top = kicker_y + int(target_h * 0.045)
-    title_bot = int(target_h * 0.67)
-    title_box = (pad_x, title_top, pad_x + center_w, title_bot)
-    t_fnt, t_lines, t_lh = _fit_text_block(
-        draw,
-        title,
-        title_box,
-        max_font=int(min_dim * 0.058),
-        min_font=26,
-        font_factory=_display_font,
-        line_mult=1.22,
+        m_box = (left_x0 + 8, int(target_h * 0.70), left_x1 - 8, int(target_h * 0.89))
+        m_fnt, m_lines, m_lh = _fit_text_block(
+            draw,
+            f"«{moral}»",
+            m_box,
+            max_font=int(min_dim * 0.022),
+            min_font=14,
+            font_factory=lambda s: _serif_font(s, italic=True),
+            line_mult=1.34,
+        )
+        cy = m_box[1] + max(0, (m_box[3] - m_box[1] - len(m_lines) * m_lh) // 2)
+        for line in m_lines[:4]:
+            lb = draw.textbbox((0, 0), line, font=m_fnt)
+            draw.text((med_cx - (lb[2] - lb[0]) // 2, cy), line, font=m_fnt, fill=(138, 88, 24))
+            cy += m_lh
+
+        card_box = (left_x1 + int(pad * 0.6), pad, target_w - pad, target_h - int(target_h * 0.115))
+    else:
+        ded_y = med_top + med_d + int(target_h * 0.024)
+        center_w = target_w - 2 * pad
+        k_fnt = _serif_font(max(17, int(min_dim * 0.022)), italic=True)
+        k_txt = f"Эта сказка — о тебе, {hero_name}!"
+        kb = draw.textbbox((0, 0), k_txt, font=k_fnt)
+        draw.text((med_cx - (kb[2] - kb[0]) // 2, ded_y), k_txt, font=k_fnt, fill=(166, 112, 30))
+
+        t_box = (pad + 16, ded_y + int(target_h * 0.036), target_w - pad - 16, int(target_h * 0.435))
+        t_fnt, t_lines, t_lh = _fit_text_block(
+            draw, title, t_box, max_font=int(min_dim * 0.044), min_font=22, font_factory=_display_font, line_mult=1.20
+        )
+        cy = t_box[1] + max(0, (t_box[3] - t_box[1] - len(t_lines) * t_lh) // 2)
+        for line in t_lines[:3]:
+            lb = draw.textbbox((0, 0), line, font=t_fnt)
+            draw.text((med_cx - (lb[2] - lb[0]) // 2, cy), line, font=t_fnt, fill=(64, 38, 22))
+            cy += t_lh
+
+        m_box = (pad + int(center_w * 0.08), int(target_h * 0.44), target_w - pad - int(center_w * 0.08), int(target_h * 0.555))
+        m_fnt, m_lines, m_lh = _fit_text_block(
+            draw,
+            f"«{moral}»",
+            m_box,
+            max_font=int(min_dim * 0.021),
+            min_font=14,
+            font_factory=lambda s: _serif_font(s, italic=True),
+            line_mult=1.32,
+        )
+        cy = m_box[1] + max(0, (m_box[3] - m_box[1] - len(m_lines) * m_lh) // 2)
+        for line in m_lines[:3]:
+            lb = draw.textbbox((0, 0), line, font=m_fnt)
+            draw.text((med_cx - (lb[2] - lb[0]) // 2, cy), line, font=m_fnt, fill=(138, 88, 24))
+            cy += m_lh
+
+        card_box = (pad, int(target_h * 0.575), target_w - pad, target_h - int(target_h * 0.110))
+
+    # 3. Парадная карточка QR и возможностей сервиса СоздайПесню.ру
+    cx0, cy0, cx1, cy1 = card_box
+    draw.rounded_rectangle(
+        (cx0, cy0, cx1, cy1),
+        radius=int(min_dim * 0.026),
+        fill=(254, 249, 236, 244),
+        outline=(212, 164, 72, 215),
+        width=3,
     )
-    cy = title_box[1] + max(0, (title_box[3] - title_box[1] - len(t_lines) * t_lh) // 2)
-    for line in t_lines:
-        lb = draw.textbbox((0, 0), line, font=t_fnt)
-        draw.text((cx - (lb[2] - lb[0]) // 2, cy), line, font=t_fnt, fill=(64, 38, 22))
-        cy += t_lh
-
-    # 4. Воздушный орнамент-разделитель с двумя звёздными веточками
-    div_y = int(target_h * 0.70)
-    div_w = int(center_w * 0.24)
-    draw.line([(cx - div_w, div_y), (cx - 24, div_y)], fill=(216, 176, 102, 200), width=2)
-    draw.line([(cx + 24, div_y), (cx + div_w, div_y)], fill=(216, 176, 102, 200), width=2)
-    _draw_sparkle(draw, cx, div_y, max(8, sr), (206, 152, 54, 235))
-    _draw_sparkle(draw, cx - 16, div_y, max(4, sr // 2), (206, 152, 54, 175))
-    _draw_sparkle(draw, cx + 16, div_y, max(4, sr // 2), (206, 152, 54, 175))
-
-    # 5. Открытый эпиграф-мораль без прямоугольной рамки
-    moral_box = (pad_x + int(center_w * 0.08), int(target_h * 0.735), pad_x + int(center_w * 0.92), int(target_h * 0.875))
-    m_fnt, m_lines, m_lh = _fit_text_block(
-        draw,
-        f"«{moral}»",
-        moral_box,
-        max_font=int(min_dim * 0.027),
-        min_font=16,
-        font_factory=lambda s: _serif_font(s, italic=True),
-        line_mult=1.36,
+    draw.rounded_rectangle(
+        (cx0 + 6, cy0 + 6, cx1 - 6, cy1 - 6),
+        radius=max(8, int(min_dim * 0.022)),
+        outline=(232, 200, 134, 150),
+        width=1,
     )
-    cy = moral_box[1] + max(0, (moral_box[3] - moral_box[1] - len(m_lines) * m_lh) // 2)
-    for line in m_lines:
-        lb = draw.textbbox((0, 0), line, font=m_fnt)
-        draw.text((cx - (lb[2] - lb[0]) // 2, cy), line, font=m_fnt, fill=(138, 88, 24))
-        cy += m_lh
 
-    # 6. Тёплая издательская строка внизу
-    foot_fnt = _serif_font(max(13, int(min_dim * 0.016)))
-    foot = f"Подарочное семейное издание  ·  {datetime.now().year}"
+    in_pad = max(18, int(min_dim * 0.024))
+    card_w = cx1 - cx0 - 2 * in_pad
+    card_h = cy1 - cy0 - 2 * in_pad
+    qr_target = qr_url or "https://sozdaipesnu.ru"
+
+    if is_landscape:
+        # QR по центру сверху карточки, ниже — текст и список возможностей
+        qr_sz = min(int(card_h * 0.34), int(card_w * 0.46), 310)
+        qr_img = _make_qr_image(qr_target, qr_sz)
+        qx = cx0 + (cx1 - cx0 - qr_sz) // 2
+        qy = cy0 + in_pad
+        draw.rounded_rectangle((qx - 8, qy - 8, qx + qr_sz + 8, qy + qr_sz + 8), radius=12, fill=(255, 255, 255), outline=(218, 178, 96), width=2)
+        page.paste(qr_img, (qx, qy))
+        txt_box = (cx0 + in_pad, qy + qr_sz + int(in_pad * 0.9), cx1 - in_pad, cy1 - in_pad)
+    else:
+        qr_sz = min(int(card_h * 0.62), int(card_w * 0.35), 350)
+        qr_img = _make_qr_image(qr_target, qr_sz)
+        qx = cx0 + in_pad + 6
+        qy = cy0 + (cy1 - cy0 - qr_sz) // 2
+        draw.rounded_rectangle((qx - 8, qy - 8, qx + qr_sz + 8, qy + qr_sz + 8), radius=12, fill=(255, 255, 255), outline=(218, 178, 96), width=2)
+        page.paste(qr_img, (qx, qy))
+        txt_box = (qx + qr_sz + int(in_pad * 1.15), cy0 + in_pad, cx1 - in_pad, cy1 - in_pad)
+
+    tx0, ty0, tx1, ty1 = txt_box
+    tw = max(120, tx1 - tx0)
+
+    q_head_fnt = _display_font(max(20, int(min_dim * 0.028)))
+    q_head_lines = _wrap_lines(draw, "Песня или колыбельная к этой сказке!", q_head_fnt, tw)[:2]
+    q_hh = int(max(20, int(min_dim * 0.028)) * 1.22)
+    head_gap = max(8, int(min_dim * 0.008))
+    showcase = (
+        "Наведите камеру на QR-код: на сайте уже будет готово описание по сюжету вашей книги, "
+        "а сервис подарит ещё больше семейных возможностей:\n"
+        "• Песня или нежная колыбельная с именем героя за 3 минуты\n"
+        "• Именные песни к дням рождения, свадьбам и юбилеям\n"
+        "• Персональные сказки по фото в 3 форматах PDF для печати\n"
+        "• Живые открытки и студия подарков на sozdaipesnu.ru"
+    )
+    body_avail_box = (tx0, ty0 + len(q_head_lines) * q_hh + head_gap, tx1, ty1)
+    bf, blines, blh = _fit_text_block(
+        draw,
+        showcase,
+        body_avail_box,
+        max_font=max(19, int(min_dim * 0.0235)),
+        min_font=12,
+        font_factory=lambda s: _serif_font(s),
+        line_mult=1.34,
+    )
+    max_body_lines = max(1, (ty1 - body_avail_box[1]) // max(1, blh))
+    vis_blines = blines[:max_body_lines]
+    total_block_h = len(q_head_lines) * q_hh + head_gap + len(vis_blines) * blh
+    cury = ty0 + max(0, (ty1 - ty0 - total_block_h) // 2)
+    for hl in q_head_lines:
+        draw.text((tx0, cury), hl, font=q_head_fnt, fill=(108, 60, 18))
+        cury += q_hh
+    cury += head_gap
+    for bl in vis_blines:
+        col = (64, 42, 24) if bl.startswith("•") else (92, 66, 44)
+        draw.text((tx0, cury), bl, font=bf, fill=col)
+        cury += blh
+
+    foot_fnt = _serif_font(max(13, int(min_dim * 0.0155)))
+    foot = f"Подарочное семейное издание  ·  sozdaipesnu.ru  ·  {datetime.now().year}"
     fb = draw.textbbox((0, 0), foot, font=foot_fnt)
-    draw.text((cx - (fb[2] - fb[0]) // 2, target_h - int(target_h * 0.065)), foot, font=foot_fnt, fill=(168, 134, 86))
+    draw.text((target_w // 2 - (fb[2] - fb[0]) // 2, target_h - int(target_h * 0.068)), foot, font=foot_fnt, fill=(168, 134, 86))
+    _draw_page_medallion(draw, target_w, target_h, page_num)
     return page.convert("RGB")
 
 
@@ -753,13 +905,14 @@ def _render_story_page(
     target_h: int,
     qr_url: str = "",
 ) -> Image.Image:
+    del qr_url
     page = _create_storybook_page_canvas(target_w, target_h, art_img, seed=page_num * 13)
     pad = int(min(target_w, target_h) * 0.056)
     min_dim = min(target_w, target_h)
-    qr_reserved = int(target_h * 0.135) if qr_url else 0
+    bottom_folio_space = int(pad * 0.25)
 
     if fmt.layout == "landscape":
-        # Квадратный макет иллюстрации во всю высоту (0% обрезки питомцев/героев!) + удобная книжная колонка справа
+        # Квадратный макет иллюстрации во всю высоту (0% обрезки!) + книжная колонка справа
         art_side = min(target_h - 2 * pad, int((target_w - 3 * pad) * 0.61))
         art_y = (target_h - art_side) // 2
         art_box = _rounded_paste(
@@ -773,24 +926,170 @@ def _render_story_page(
             art_box[2] + int(pad * 0.65),
             art_y + max(0, int(pad * 0.15)),
             target_w - pad,
-            target_h - pad - (qr_reserved + int(pad * 0.25) if qr_url else int(pad * 0.15)),
+            target_h - pad - bottom_folio_space,
         )
     elif fmt.layout == "square":
-        art_side = min(target_w - 2 * pad, int(target_h * 0.50))
-        art_x = (target_w - art_side) // 2
+        # Квадрат 21×21: иллюстрация слева вверху, текст справа и затем во всю ширину под картинкой (L-обтекание)
+        art_side = min(target_w - 2 * pad, int(target_h * 0.49))
         art_box = _rounded_paste(
             page,
             art_img,
-            (art_x, pad, art_x + art_side, pad + art_side),
-            radius=int(pad * 0.40),
+            (pad, pad, pad + art_side, pad + art_side),
+            radius=int(pad * 0.38),
             allow_crop=False,
         )
-        panel_box = (
-            pad + int(target_w * 0.02),
-            art_box[3] + int(pad * 0.32),
-            target_w - pad - int(target_w * 0.02),
-            target_h - pad - (qr_reserved + int(pad * 0.20) if qr_url else int(pad * 0.15)),
+        col_gap = int(pad * 0.46)
+        rx0 = art_box[2] + col_gap
+        rx1 = target_w - pad - int(target_w * 0.015)
+        fx0 = pad + int(target_w * 0.015)
+        fx1 = rx1
+        y_switch = art_box[3] + int(pad * 0.30)
+        ty1 = target_h - pad - bottom_folio_space
+
+        # Плавная L-подложка с единой прозрачностью (без двойного шва)
+        sw, sh_h = max(64, page.width // 4), max(64, page.height // 4)
+        l_mask = Image.new("L", (sw, sh_h), 0)
+        md = ImageDraw.Draw(l_mask)
+        md.rounded_rectangle(
+            ((rx0 - 16) // 4, pad // 4, (target_w - pad) // 4, (y_switch + 12) // 4),
+            radius=max(6, int(pad * 0.11)),
+            fill=172,
         )
+        md.rounded_rectangle(
+            (pad // 4, (y_switch - 10) // 4, (target_w - pad) // 4, (ty1 + 12) // 4),
+            radius=max(6, int(pad * 0.11)),
+            fill=172,
+        )
+        l_mask = l_mask.filter(ImageFilter.GaussianBlur(radius=max(3, int(pad * 0.065))))
+        glow = Image.new("RGBA", (sw, sh_h), (255, 253, 248, 0))
+        glow.putalpha(l_mask)
+        page.alpha_composite(glow.resize(page.size, Image.Resampling.BILINEAR))
+        draw = ImageDraw.Draw(page)
+
+        inner_y = max(8, int(min_dim * 0.010))
+        right_w = max(140, rx1 - rx0)
+        full_w = max(240, fx1 - fx0)
+        htop = pad + inner_y
+
+        clean_scene_title = _CHAPTER_PREFIX_RE.sub("", (scene_title or "").strip()).strip() or f"Глава {page_num}"
+        eyebrow_fnt = _serif_font(max(13, int(min_dim * 0.0155)), bold=True)
+        eyebrow = f"ГЛАВА {page_num}"
+        esr = max(5, int(min_dim * 0.0055))
+        eb_x = rx0 + esr * 2 + 6
+        draw.text((eb_x, htop), eyebrow, font=eyebrow_fnt, fill=(182, 128, 38))
+        eb = draw.textbbox((eb_x, htop), eyebrow, font=eyebrow_fnt)
+        _draw_sparkle(draw, rx0 + esr, (eb[1] + eb[3]) // 2 + 1, esr, (206, 152, 54, 225))
+
+        head_top = eb[3] + max(4, int(min_dim * 0.006))
+        head_fs = max(20, int(min_dim * 0.0255))
+        head_fnt = _display_font(head_fs)
+        head_lines = _wrap_lines(draw, clean_scene_title, head_fnt, right_w)[:3]
+        hlh = int(head_fs * 1.22)
+        hy = head_top
+        for hline in head_lines:
+            draw.text((rx0, hy), hline, font=head_fnt, fill=(116, 68, 20))
+            hy += hlh
+
+        div_y = hy + max(6, int(min_dim * 0.008))
+        draw.line([(rx0, div_y), (rx1, div_y)], fill=(224, 190, 126, 175), width=2)
+        _draw_sparkle(draw, rx0 + max(8, inner_y // 2), div_y, max(5, int(min_dim * 0.005)), (204, 150, 54, 220))
+
+        body_top = div_y + max(12, int(min_dim * 0.015))
+        body_bot = ty1 - inner_y
+        avail_h = max(80, body_bot - body_top)
+
+        cap_char = ""
+        chosen_fnt = None
+        chosen_lines_l: list[tuple[str, bool]] = []
+        chosen_lh = 24
+        cap_box_sz = 48
+        cap_gap = max(10, int(min_dim * 0.010))
+
+        max_fs = int(min_dim * 0.0295)
+        min_fs = int(min_dim * 0.0155)
+        for size in range(max_fs, min_fs - 1, -2):
+            fnt = _serif_font(size)
+            lh = int(size * 1.46)
+            c_sz = max(40, int(lh * 2.02))
+            right_line_count = max(2, (y_switch - body_top + lh - 1) // lh) if y_switch > body_top else 0
+            drop_w = max(60, right_w - c_sz - cap_gap)
+            cap_c, l_lines = _wrap_lines_l_flow(
+                draw,
+                text,
+                fnt,
+                drop_width=drop_w,
+                right_width=right_w,
+                full_width=full_w,
+                right_line_count=right_line_count,
+            )
+            drop_fit = all(draw.textbbox((0, 0), ln, font=fnt)[2] <= drop_w for ln, _ in l_lines[:2])
+            if drop_fit and len(l_lines) * lh <= avail_h:
+                cap_char, chosen_fnt, chosen_lines_l, chosen_lh, cap_box_sz = cap_c, fnt, l_lines, lh, c_sz
+                break
+
+        if chosen_fnt is None:
+            fnt = _serif_font(min_fs)
+            chosen_lh = int(min_fs * 1.38)
+            cap_box_sz = max(36, int(chosen_lh * 1.95))
+            right_line_count = max(2, (y_switch - body_top + chosen_lh - 1) // chosen_lh) if y_switch > body_top else 0
+            cap_char, chosen_lines_l = _wrap_lines_l_flow(
+                draw,
+                text,
+                fnt,
+                drop_width=max(60, right_w - cap_box_sz - cap_gap),
+                right_width=right_w,
+                full_width=full_w,
+                right_line_count=right_line_count,
+            )
+            chosen_fnt = fnt
+            chosen_lines_l = chosen_lines_l[: max(1, avail_h // chosen_lh)]
+
+        if cap_char:
+            cap_r = max(10, int(cap_box_sz * 0.24))
+            draw.rounded_rectangle(
+                (rx0, body_top, rx0 + cap_box_sz, body_top + cap_box_sz),
+                radius=cap_r,
+                fill=(252, 240, 206, 240),
+                outline=(202, 150, 58, 230),
+                width=2,
+            )
+            draw.rounded_rectangle(
+                (rx0 + 4, body_top + 4, rx0 + cap_box_sz - 4, body_top + cap_box_sz - 4),
+                radius=max(6, cap_r - 4),
+                outline=(226, 192, 124, 170),
+                width=1,
+            )
+            cap_fnt = _display_font(int(cap_box_sz * 0.70))
+            cb = draw.textbbox((0, 0), cap_char, font=cap_fnt)
+            cw, ch = cb[2] - cb[0], cb[3] - cb[1]
+            draw.text(
+                (rx0 + (cap_box_sz - cw) // 2 - cb[0], body_top + (cap_box_sz - ch) // 2 - cb[1]),
+                cap_char,
+                font=cap_fnt,
+                fill=(128, 72, 18),
+            )
+            cy = body_top
+            for idx, (line, in_right) in enumerate(chosen_lines_l):
+                if in_right:
+                    lx = rx0 + (cap_box_sz + cap_gap if idx < 2 else 0)
+                else:
+                    lx = fx0
+                if line:
+                    draw.text((lx, cy), line, font=chosen_fnt, fill=(46, 34, 28))
+                cy += chosen_lh
+            if ty1 - cy > int(min_dim * 0.055):
+                orn_y = cy + int((ty1 - cy) * 0.44)
+                mid_x = (fx0 + fx1) // 2
+                line_half = int(full_w * 0.14)
+                draw.line([(mid_x - line_half, orn_y), (mid_x - 22, orn_y)], fill=(224, 190, 124, 175), width=2)
+                draw.line([(mid_x + 22, orn_y), (mid_x + line_half, orn_y)], fill=(224, 190, 124, 175), width=2)
+                sr = max(7, int(min_dim * 0.008))
+                _draw_sparkle(draw, mid_x, orn_y, sr + 3, (206, 154, 58, 215))
+                _draw_sparkle(draw, mid_x - 16, orn_y, sr - 1, (206, 154, 58, 165))
+                _draw_sparkle(draw, mid_x + 16, orn_y, sr - 1, (206, 154, 58, 165))
+
+        _draw_page_medallion(draw, target_w, target_h, page_num + 1)
+        return page.convert("RGB")
     else:
         # Книга A4: 1:1 квадрат вверху по центру (0% обрезки!), внизу широкая текстовая полоса
         art_side = min(target_w - 2 * pad, int(target_h * 0.47))
@@ -806,7 +1105,7 @@ def _render_story_page(
             pad + int(target_w * 0.02),
             art_box[3] + int(pad * 0.34),
             target_w - pad - int(target_w * 0.02),
-            target_h - pad - (qr_reserved + int(pad * 0.20) if qr_url else int(pad * 0.15)),
+            target_h - pad - bottom_folio_space,
         )
 
     # Мягкое рассеянное бумажное сияние (1/4 масштаб -> мгновенно и без чёрного ореола)
@@ -936,39 +1235,7 @@ def _render_story_page(
             _draw_sparkle(draw, mid_x - 16, orn_y, sr - 1, (206, 154, 58, 165))
             _draw_sparkle(draw, mid_x + 16, orn_y, sr - 1, (206, 154, 58, 165))
 
-    _draw_page_medallion(draw, target_w, target_h, page_num + 2)
-
-    if qr_url:
-        qpad = int(min_dim * 0.016)
-        qy0 = target_h - pad - qr_reserved + int(pad * 0.12)
-        qy1 = target_h - pad
-        qx0 = px0
-        qx1 = target_w - pad
-        draw.rounded_rectangle(
-            (qx0, qy0, qx1, qy1),
-            radius=int(min_dim * 0.022),
-            fill=(252, 244, 226, 240),
-            outline=(214, 168, 82, 185),
-            width=2,
-        )
-        qr_sz = max(72, (qy1 - qy0) - 2 * qpad)
-        qr_img = _make_qr_image(qr_url, qr_sz)
-        page.paste(qr_img, (qx0 + qpad, qy0 + (qy1 - qy0 - qr_sz) // 2))
-        qtx0 = qx0 + qpad * 2 + qr_sz
-        qbox = (qtx0, qy0 + qpad, qx1 - qpad, qy1 - qpad)
-        qf, qlines, qlh = _fit_text_block(
-            draw,
-            "Песня по мотивам этой сказки! Наведите камеру: sozdaipesnu.ru",
-            qbox,
-            max_font=int(min_dim * 0.020),
-            min_font=13,
-            bold=True,
-        )
-        qcy = qbox[1] + max(0, (qbox[3] - qbox[1] - len(qlines) * qlh) // 2)
-        for line in qlines:
-            draw.text((qtx0, qcy), line, font=qf, fill=(64, 42, 24))
-            qcy += qlh
-
+    _draw_page_medallion(draw, target_w, target_h, page_num + 1)
     return page.convert("RGB")
 
 
@@ -985,7 +1252,7 @@ def build_book_pdf(
     cover_clean_path: Path | None = None,
     gender: str = "",
 ) -> Path:
-    """Собирает 12-страничный PDF в выбранном формате и сохраняет на диск."""
+    """Собирает 12-страничный PDF в выбранном формате (обложка + 10 глав + QR-страница 12)."""
     del gender
     fmt = get_pdf_format(format_id)
     target_w = max(800, int(round(fmt.size_px[0] * _RENDER_SCALE)))
@@ -1009,35 +1276,38 @@ def build_book_pdf(
                 hero_name=hero_name,
                 moral=moral,
             ),
-            _render_dedication_page(
+        ]
+
+        page_list = list(pages)
+        for idx, item in enumerate(page_list, start=1):
+            img_path = Path(str(item.get("image_path") or ""))
+            with Image.open(img_path) as scene_im:
+                scene_rgb = scene_im.convert("RGB")
+                pdf_pages.append(
+                    _render_story_page(
+                        fmt=fmt,
+                        page_num=idx,
+                        scene_title=str(item.get("scene_title") or f"Глава {idx}"),
+                        text=str(item.get("text") or ""),
+                        art_img=scene_rgb,
+                        target_w=target_w,
+                        target_h=target_h,
+                    )
+                )
+
+        pdf_pages.append(
+            _render_outro_qr_page(
                 title=title,
                 hero_name=hero_name,
                 moral=moral,
                 cover_img=cover_rgb,
+                cover_clean_img=clean_rgb,
                 target_w=target_w,
                 target_h=target_h,
-                cover_clean_img=clean_rgb,
-            ),
-        ]
-
-    page_list = list(pages)
-    total_scenes = len(page_list)
-    for idx, item in enumerate(page_list, start=1):
-        img_path = Path(str(item.get("image_path") or ""))
-        with Image.open(img_path) as scene_im:
-            scene_rgb = scene_im.convert("RGB")
-            pdf_pages.append(
-                _render_story_page(
-                    fmt=fmt,
-                    page_num=idx,
-                    scene_title=str(item.get("scene_title") or f"Глава {idx}"),
-                    text=str(item.get("text") or ""),
-                    art_img=scene_rgb,
-                    target_w=target_w,
-                    target_h=target_h,
-                    qr_url=qr_url if idx == total_scenes else "",
-                )
+                qr_url=qr_url,
+                page_num=len(pdf_pages) + 1,
             )
+        )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     pdf_pages[0].save(
@@ -1058,10 +1328,10 @@ def render_format_guide_image() -> bytes:
 
     header_f = _font(30, bold=True)
     sub_f = _font(18)
-    head = "Выберите удобный формат PDF (можно скачать любой)"
+    head = "Все 3 формата PDF уже включены в книгу бесплатно"
     hb = draw.textbbox((0, 0), head, font=header_f)
     draw.text(((w - (hb[2] - hb[0])) // 2, 34), head, font=header_f, fill=(250, 204, 21))
-    sub = "12 страниц высокого качества для печати дома или в типографии"
+    sub = "12 страниц: обложка, 10 глав с героем и QR-страница для песни — скачайте любой или все 3"
     sb = draw.textbbox((0, 0), sub, font=sub_f)
     draw.text(((w - (sb[2] - sb[0])) // 2, 78), sub, font=sub_f, fill=(180, 178, 194))
 
@@ -1102,6 +1372,16 @@ def render_format_guide_image() -> bytes:
             for row in range(4):
                 yy = ry0 + 22 + row * 18
                 draw.rectangle((rx0 + rw // 2 + 8, yy, rx0 + rw - 14, yy + 6), fill=(160, 148, 134))
+        elif fmt.layout == "square":
+            sq_s = int(rw * 0.44)
+            draw.rounded_rectangle((rx0 + 10, ry0 + 10, rx0 + 10 + sq_s, ry0 + 10 + sq_s), radius=6, fill=(217, 169, 78))
+            for row in range(4):
+                yy = ry0 + 16 + row * 14
+                draw.rectangle((rx0 + 16 + sq_s, yy, rx0 + rw - 12, yy + 5), fill=(160, 148, 134))
+            for row in range(3):
+                yy = ry0 + 20 + sq_s + row * 14
+                if yy + 5 < ry0 + rh - 10:
+                    draw.rectangle((rx0 + 12, yy, rx0 + rw - 12, yy + 5), fill=(160, 148, 134))
         else:
             art_bottom = ry0 + int(rh * 0.54)
             draw.rounded_rectangle((rx0 + 12, ry0 + 12, rx0 + rw - 12, art_bottom), radius=6, fill=(217, 169, 78))
