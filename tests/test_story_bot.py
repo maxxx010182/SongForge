@@ -430,3 +430,117 @@ def test_webhook_security_temp_ref_and_site_integration(tmp_path: Path, monkeypa
     )
     flat_urls = [b.get("url") for row in song_api.sent[-1]["buttons"] for b in row if b.get("url")]
     assert "https://max.ru/id720401732483_1_bot" in flat_urls
+
+
+def test_bot_support_roundtrip_and_clay_style_and_consents(monkeypatch):
+    from backend import settings
+    from backend.services import admin_service as admin_mod
+    from backend.services import helper_desk
+    from backend.services.story_writer import build_cover_prompt
+    from backend.services.max_bot import MaxBot
+    from backend.services.messenger_service import MessengerService
+
+    # 1. Пластилиновый стиль усилен и для героя, и для фона
+    cover_p = build_cover_prompt(
+        hero_name="Миша",
+        age_label="4–6 лет",
+        style_id="clay",
+        theme_id="new_year",
+        plot_title="Звёздный фонарик",
+        facts="",
+    )
+    assert "plasticine claymation" in cover_p
+    assert "never as a raw photo cutout" in cover_p
+
+    # 2. Юрссылки в FAQ сказка-бота содержат ?bot=story
+    api = FakeStoryMaxApi()
+    svc = StoryService()
+    bot = StoryMaxBot(api=api, story=svc)
+    uid = "900011223"
+    bot.handle_update(_cb_upd(uid, "faq"))
+    faq_urls = [b.get("url") for row in api.sent[-1]["buttons"] for b in row if b.get("url")]
+    assert any("/legal/privacy?bot=story" in u for u in faq_urls)
+    assert any("/legal/consent?bot=story" in u for u in faq_urls)
+
+    # 3. Встроенная поддержка в боте сказок: шаг анкеты сохраняется, AI + владелец отвечают
+    owner_notes = []
+    bot_pushes = []
+    monkeypatch.setattr(
+        helper_desk,
+        "deliver_owner",
+        lambda text, buttons=None: owner_notes.append({"text": text, "buttons": buttons or []}),
+    )
+    monkeypatch.setattr(
+        helper_desk,
+        "deliver_to_bot_user",
+        lambda source_bot, target_uid, text, buttons=None: bot_pushes.append(
+            {"bot": source_bot, "uid": target_uid, "text": text, "buttons": buttons or []}
+        ),
+    )
+    from backend.services.consultant import ConsultantService
+
+    monkeypatch.setattr(
+        ConsultantService,
+        "reply",
+        lambda self, msg, context="", brief="", history=None: "ИИ: книга печатается в A4, A5 и квадрате.",
+    )
+    prev_owner = settings.ADMIN_MAX_USER_ID
+    settings.ADMIN_MAX_USER_ID = "777000111"
+    try:
+        bot.handle_update(_cb_upd(uid, "new_story"))
+        bot.handle_update(_text_upd(uid, "Миша"))
+        bot.handle_update(_cb_upd(uid, "support:ask"))
+        assert "поддержка" in api.sent[-1]["text"].lower()
+        bot.handle_update(_text_upd(uid, "Какой формат выбрать для печати?"))
+        assert "ИИ: книга печатается" in api.sent[-1]["text"]
+        assert "support@sozdaipesnu.ru" in api.sent[-1]["text"]
+        assert owner_notes and "сказок" in owner_notes[-1]["text"]
+        take_payload = owner_notes[-1]["buttons"][0][0]["payload"]
+        cid = take_payload.split(":", 2)[2]
+
+        # Владелец отвечает через SongMaxBot/StoryMaxBot -> сообщение уходит пользователю в бота сказок
+        helper_desk.arm("777000111", cid)
+        helper_desk.remember_draft("777000111", "Берите A4, лучше всего для подарка!")
+        res_msg = helper_desk.send_draft("777000111", cid)
+        assert "чат MAX" in res_msg
+        assert bot_pushes and bot_pushes[-1]["bot"] == "story"
+        assert "Берите A4" in bot_pushes[-1]["text"]
+
+        # Возврат к прерванному шагу анкеты (этап возраста)
+        bot.handle_update(_cb_upd(uid, "support:exit"))
+        assert "Сколько лет герою" in api.sent[-1]["text"]
+
+        # 4. Проверка поддержки в песенном MAX-боте
+        song_api = FakeStoryMaxApi()
+        song_bot = MaxBot(api=song_api, messenger=MessengerService())
+        song_uid = "900011224"
+        song_bot.handle_update(_cb_upd(song_uid, "accept"))
+        song_bot.handle_update(_cb_upd(song_uid, "support:ask"))
+        song_bot.handle_update(
+            {
+                "update_type": "message_created",
+                "chat_id": int(song_uid),
+                "message": {"sender": {"user_id": int(song_uid), "is_bot": False}, "body": {"text": "Сколько идёт генерация?"}},
+            }
+        )
+        assert "ИИ: книга" in song_api.sent[-1]["text"]
+        song_bot.handle_update(_cb_upd(song_uid, "support:exit"))
+        assert "кого" in song_api.sent[-1]["text"].lower()
+
+        # 5. Согласие сказка-бота фиксируется и видно через AdminService.list_consents()
+        c_story = svc.get_or_create_contact(max_user_id=uid, name="Мама Миши")
+        svc.grant_consent(c_story["id"])
+        adm = admin_mod.AdminService()
+        consents = adm.list_consents(q=uid)
+        assert any(item["source"] == "max_story_bot" and uid in item["contact"] for item in consents)
+    finally:
+        settings.ADMIN_MAX_USER_ID = prev_owner
+        helper_desk.clear_pending("777000111")
+        with get_connection() as conn:
+            conn.execute("DELETE FROM story_contacts WHERE max_user_id = ?", (uid,))
+            conn.execute("DELETE FROM messenger_contacts WHERE max_user_id = ?", (song_uid,))
+            conn.execute(
+                "DELETE FROM helper_lines WHERE conversation_id IN (SELECT id FROM helper_chats WHERE reply_max_user_id IN (?, ?))",
+                (uid, song_uid),
+            )
+            conn.execute("DELETE FROM helper_chats WHERE reply_max_user_id IN (?, ?)", (uid, song_uid))

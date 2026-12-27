@@ -384,6 +384,101 @@ class AdminService:
                     break
         return found
 
+    def list_consents(self, *, q: str = "", limit: int = 300) -> list[dict]:
+        """Возвращает журнал подтверждённых согласий по сайту, ботам и выставке."""
+        limit = max(1, min(limit, 2000))
+        needle = (q or "").strip().casefold()
+        rows: list[dict] = []
+        with get_connection() as conn:
+            for r in conn.execute(
+                """
+                SELECT id, email, display_name, consent_at
+                FROM users
+                WHERE COALESCE(is_persona, 0) = 0
+                  AND TRIM(COALESCE(consent_at, '')) != ''
+                ORDER BY consent_at DESC
+                """
+            ).fetchall():
+                rows.append(
+                    {
+                        "source": "site",
+                        "contact": r["email"] or r["id"],
+                        "name": r["display_name"] or "",
+                        "consent_at": r["consent_at"] or "",
+                        "details": f"user_id={r['id']}",
+                    }
+                )
+            for r in conn.execute(
+                """
+                SELECT max_user_id, name, consent_at
+                FROM story_contacts
+                WHERE TRIM(COALESCE(consent_at, '')) != ''
+                ORDER BY consent_at DESC
+                """
+            ).fetchall():
+                rows.append(
+                    {
+                        "source": "max_story_bot",
+                        "contact": f"max:{r['max_user_id']}",
+                        "name": r["name"] or "",
+                        "consent_at": r["consent_at"] or "",
+                        "details": "Согласие на фото (сказка PDF)",
+                    }
+                )
+            for r in conn.execute(
+                """
+                SELECT max_user_id, brief_whom, updated_at, created_at
+                FROM messenger_contacts
+                WHERE messages_ok = 1
+                  AND TRIM(COALESCE(max_user_id, '')) != ''
+                ORDER BY updated_at DESC
+                """
+            ).fetchall():
+                rows.append(
+                    {
+                        "source": "max_song_bot",
+                        "contact": f"max:{r['max_user_id']}",
+                        "name": "",
+                        "consent_at": r["updated_at"] or r["created_at"] or "",
+                        "details": "Оферта/соглашение/рассылка MAX",
+                    }
+                )
+            existing_tables = {
+                r[0]
+                for r in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                ).fetchall()
+            }
+            if "art_exhibition" in existing_tables:
+                for r in conn.execute(
+                    """
+                    SELECT author_name, user_id, public_consent_at, public_consent_ip
+                    FROM art_exhibition
+                    WHERE TRIM(COALESCE(public_consent_at, '')) != ''
+                    ORDER BY public_consent_at DESC
+                    """
+                ).fetchall():
+                    rows.append(
+                        {
+                            "source": "art_exhibition",
+                            "contact": r["user_id"] or r["author_name"] or "",
+                            "name": r["author_name"] or "",
+                            "consent_at": r["public_consent_at"] or "",
+                            "details": f"152.1 ГК РФ · ip={r['public_consent_ip'] or '—'}",
+                        }
+                    )
+        if needle:
+            rows = [
+                item
+                for item in rows
+                if any(
+                    needle in str(item.get(k) or "").casefold()
+                    for k in ("source", "contact", "name", "details", "consent_at")
+                )
+            ]
+        rows.sort(key=lambda item: str(item.get("consent_at") or ""), reverse=True)
+        return rows[:limit]
+
     def adjust_balance(
         self,
         *,

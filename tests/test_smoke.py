@@ -132,6 +132,12 @@ def test_legal_pages_have_canonical():
         if path in ("/legal/terms", "/legal/offer"):
             assert "Кисти" in response.text
             assert "152.1 ГК РФ" in response.text
+    assert "← На главную" in client.get("/legal/privacy").text
+    assert "← Вернуться в бота сказок" in client.get("/legal/privacy?bot=story").text
+    assert "https://max.ru/" in client.get("/legal/privacy?bot=story").text
+    assert "← Вернуться в бота песен" in client.get("/legal/privacy?bot=song").text
+    assert client.get("/api/admin/consents").status_code in {401, 403}
+    assert client.get("/api/admin/consents.csv").status_code in {401, 403}
 
 
 def test_local_fonts_and_consent_markers():

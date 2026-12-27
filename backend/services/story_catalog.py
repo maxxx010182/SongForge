@@ -90,8 +90,9 @@ STORY_STYLES: tuple[ArtStyle, ...] = (
         label="🎨 Нежная акварель",
         short_hint="Мягкие пастельные краски и фактура бумаги",
         prompt_rule=(
-            "Gentle hand-painted children's book watercolor illustration on textured cotton paper, "
-            "soft pastel colors, delicate ink outlines, airy warm mood"
+            "Authentic hand-painted children's book watercolor illustration on textured cotton paper, "
+            "delicate visible brush washes and fine ink outlines applied cleanly to BOTH scenery AND "
+            "the hero's hair and outfit while keeping clear facial likeness, soft pastel glow, zero glossy 3D look"
         ),
     ),
     ArtStyle(
@@ -99,8 +100,9 @@ STORY_STYLES: tuple[ArtStyle, ...] = (
         label="📖 Классическая сказка",
         short_hint="Уютная книжная графика гуашью, как в детстве",
         prompt_rule=(
-            "Cozy classic vintage illustrated fairytale book art, warm gouache and tempera brushwork, "
-            "nostalgic Slavic storybook warmth, rich timeless palette"
+            "Cozy classic hand-painted fairytale book illustration in rich gouache and tempera brushwork "
+            "on vintage art paper, expressive painterly texture across BOTH scenery AND hero figure, "
+            "Slavic storybook warmth, zero glossy CGI look"
         ),
     ),
     ArtStyle(
@@ -108,8 +110,10 @@ STORY_STYLES: tuple[ArtStyle, ...] = (
         label="🧸 Пластилиновая сказка",
         short_hint="Тёплая handmade-сцена из мягкого пластилина и фетра",
         prompt_rule=(
-            "Charming stop-motion claymation and felt craft miniature diorama, "
-            "soft clay textures, tiny cozy handmade props, warm studio lighting"
+            "Authentic handcrafted stop-motion plasticine claymation movie still, polymer clay miniature diorama, "
+            "visible soft matte modeling-clay texture and subtle sculpting marks across BOTH scenery AND the "
+            "sculpted clay hero (sculpted matte clay hair, clay knitted sweater, rounded stylized clay cheeks while "
+            "keeping clear facial likeness, ZERO smooth photorealistic skin, NOT glossy CGI), cozy handmade felt props, warm studio lighting"
         ),
     ),
     ArtStyle(
@@ -126,8 +130,9 @@ STORY_STYLES: tuple[ArtStyle, ...] = (
         label="✏️ Карандаш и пастель",
         short_hint="Тёплый живой рисунок цветными карандашами",
         prompt_rule=(
-            "Warm colored-pencil and soft pastel storybook drawing on cream paper, "
-            "gentle shading, cozy hand-sketched details, heartfelt illustrations"
+            "Authentic colored-pencil and soft pastel hand-drawn storybook art on cream textured paper, "
+            "visible pencil grain and gentle shading across BOTH scenery AND hero hair/clothes while keeping "
+            "clear facial likeness, zero 3D render look"
         ),
     ),
     ArtStyle(

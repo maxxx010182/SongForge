@@ -10,6 +10,12 @@ from urllib.parse import urlencode
 
 from backend.logger import log
 from backend.services.art_director import check_art_safety
+from backend.services.bot_support import (
+    SUPPORT_PROMPT_TEXT,
+    ask_bot_support,
+    handle_owner_help_update,
+    support_buttons,
+)
 from backend.services.max_api import (
     MaxApi,
     derive_max_webhook_secret,
@@ -55,6 +61,7 @@ STORY_UPDATE_TYPES = [
 
 _WELCOME_IMAGE = ROOT_DIR / "assets" / "story-welcome.jpg"
 _WELCOME_CACHE = DATA_DIR / "max_story_welcome.json"
+STAGE_SUPPORT_PREFIX = "support:"
 
 _SEEN_LOCK = threading.Lock()
 _SEEN_UPDATES: dict[str, float] = {}
@@ -225,6 +232,14 @@ class StoryMaxBot:
             return
         if not limiter.allow(f"story_wh:{user_id}", limit=30, window_sec=60.0):
             return
+        if handle_owner_help_update(
+            api=self.api,
+            update=update,
+            user_id=user_id,
+            update_type=update_type,
+            message_text=str(body_obj.get("text") or "").strip(),
+        ):
+            return
 
         contact = self.story.get_or_create_contact(
             max_user_id=user_id,
@@ -311,7 +326,7 @@ class StoryMaxBot:
             "• Настоящее лицо героя по 1 фото на всех иллюстрациях\n"
             "• 14 волшебных миров (56 сюжетов + своя идея) и 8 стилей рисунка\n"
             "• Тёплая история с доброй моралью, любимым питомцем или игрушкой\n"
-            "• 12 страниц (обложка, посвящение и 10 сцен) в PDF для печати\n\n"
+            "• 12 страниц (обложка, титул и 10 сцен с героем) — выбираете удобный формат PDF для печати\n\n"
             "Первую обложку по вашему фото рисуем бесплатно 👇"
         )
         rows = [
@@ -319,7 +334,12 @@ class StoryMaxBot:
         ]
         if self.story.list_done_books(contact["id"], limit=1):
             rows.append([_cb_btn("📚 Мои готовые сказки", "my_books")])
-        rows.append([_cb_btn("🏠 Меню", "menu")])
+        rows.append(
+            [
+                _cb_btn("🏠 Меню", "menu"),
+                _cb_btn("💬 Поддержка", "support:ask"),
+            ]
+        )
         self._send(
             contact,
             text,
@@ -334,7 +354,12 @@ class StoryMaxBot:
         ]
         if self.story.list_done_books(contact["id"], limit=1):
             rows.append([_cb_btn("📚 Мои сказки", "my_books")])
-        rows.append([_cb_btn("💬 Как это работает и 152-ФЗ", "faq")])
+        rows.append(
+            [
+                _cb_btn("💬 Как это работает", "faq"),
+                _cb_btn("🤝 Поддержка", "support:ask"),
+            ]
+        )
         rows.append([_link_btn("🎵 Песня или колыбельная для ребёнка", self._studio_song_url())])
         self._send(
             contact,
@@ -348,17 +373,20 @@ class StoryMaxBot:
             "💬 Как создаётся книга:\n"
             "1. Вы выбираете имя, возраст (6 групп), один из 8 стилей и любой из 56 сюжетов в 14 мирах (или пишете свою идею).\n"
             "2. Присылаете 1 крупное фото — нейросеть сохраняет узнаваемое лицо и бесплатно рисует обложку.\n"
-            "3. Умный сказочник пишет цельную историю с доброй моралью, а вы получаете 10 сцен и PDF в 3 форматах.\n\n"
-            "🔒 Безопасность фото (152-ФЗ):\n"
-            "Фотография используется только для создания вашей книги и автоматически удаляется с сервера сразу после генерации."
+            "3. Умный сказочник пишет цельную историю с доброй моралью, а нейросеть рисует 10 иллюстраций с героем — получается готовая книга на 12 страниц (обложка, титул и 10 разворотов). После готовности вы выбираете нужный формат PDF для печати (A4, A5 или квадрат).\n\n"
+            "🔒 Обработка фото:\n"
+            "Фотография используется только для создания вашей книги и автоматически удаляется сразу после генерации."
         )
         rows = [
             [_cb_btn("📖 Создать сказку", "new_story", intent="positive")],
             [
-                _link_btn("Политика", f"{site}/legal/privacy"),
-                _link_btn("Согласие", f"{site}/legal/consent"),
+                _link_btn("Политика", f"{site}/legal/privacy?bot=story"),
+                _link_btn("Согласие", f"{site}/legal/consent?bot=story"),
             ],
-            [_cb_btn("🏠 Меню", "menu")],
+            [
+                _cb_btn("🏠 Меню", "menu"),
+                _cb_btn("💬 Поддержка", "support:ask"),
+            ],
         ]
         self._send(contact, text, rows)
 
@@ -470,8 +498,8 @@ class StoryMaxBot:
                 [
                     [_cb_btn("✅ Согласен(на), загрузить фото", "consent:accept", intent="positive")],
                     [
-                        _link_btn("Политика", f"{site}/legal/privacy"),
-                        _link_btn("Согласие", f"{site}/legal/consent"),
+                        _link_btn("Политика", f"{site}/legal/privacy?bot=story"),
+                        _link_btn("Согласие", f"{site}/legal/consent?bot=story"),
                     ],
                     [_cb_btn("↩ Назад", "back:facts"), _cb_btn("❌ Отмена", "menu")],
                 ],
@@ -501,16 +529,45 @@ class StoryMaxBot:
         buttons = [
             [_cb_btn(f"✨ Создать сказку — {price} ₽", f"buy:{pkg}:{book['id']}", intent="positive")],
             row2,
-            [_cb_btn("🏠 Меню", "menu")],
+            [_cb_btn("🏠 Меню", "menu"), _cb_btn("💬 Поддержка", "support:ask")],
         ]
         self._send(
             contact,
             f"📖 {book['title']}\n\n"
             f"«{book['moral']}»\n\n"
-            "Это обложка вашей книги. В полной версии — 10 иллюстрированных страниц и PDF в 3 форматах для печати.",
+            "Это обложка вашей книги. В полной версии — 12 страниц для печати "
+            "(обложка, титул и 10 иллюстраций с героем) и выбор удобного формата PDF.",
             buttons,
             image_payload=img_payload,
         )
+
+    def _resume_stage(self, contact: dict, prev_stage: str) -> None:
+        draft = self.story.get_draft(contact)
+        if prev_stage == STAGE_NAME:
+            self._ask_name(contact)
+        elif prev_stage == STAGE_AGE:
+            self._ask_age(contact)
+        elif prev_stage == STAGE_STYLE:
+            self._ask_style(contact)
+        elif prev_stage == STAGE_THEME:
+            self._ask_theme(contact)
+        elif prev_stage == STAGE_PLOT:
+            self._ask_plot(contact, str(draft.get("theme_id") or "new_year"))
+        elif prev_stage == STAGE_CUSTOM_IDEA:
+            self._ask_custom_idea(contact)
+        elif prev_stage == STAGE_FACTS:
+            self._ask_facts(contact)
+        elif prev_stage == STAGE_PHOTO:
+            self._ask_photo(contact)
+        elif prev_stage == STAGE_COVER_READY:
+            book_id = str(contact.get("active_book_id") or "")
+            book = self.story.get_book(book_id) if book_id else None
+            if book:
+                self._send_cover_offer(contact, book)
+                return
+            self._send_menu(contact)
+        else:
+            self._send_menu(contact)
 
     # ------------------------------------------------------------------
     # Роутинг callback и текстовых/фото сообщений
@@ -522,6 +579,18 @@ class StoryMaxBot:
             return
         if payload == "faq":
             self._send_faq(contact)
+            return
+        if payload == "support:ask":
+            curr = str(contact.get("funnel_stage") or STAGE_IDLE)
+            next_stage = curr if curr.startswith(STAGE_SUPPORT_PREFIX) else f"{STAGE_SUPPORT_PREFIX}{curr}"
+            self.story.update_contact(contact["id"], stage=next_stage)
+            self._send(contact, SUPPORT_PROMPT_TEXT, support_buttons())
+            return
+        if payload == "support:exit":
+            curr = str(contact.get("funnel_stage") or STAGE_IDLE)
+            prev = curr[len(STAGE_SUPPORT_PREFIX):] if curr.startswith(STAGE_SUPPORT_PREFIX) else STAGE_IDLE
+            contact = self.story.update_contact(contact["id"], stage=prev)
+            self._resume_stage(contact, prev)
             return
         if payload in {"new_story", "edit_quiz"}:
             contact = self.story.reset_quiz(contact["id"], stage=STAGE_NAME)
@@ -623,6 +692,32 @@ class StoryMaxBot:
             return
 
         stage = str(contact.get("funnel_stage") or STAGE_IDLE)
+        if stage.startswith(STAGE_SUPPORT_PREFIX):
+            if not text:
+                self._send(
+                    contact,
+                    "Опишите ваш вопрос текстом — я передам его AI-помощнику и команде.",
+                    support_buttons(),
+                )
+                return
+            draft = self.story.get_draft(contact)
+            ctx_parts = ["MAX-бот «Сказка по фото»"]
+            if draft.get("hero_name"):
+                ctx_parts.append(f"герой: {draft.get('hero_name')}")
+            if contact.get("active_book_id"):
+                ctx_parts.append(f"book_id: {contact.get('active_book_id')}")
+            reply, btns = ask_bot_support(
+                source_bot="story",
+                max_user_id=contact["max_user_id"],
+                message=text,
+                context=", ".join(ctx_parts),
+            )
+            self._send(contact, reply, btns)
+            return
+        if stage == STAGE_IDLE and low in {"помощь", "поддержка", "техподдержка", "/support", "нужна помощь"}:
+            self.story.update_contact(contact["id"], stage=f"{STAGE_SUPPORT_PREFIX}{stage}")
+            self._send(contact, SUPPORT_PROMPT_TEXT, support_buttons())
+            return
         if stage == STAGE_PHOTO:
             if not (contact.get("consent_at") or "").strip():
                 self._ask_photo(contact)
@@ -759,7 +854,7 @@ class StoryMaxBot:
                 [
                     [_link_btn(f"💳 Оплатить {price} ₽", pay_url)],
                     [_cb_btn("🔄 Проверить оплату", f"check_pay:{book_id}")],
-                    [_cb_btn("🏠 Меню", "menu")],
+                    [_cb_btn("🏠 Меню", "menu"), _cb_btn("💬 Поддержка", "support:ask")],
                 ],
             )
         else:
@@ -828,7 +923,7 @@ class StoryMaxBot:
             text=(
                 f"✅ Оплата получена! Начинаем создавать сказку «{book['title']}».\n\n"
                 "Рисуем 10 иллюстраций с вашим героем (~2–4 минуты). Как только книга будет готова — "
-                "пришлём все форматы PDF прямо сюда."
+                "предложим выбрать нужный формат PDF для печати прямо здесь."
             ),
         )
 
@@ -846,11 +941,16 @@ class StoryMaxBot:
         buttons.append(
             [_link_btn("🎵 Песня или колыбельная к этой сказке", self._studio_song_url(book["id"]))]
         )
-        buttons.append([_cb_btn("📖 Создать ещё одну сказку", "new_story")])
+        buttons.append(
+            [
+                _cb_btn("📖 Создать ещё одну сказку", "new_story"),
+                _cb_btn("💬 Поддержка", "support:ask"),
+            ]
+        )
         self._send(
             contact,
-            f"🎉 Сказка «{book['title']}» полностью готова!\n\n"
-            "Выберите формат PDF для скачивания и печати (можно забрать все три):",
+            f"🎉 Сказка «{book['title']}» полностью готова (12 страниц: обложка, титул и 10 иллюстраций с героем)!\n\n"
+            "Выберите нужный формат PDF для скачивания и печати:",
             buttons,
             image_payload=guide_payload,
         )
@@ -886,7 +986,7 @@ class StoryMaxBot:
                 contact,
                 f"😔 Не удалось завершить иллюстрации для «{book['title']}»: {exc}\n"
                 "Мы сохранили уже нарисованные страницы — поддержка или перезапуск скоро помогут.",
-                [[_cb_btn("🏠 Меню", "menu")]],
+                [[_cb_btn("💬 Поддержка", "support:ask"), _cb_btn("🏠 Меню", "menu")]],
             )
             return
 

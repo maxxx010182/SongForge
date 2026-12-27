@@ -479,6 +479,7 @@ def init_db() -> None:
             )
             """
         )
+        _migrate_helper_columns(conn)
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS broadcasts (
@@ -886,6 +887,23 @@ def _dedupe_real_user_display_names(conn: sqlite3.Connection) -> None:
                 seen[cand_key] = row["id"]
                 break
             suffix += 1
+
+
+def _migrate_helper_columns(conn: sqlite3.Connection) -> None:
+    chat_cols = {row[1] for row in conn.execute("PRAGMA table_info(helper_chats)")}
+    if "source_bot" not in chat_cols:
+        conn.execute(
+            "ALTER TABLE helper_chats ADD COLUMN source_bot TEXT NOT NULL DEFAULT ''"
+        )
+    if "reply_max_user_id" not in chat_cols:
+        conn.execute(
+            "ALTER TABLE helper_chats ADD COLUMN reply_max_user_id TEXT NOT NULL DEFAULT ''"
+        )
+    owner_cols = {row[1] for row in conn.execute("PRAGMA table_info(helper_owner)")}
+    if "source_bot" not in owner_cols:
+        conn.execute(
+            "ALTER TABLE helper_owner ADD COLUMN source_bot TEXT NOT NULL DEFAULT ''"
+        )
 
 
 def _migrate_messenger_columns(conn: sqlite3.Connection) -> None:

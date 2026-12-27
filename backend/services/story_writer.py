@@ -94,11 +94,13 @@ def build_cover_prompt(
     extra = f"Scene focus: {scene_hint}. " if scene_hint.strip() else ""
     return (
         f"{style.prompt_rule}. "
-        f"Children's fairytale book cover artwork starring a main character matching the exact face, "
-        f"hair, eyes, and likeness of the person in the reference photo (age group: {age_label}). "
+        f"Children's fairytale book cover artwork starring a main character keeping the recognizable face, "
+        f"hair shape, eyes, and likeness of the person in the reference photo (age group: {age_label}), "
+        f"stylized seamlessly in the {style.label} art medium ({style.short_hint}). "
         f"Setting: {theme.world_hint}. Story theme: {plot_title}. {extra}{detail_line}"
         f"Composition: {framing}, friendly vibrant storybook atmosphere, leave subtle clean breathing room "
         f"at the bottom edge for book title typography. "
+        f"Art medium fidelity: render character skin, hair, clothing, and background in the chosen artistic medium, never as a raw photo cutout. "
         f"CRITICAL RULE: NO text, NO letters, NO words, NO logos, NO watermarks anywhere in the image."
     )
 
@@ -117,10 +119,11 @@ def build_page_illustration_prompt(
     return (
         f"{style.prompt_rule}. "
         f"Children's storybook illustration for page {page_num} of 10. "
-        f"The main character must match the exact face, hair, and likeness of the person in the reference photos "
-        f"(age group: {age_label}). {visual_anchor}"
+        f"The main character must keep the recognizable face, hair, and likeness of the person in the reference photos "
+        f"(age group: {age_label}), rendered authentically in the {style.label} art medium. {visual_anchor}"
         f"Scene action: {scene_prompt}. "
         f"Warm cohesive storybook palette, clear focal character, full-bleed scenic composition. "
+        f"Art medium fidelity: keep character and background united in the chosen artistic medium, never as a raw photo cutout. "
         f"CRITICAL RULE: NO text, NO letters, NO captions, NO speech bubbles, NO watermarks in the image."
     )
 

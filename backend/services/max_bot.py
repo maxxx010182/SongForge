@@ -4,6 +4,12 @@ from __future__ import annotations
 
 from backend.logger import log
 from backend.services.auth_service import AuthService
+from backend.services.bot_support import (
+    SUPPORT_PROMPT_TEXT,
+    ask_bot_support,
+    handle_owner_help_update,
+    support_buttons,
+)
 from backend.services.demo_claim import demo_claim_open
 from backend.services.max_api import MaxApi
 from backend.services.max_legal import legal_page
@@ -265,7 +271,10 @@ def _genre_buttons() -> list[list[dict]]:
 def _confirm_buttons() -> list[list[dict]]:
     return [
         [_callback_btn("✅ Так, поехали", "confirm:ok")],
-        [_callback_btn("✏️ Хочу поправить", "confirm:edit")],
+        [
+            _callback_btn("✏️ Хочу поправить", "confirm:edit"),
+            _callback_btn("💬 Поддержка", "support:ask"),
+        ],
     ]
 
 
@@ -403,6 +412,7 @@ def _studio_buttons(
     rows = [[_link_btn(label, url)]]
     if story_url:
         rows.append([_link_btn("📖 Сказка по фото ребёнка в PDF", story_url)])
+    rows.append([_callback_btn("💬 Поддержка", "support:ask")])
     return rows
 
 
@@ -596,49 +606,14 @@ class MaxBot:
         self.handle_update(payload)
 
     def _owner_help(self, update: dict, user_id: int, update_type: str) -> bool:
-        """Личный ответ в окно сайта. Анкету не трогает. Чужой номер сюда не попадает."""
-        if update_type == "bot_started" and helper_desk.has_pending(user_id):
-            helper_desk.clear_pending(user_id)
-            return False
-        if update_type == "message_callback":
-            callback = update.get("callback") if isinstance(update.get("callback"), dict) else {}
-            payload = str(callback.get("payload") or "").strip()
-            if payload.startswith("help:"):
-                callback_id = str(callback.get("callback_id") or "")
-                if callback_id:
-                    self.api.answer_callback(callback_id)
-                self._apply_help(user_id, payload)
-                return True
-            if helper_desk.has_pending(user_id):
-                helper_desk.clear_pending(user_id)
-            return False
-        if update_type == "message_created" and helper_desk.has_pending(user_id):
-            notice, buttons = helper_desk.remember_draft(user_id, _message_text(update))
-            if notice:
-                self.api.send_message(user_id=user_id, text=notice, buttons=buttons)
-            return True
-        return False
-
-    def _apply_help(self, user_id: int, payload: str) -> None:
-        bits = payload.split(":", 2)
-        action = bits[1] if len(bits) > 1 else ""
-        target = bits[2] if len(bits) > 2 else ""
-        buttons = None
-        if action == "take":
-            text = helper_desk.arm(user_id, target)
-            if text.startswith("Напиши ответ"):
-                buttons = [[_callback_btn("Отмена", "help:no")]]
-        elif action == "no":
-            helper_desk.clear_pending(user_id)
-            text = "Отменил. Анкета как обычно."
-        elif action == "send":
-            text = helper_desk.send_draft(user_id, target)
-        elif action == "end":
-            text = helper_desk.end_wait(user_id, target)
-        else:
-            return
-        if text:
-            self.api.send_message(user_id=user_id, text=text, buttons=buttons)
+        """Личный ответ владельца в чат сайта или MAX-бота."""
+        return handle_owner_help_update(
+            api=self.api,
+            update=update,
+            user_id=user_id,
+            update_type=update_type,
+            message_text=_message_text(update),
+        )
 
     def handle_update(self, update: dict) -> None:
         update_type = str(update.get("update_type") or "")
@@ -800,9 +775,9 @@ class MaxBot:
             return
         url = self.messenger.studio_url(contact)
         legal = studio_legal_html(
-            terms_url=self.messenger.studio_url(contact, next_path="/legal/terms"),
-            privacy_url=self.messenger.studio_url(contact, next_path="/legal/privacy"),
-            offer_url=self.messenger.studio_url(contact, next_path="/legal/offer"),
+            terms_url=self.messenger.studio_url(contact, next_path="/legal/terms?bot=song"),
+            privacy_url=self.messenger.studio_url(contact, next_path="/legal/privacy?bot=song"),
+            offer_url=self.messenger.studio_url(contact, next_path="/legal/offer?bot=song"),
         )
         self._send(
             contact,
@@ -1053,6 +1028,21 @@ class MaxBot:
         if payload.startswith("legal:"):
             self._send_legal(contact, payload)
             return
+        if payload == "support:ask":
+            curr_await = (contact.get("funnel_await") or "").strip()
+            saved = curr_await if curr_await.startswith("support:") else f"support:{curr_await}"
+            self.messenger.set_await(contact, saved)
+            self._send(contact, SUPPORT_PROMPT_TEXT, support_buttons())
+            return
+        if payload == "support:exit":
+            curr_await = (contact.get("funnel_await") or "").strip()
+            prev_await = curr_await[len("support:"):] if curr_await.startswith("support:") else ""
+            contact = self.messenger.set_await(contact, prev_await)
+            if not self.messenger.can_message(contact):
+                self._send_gate(contact)
+                return
+            self._continue_funnel(contact, "Продолжаем сборку песни 🙂")
+            return
         if not self.messenger.can_message(contact):
             if self.messenger.has_legal(contact):
                 self._send(contact, RESUME_TEXT, [[_callback_btn("Начать", "resume")]])
@@ -1105,6 +1095,27 @@ class MaxBot:
         if _is_stop(text):
             self.messenger.stop(contact)
             self._send(contact, STOP_TEXT)
+            return
+        if _is_start(text) and self.messenger.can_message(contact):
+            contact = self.messenger.reset_song(contact)
+            self._send_gate(contact)
+            return
+        if (contact.get("funnel_await") or "").startswith("support:"):
+            reply, btns = ask_bot_support(
+                source_bot="song",
+                max_user_id=contact["max_user_id"],
+                user_id=str(contact.get("user_id") or ""),
+                message=text,
+                context="MAX-бот сбора сценария песни",
+                brief=str(contact.get("brief") or ""),
+            )
+            self._send(contact, reply, btns)
+            return
+        if text.lower().strip() in {"поддержка", "техподдержка", "/support", "нужна помощь"}:
+            curr_await = (contact.get("funnel_await") or "").strip()
+            saved = curr_await if curr_await.startswith("support:") else f"support:{curr_await}"
+            self.messenger.set_await(contact, saved)
+            self._send(contact, SUPPORT_PROMPT_TEXT, support_buttons())
             return
         if not self.messenger.can_message(contact):
             if _is_accept_text(text) and not self.messenger.has_legal(contact):
@@ -1462,9 +1473,9 @@ class MaxBot:
             return
         url = self.messenger.studio_url(contact)
         legal = studio_legal_html(
-            terms_url=self.messenger.studio_url(contact, next_path="/legal/terms"),
-            privacy_url=self.messenger.studio_url(contact, next_path="/legal/privacy"),
-            offer_url=self.messenger.studio_url(contact, next_path="/legal/offer"),
+            terms_url=self.messenger.studio_url(contact, next_path="/legal/terms?bot=song"),
+            privacy_url=self.messenger.studio_url(contact, next_path="/legal/privacy?bot=song"),
+            offer_url=self.messenger.studio_url(contact, next_path="/legal/offer?bot=song"),
         )
         trial_open = trial_is_open(contact.get("user_id"))
         closing = studio_cta(trial_open=trial_open)

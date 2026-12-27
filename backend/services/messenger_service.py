@@ -1149,9 +1149,9 @@ class MessengerService:
         url = f"{base}/api/auth/max?m={token}"
         if open_to in {"listen", "expert"}:
             url += f"&open={open_to}"
-        allowed = {"/legal/terms", "/legal/privacy", "/legal/offer", "/"}
+        allowed = {"/legal/terms", "/legal/privacy", "/legal/offer", "/legal/consent", "/"}
         path = (next_path or "").strip()
-        if path in allowed:
+        if path.split("?", 1)[0] in allowed:
             url += f"&next={quote(path)}"
         return url
 

@@ -8,7 +8,7 @@ from pathlib import Path
 import requests
 from fastapi import Cookie, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
@@ -198,7 +198,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.229", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.230", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -577,31 +577,31 @@ async def get_admin_page():
 
 
 @app.get("/legal/terms", response_class=HTMLResponse)
-async def legal_terms():
+async def legal_terms(bot: str = ""):
     from backend.legal_pages import render_legal_page
 
-    return HTMLResponse(render_legal_page("terms"))
+    return HTMLResponse(render_legal_page("terms", bot=bot))
 
 
 @app.get("/legal/privacy", response_class=HTMLResponse)
-async def legal_privacy():
+async def legal_privacy(bot: str = ""):
     from backend.legal_pages import render_legal_page
 
-    return HTMLResponse(render_legal_page("privacy"))
+    return HTMLResponse(render_legal_page("privacy", bot=bot))
 
 
 @app.get("/legal/offer", response_class=HTMLResponse)
-async def legal_offer():
+async def legal_offer(bot: str = ""):
     from backend.legal_pages import render_legal_page
 
-    return HTMLResponse(render_legal_page("offer"))
+    return HTMLResponse(render_legal_page("offer", bot=bot))
 
 
 @app.get("/legal/consent", response_class=HTMLResponse)
-async def legal_consent():
+async def legal_consent(bot: str = ""):
     from backend.legal_pages import render_legal_page
 
-    return HTMLResponse(render_legal_page("consent"))
+    return HTMLResponse(render_legal_page("consent", bot=bot))
 
 
 @app.api_route("/otkrytka", methods=["GET", "HEAD"])
@@ -2032,6 +2032,51 @@ async def admin_search_users(
     return admin_service.search_users(q=q, limit=limit)
 
 
+@app.get("/api/admin/consents")
+async def admin_list_consents(
+    q: str = "",
+    limit: int = 300,
+    admin_user: dict = Depends(require_admin_user),
+):
+    try:
+        admin_service.assert_permission(admin_user["admin_role"], "users:read")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    return {"items": admin_service.list_consents(q=q, limit=limit)}
+
+
+@app.get("/api/admin/consents.csv")
+async def admin_export_consents_csv(
+    q: str = "",
+    admin_user: dict = Depends(require_admin_user),
+):
+    import csv
+    import io
+
+    try:
+        admin_service.assert_permission(admin_user["admin_role"], "users:read")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    rows = admin_service.list_consents(q=q, limit=2000)
+    buf = io.StringIO()
+    writer = csv.writer(buf, delimiter=";")
+    writer.writerow(["Источник", "Контакт / ID", "Имя", "Дата согласия (UTC)", "Детали"])
+    for item in rows:
+        writer.writerow([
+            item.get("source", ""),
+            item.get("contact", ""),
+            item.get("name", ""),
+            item.get("consent_at", ""),
+            item.get("details", ""),
+        ])
+    csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="consents-152fz.csv"'},
+    )
+
+
 @app.post("/api/admin/users/{user_id}/balance")
 async def admin_adjust_balance(
     user_id: str,
@@ -3047,8 +3092,11 @@ def _safe_max_next(next_path: str | None, open_to: str | None) -> str:
     if dest in {"listen", "expert"}:
         return f"/?auth=ok&open={dest}"
     path = (next_path or "").strip()
-    if path in {"/legal/terms", "/legal/privacy", "/legal/offer", "/legal/consent"}:
-        return path
+    base_path, _, query = path.partition("?")
+    if base_path in {"/legal/terms", "/legal/privacy", "/legal/offer", "/legal/consent"}:
+        if query in {"", "bot=song", "bot=story"}:
+            return path
+        return base_path
     return "/?auth=ok"
 
 

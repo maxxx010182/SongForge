@@ -151,6 +151,14 @@ pre{font-size:.72rem;overflow:auto;max-height:200px;background:#09090b;padding:1
         <button class="btn" type="button" id="userSearch">Найти</button>
       </div>
       <div style="overflow-x:auto"><table><thead><tr><th>Email</th><th>Имя</th><th>Нот</th><th>Кисти</th><th>Пробная</th><th>Действия</th></tr></thead><tbody id="userBody"></tbody></table></div>
+      <h2 style="margin-top:26px">Следы согласий (152-ФЗ)</h2>
+      <p class="muted" style="font-size:.8rem;margin-bottom:10px">Журнал зафиксированных согласий с сайта и обоих MAX-ботов (хранится в базе, можно выгрузить по запросу).</p>
+      <div class="row">
+        <input id="consentQ" placeholder="поиск по email, max ID или имени (пусто — все)" />
+        <button class="btn" type="button" id="consentSearch">Показать</button>
+        <a class="btn primary" id="consentCsvBtn" href="/api/admin/consents.csv" target="_blank" rel="noopener">Скачать CSV</a>
+      </div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Источник</th><th>Контакт / ID</th><th>Имя</th><th>Дата (UTC)</th><th>Детали</th></tr></thead><tbody id="consentBody"><tr><td colspan="5" class="muted">Нажмите «Показать» или «Скачать CSV».</td></tr></tbody></table></div>
     </div>
     <div id="panelAdmins" class="panel sec">
       <h2>Администраторы</h2>
@@ -491,6 +499,18 @@ async function saveHolidayTheme(){
   }catch(e){
     if(msg)msg.textContent=e.message||'Не удалось сохранить';
   }
+}
+async function loadConsents(){
+  var q=(document.getElementById('consentQ')&&document.getElementById('consentQ').value.trim())||'';
+  var csvLink=document.getElementById('consentCsvBtn');
+  if(csvLink)csvLink.href='/api/admin/consents.csv'+(q?('?q='+encodeURIComponent(q)):'');
+  var d=await api('/api/admin/consents'+(q?('?q='+encodeURIComponent(q)):''));
+  var items=d.items||[];
+  var body=document.getElementById('consentBody');
+  if(!body)return;
+  body.innerHTML=items.map(function(c){
+    return'<tr><td><span class="badge">'+esc(c.source)+'</span></td><td>'+esc(c.contact)+'</td><td>'+esc(c.name||'—')+'</td><td class="muted">'+esc(String(c.consent_at||'').slice(0,19))+'</td><td class="muted">'+esc(c.details||'')+'</td></tr>';
+  }).join('')||'<tr><td colspan="5" class="muted">Совпадений не найдено</td></tr>';
 }
 async function searchUsers(){var q=document.getElementById('userQ').value.trim();if(!q)return;var rows=await api('/api/admin/users/search?q='+encodeURIComponent(q));
   document.getElementById('userBody').innerHTML=rows.map(function(u){
@@ -1037,6 +1057,8 @@ async function init(){
   document.getElementById('balReload').onclick=loadProviderBal;
   document.getElementById('logReload').onclick=loadLogTail;
   document.getElementById('userSearch').onclick=searchUsers;
+  if(document.getElementById('consentSearch'))document.getElementById('consentSearch').onclick=loadConsents;
+  if(document.getElementById('consentQ'))document.getElementById('consentQ').oninput=function(){var a=document.getElementById('consentCsvBtn');var q=this.value.trim();if(a)a.href='/api/admin/consents.csv'+(q?('?q='+encodeURIComponent(q)):'');};
   document.getElementById('auditReload').onclick=loadAudit;
   document.getElementById('grantBtn').onclick=function(){
     api('/api/admin/admins/grant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.getElementById('grantEmail').value,role:document.getElementById('grantRole').value})}).then(function(){alert('Роль выдана');loadAdmins();}).catch(function(e){alert(e.message);});

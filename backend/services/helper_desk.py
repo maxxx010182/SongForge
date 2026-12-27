@@ -143,14 +143,62 @@ def deliver_owner(text: str, buttons: list | None = None) -> None:
     threading.Thread(target=run, daemon=True).start()
 
 
+def deliver_to_bot_user(
+    source_bot: str,
+    user_id: int | str,
+    text: str,
+    buttons: list | None = None,
+) -> None:
+    """Отправка ответа специалиста напрямую пользователю в нужный бот MAX."""
+    uid = str(user_id or "").strip()
+    body = (text or "").strip()
+    if not uid or not body:
+        return
+    token = (
+        settings.STORY_MAX_BOT_TOKEN
+        if source_bot == "story"
+        else settings.MAX_BOT_TOKEN
+    )
+    if not (token or "").strip():
+        return
+
+    def run() -> None:
+        try:
+            from backend.services.max_api import MaxApi
+
+            MaxApi(token=token).send_message(
+                user_id=uid,
+                text=body[:3500],
+                buttons=buttons,
+            )
+        except Exception:
+            log.warning("helper bot reply failed bot=%s", source_bot)
+
+    threading.Thread(target=run, daemon=True).start()
+
+
+def _source_label(source_bot: str) -> str:
+    if source_bot == "story":
+        return "Помощник в боте сказок (MAX)"
+    if source_bot == "song":
+        return "Помощник в боте песен (MAX)"
+    return "Помощник на сайте"
+
+
 def _button(text: str, payload: str) -> dict:
     return {"type": "callback", "text": text[:64], "payload": payload[:128]}
 
 
-def _notify_copy(conversation_id: str, question: str, answer: str) -> None:
+def _notify_copy(
+    conversation_id: str,
+    question: str,
+    answer: str,
+    *,
+    source_bot: str = "",
+) -> None:
     question = _clip(question, 400)
     answer = _clip(answer, 400)
-    text = f"Помощник на сайте\nЧеловек: {question}"
+    text = f"{_source_label(source_bot)}\nЧеловек: {question}"
     if answer:
         text += f"\nПомощник: {answer}"
     deliver_owner(
@@ -162,9 +210,14 @@ def _notify_copy(conversation_id: str, question: str, answer: str) -> None:
     )
 
 
-def _notify_more(conversation_id: str, question: str) -> None:
+def _notify_more(
+    conversation_id: str,
+    question: str,
+    *,
+    source_bot: str = "",
+) -> None:
     deliver_owner(
-        "Помощник на сайте\nЧеловек написал ещё: " + _clip(question, 400),
+        f"{_source_label(source_bot)}\nЧеловек написал ещё: " + _clip(question, 400),
         [
             [_button("Ответить человеку", f"help:take:{conversation_id}")],
             [_button("Закончить", f"help:end:{conversation_id}")],
@@ -341,6 +394,8 @@ def accept_message(
     user_id: str = "",
     guest_id: str = "",
     conversation_id: str = "",
+    source_bot: str = "",
+    reply_max_user_id: str = "",
     reply_fn,
     now: datetime | None = None,
 ) -> dict:
@@ -348,6 +403,8 @@ def accept_message(
     message = _clip(message, _BODY_MAX)
     user_id = (user_id or "").strip()
     guest_id = (guest_id or "").strip()
+    source_bot = (source_bot or "").strip()
+    reply_max_user_id = str(reply_max_user_id or "").strip()
     if not message:
         return {
             "conversation_id": "",
@@ -367,17 +424,29 @@ def accept_message(
         conn.execute(
             """
             UPDATE helper_chats
-            SET last_context = ?, last_brief = ?, updated_at = ?
+            SET last_context = ?,
+                last_brief = ?,
+                source_bot = COALESCE(NULLIF(?, ''), source_bot),
+                reply_max_user_id = COALESCE(NULLIF(?, ''), reply_max_user_id),
+                updated_at = ?
             WHERE id = ?
             """,
-            (_clip(context, 480), _clip(brief, 480), _iso(moment), conversation_id),
+            (
+                _clip(context, 480),
+                _clip(brief, 480),
+                source_bot,
+                reply_max_user_id,
+                _iso(moment),
+                conversation_id,
+            ),
         )
         row = _chat_row(conn, conversation_id)
+        active_source = (row["source_bot"] or source_bot) if row else source_bot
         waiting = _waiting(row["specialist_at"], moment)
         if waiting:
             _add_line(conn, conversation_id, "user", message, moment)
     if waiting:
-        _notify_more(conversation_id, message)
+        _notify_more(conversation_id, message, source_bot=active_source)
         viewed = view_thread(
             user_id=user_id,
             guest_id=guest_id,
@@ -394,6 +463,7 @@ def accept_message(
         row = _chat_row(conn, conversation_id)
         context = (row["last_context"] if row else context) or ""
         brief = (row["last_brief"] if row else brief) or ""
+        active_source = (row["source_bot"] if row else source_bot) or ""
     try:
         answer = reply_fn(message, context=context, brief=brief, history=prior)
     except Exception:
@@ -404,7 +474,7 @@ def accept_message(
         _add_line(conn, conversation_id, "user", message, moment)
         _add_line(conn, conversation_id, "agent", answer, moment + timedelta(milliseconds=1))
         lines = _lines(conn, conversation_id)
-    _notify_copy(conversation_id, message, answer)
+    _notify_copy(conversation_id, message, answer, source_bot=active_source)
     return {
         "conversation_id": conversation_id,
         "reply": answer,
@@ -536,6 +606,17 @@ def send_draft(max_user_id: int | str, conversation_id: str, *, now: datetime | 
             "DELETE FROM helper_owner WHERE max_user_id = ?",
             (str(max_user_id),),
         )
+        chat_source = (chat["source_bot"] or "").strip()
+        chat_uid = (chat["reply_max_user_id"] or "").strip()
+    if chat_source in {"song", "story"} and chat_uid:
+        deliver_to_bot_user(
+            chat_source,
+            chat_uid,
+            f"💬 Ответ поддержки:\n\n{draft}\n\n"
+            "Можете задать уточняющий вопрос здесь или вернуться к созданию.",
+            buttons=[[_button("↩ Вернуться к созданию", "support:exit")]],
+        )
+        return "Ушло человеку прямо в чат MAX. Помощник молчит 2 минуты. Кнопка «Закончить» возвращает его сразу."
     return "Ушло в окно на сайте. Помощник молчит 2 минуты. Кнопка «Закончить» возвращает его сразу."
 
 
