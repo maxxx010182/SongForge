@@ -398,7 +398,7 @@ def test_creative_chain_prefers_claude_then_falls_back_to_pro(monkeypatch, tmp_p
     out = chain.complete_creative("sys", "сказка про Аришу", max_tokens=4400)
     assert out == "Тёплая сказка от Claude"
     assert claude.calls == ["claude-sonnet-5-5"]
-    assert claude.timeouts == [120]
+    assert claude.timeouts == [180]
     assert kie.calls == []
 
     # Если Claude на Kie недоступен -> плавный переход в полную PRO-цепочку (не 20 сек LITE!)

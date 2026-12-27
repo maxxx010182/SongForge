@@ -829,11 +829,22 @@ def test_v233_gender_critic_creative_pdf_no_crop_and_qr_preset(
             if "музыкальный продюсер" in system.lower():
                 return (
                     "Нежная колыбельная для девочки Ариши по сказке «Ариша: Тайна сладкого сна» "
-                    "про кошку Бусю и хаски Бурана, акустическая гитара и мягкое фортепиано."
+                    "про кошку Бусю и хаски Бураном, акустическая гитара и мягкое фортепиано."
+                )
+            if "концепцию для обложки" in system.lower():
+                return json.dumps(
+                    {
+                        "title": "Ариша: Тайна сладкого сна",
+                        "moral": "Уют рождается в сердце.",
+                        "hero_visual": "girl in cream sweater with ginger cat Busya and grey husky Buran",
+                        "cover_scene_prompt": "magical lantern grove with ginger cat and grey husky",
+                    },
+                    ensure_ascii=False,
                 )
             return json.dumps(
                 {
                     "cast_lock": "girl in cream sweater with ginger cat Busya and grey husky Buran",
+                    "song_prompt": "Нежная колыбельная для девочки Ариши про кошку Бусю и хаски Бурана.",
                     "pages": [
                         {"page": i, "illustration_prompt": f"Wide storybook panorama #{i}, no bedroom"}
                         for i in range(1, 11)

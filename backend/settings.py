@@ -40,10 +40,8 @@ KIE_RESPONSES_FIRST = os.getenv("KIE_RESPONSES_FIRST", "false").lower() in {
 }
 KIE_MODELS = _csv_env("KIE_MODELS", "gemini-3-pro,gemini-3.1-pro,gpt-5-2")
 
-# Отдельный креативный канал для книг-сказок (Claude на Kie или OpenRouter, затем MODEL_PRO)
-STORY_CREATIVE_CLAUDE_MODELS = _csv_env(
-    "STORY_CREATIVE_CLAUDE_MODELS", "claude-sonnet-5-5,claude-fable-5"
-)
+# Отдельный креативный канал для книг-сказок (по умолчанию пусто = экономичная PRO-цепочка ~2–3 кр., опционально claude-sonnet-5-5 / OpenRouter; НЕ ставить claude-fable-5 — 20 кр./запрос)
+STORY_CREATIVE_CLAUDE_MODELS = _csv_env("STORY_CREATIVE_CLAUDE_MODELS", "")
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
 OPENROUTER_STORY_MODELS = _csv_env(
     "OPENROUTER_STORY_MODELS",

@@ -48,6 +48,7 @@ from backend.settings import (
 
 # Сначала ждём эту модель до конца. Следующую зовём только если текста нет.
 _SONG_TIMEOUT = 120
+_CREATIVE_TIMEOUT = 180
 _RESERVE_TIMEOUT = 90
 _SHORT_TIMEOUT = 20
 
@@ -149,7 +150,7 @@ class LlmChain:
         max_tokens: int = 4400,
         temperature: float = 0.82,
     ) -> str:
-        """Творческая ветка для сказок: OpenRouter / Claude на Kie, затем полная PRO-цепочка."""
+        """Творческая ветка для сказок: OpenRouter / опц. Claude на Kie, затем PRO-цепочка (180s)."""
         steps = self._creative_steps()
         if not steps:
             raise LlmUnavailable(USER_LYRICS_FAIL_MESSAGE)
@@ -160,6 +161,7 @@ class LlmChain:
             max_tokens=max_tokens,
             temperature=temperature,
             pro=True,
+            min_timeout=_CREATIVE_TIMEOUT,
         )
 
     def complete(
@@ -196,6 +198,7 @@ class LlmChain:
         temperature: float,
         pro: bool,
         reserve: bool = False,
+        min_timeout: int = 0,
     ) -> str:
         live = [step for step in steps if not _is_dead(step.provider, step.model)]
         if not live:
@@ -205,11 +208,11 @@ class LlmChain:
         errors: list[tuple[_Step, str]] = []
         for index, step in enumerate(live):
             if pro and index == 0:
-                timeout = _SONG_TIMEOUT
+                timeout = max(min_timeout, _SONG_TIMEOUT)
             elif index > 0 and (pro or reserve):
-                timeout = _RESERVE_TIMEOUT
+                timeout = max(min_timeout, _RESERVE_TIMEOUT)
             else:
-                timeout = _SHORT_TIMEOUT
+                timeout = max(min_timeout, _SHORT_TIMEOUT)
             try:
                 text = self._call(
                     step,

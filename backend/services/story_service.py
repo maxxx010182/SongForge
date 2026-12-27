@@ -346,16 +346,28 @@ class StoryService:
         photo_path = bdir / "hero_orig.jpg"
         photo_path.write_bytes(clean_photo)
 
-        plan = self._writer.draft_story(
-            hero_name=hero_name,
-            age_id=age_id,
-            theme_id=theme_id,
-            plot_id=plot_id,
-            style_id=style_id,
-            gender=gender,
-            facts=facts,
-            custom_idea=custom_idea,
-        )
+        if callable(getattr(type(self._writer), "draft_cover_outline", None)):
+            plan = self._writer.draft_cover_outline(
+                hero_name=hero_name,
+                age_id=age_id,
+                theme_id=theme_id,
+                plot_id=plot_id,
+                style_id=style_id,
+                gender=gender,
+                facts=facts,
+                custom_idea=custom_idea,
+            )
+        else:
+            plan = self._writer.draft_story(
+                hero_name=hero_name,
+                age_id=age_id,
+                theme_id=theme_id,
+                plot_id=plot_id,
+                style_id=style_id,
+                gender=gender,
+                facts=facts,
+                custom_idea=custom_idea,
+            )
         age = get_age(age_id)
         plot = get_plot(theme_id, plot_id)
         cover_prompt = build_cover_prompt(
@@ -706,6 +718,7 @@ class StoryService:
         story_data = _load_json(book.get("story_json") or "{}", {})
         gender = str(story_data.get("gender") or "").strip()
         raw_pages = list(story_data.get("pages") or [])
+        fresh_draft = False
         if len(raw_pages) < STORY_PAGES_COUNT:
             plan = self._writer.draft_story(
                 hero_name=book["hero_name"],
@@ -720,9 +733,17 @@ class StoryService:
             )
             raw_pages = plan.pages
             story_data["pages"] = raw_pages
+            # Свежий текст уже написан по расширенному ТЗ — не дублируем дорогой второй проход polish_story
+            story_data["polished"] = True
+            fresh_draft = True
+            with get_connection() as conn:
+                conn.execute(
+                    "UPDATE story_books SET story_json = ?, updated_at = ? WHERE id = ?",
+                    (json.dumps(story_data, ensure_ascii=False), utc_now(), book_id),
+                )
 
-        # Второй литературный проход («Редактор-сказочник») перед проверкой критиком
-        if not story_data.get("polished") and hasattr(self._writer, "polish_story"):
+        # Второй литературный проход — только если книгу заранее набросали старым коротким драфтом
+        if not fresh_draft and not story_data.get("polished") and hasattr(self._writer, "polish_story"):
             plan_to_polish = StoryPlan(
                 title=book["title"],
                 moral=book["moral"],
@@ -789,7 +810,38 @@ class StoryService:
             book["title"] = checked.title
             book["moral"] = checked.moral
 
-        # Готовый бриф песни/колыбельной для перехода по QR-коду в студию на сайте
+        # Отдельный агент-иллюстратор: 10 разных локаций/ракурсов + заодно готовит song_prompt (без лишнего вызова LLM)
+        if not story_data.get("directed") and hasattr(self._writer, "direct_illustrations"):
+            plan_to_direct = StoryPlan(
+                title=book["title"],
+                moral=book["moral"],
+                hero_visual=str(book.get("hero_visual") or story_data.get("hero_visual") or ""),
+                cover_scene_prompt=str(story_data.get("cover_scene_prompt") or ""),
+                pages=raw_pages,
+            )
+            directed = self._writer.direct_illustrations(
+                plan_to_direct,
+                hero_name=book["hero_name"],
+                age_id=book["age_id"],
+                theme_id=book["theme_id"],
+                style_id=book["style_id"],
+                gender=gender,
+                facts=book["facts"],
+            )
+            raw_pages = directed.pages
+            cast_lock = directed.cast_lock or directed.hero_visual
+            story_data["pages"] = raw_pages
+            story_data["cast_lock"] = cast_lock
+            story_data["directed"] = True
+            if getattr(directed, "song_prompt", "") and not story_data.get("song_prompt"):
+                story_data["song_prompt"] = directed.song_prompt
+            with get_connection() as conn:
+                conn.execute(
+                    "UPDATE story_books SET story_json = ?, updated_at = ? WHERE id = ?",
+                    (json.dumps(story_data, ensure_ascii=False), utc_now(), book_id),
+                )
+
+        # Бриф песни к сказке: если direct_illustrations его ещё не вернул — добираем отдельно
         if not story_data.get("song_prompt"):
             plan_for_song = StoryPlan(
                 title=book["title"],
@@ -817,35 +869,6 @@ class StoryService:
                     facts=book["facts"],
                 )
             story_data["song_prompt"] = song_prompt
-            with get_connection() as conn:
-                conn.execute(
-                    "UPDATE story_books SET story_json = ?, updated_at = ? WHERE id = ?",
-                    (json.dumps(story_data, ensure_ascii=False), utc_now(), book_id),
-                )
-
-        # Отдельный агент-иллюстратор строит 10 разных локаций/ракурсов с общим cast_lock персонажей
-        if not story_data.get("directed") and hasattr(self._writer, "direct_illustrations"):
-            plan_to_direct = StoryPlan(
-                title=book["title"],
-                moral=book["moral"],
-                hero_visual=str(book.get("hero_visual") or story_data.get("hero_visual") or ""),
-                cover_scene_prompt=str(story_data.get("cover_scene_prompt") or ""),
-                pages=raw_pages,
-            )
-            directed = self._writer.direct_illustrations(
-                plan_to_direct,
-                hero_name=book["hero_name"],
-                age_id=book["age_id"],
-                theme_id=book["theme_id"],
-                style_id=book["style_id"],
-                gender=gender,
-                facts=book["facts"],
-            )
-            raw_pages = directed.pages
-            cast_lock = directed.cast_lock or directed.hero_visual
-            story_data["pages"] = raw_pages
-            story_data["cast_lock"] = cast_lock
-            story_data["directed"] = True
             with get_connection() as conn:
                 conn.execute(
                     "UPDATE story_books SET story_json = ?, updated_at = ? WHERE id = ?",

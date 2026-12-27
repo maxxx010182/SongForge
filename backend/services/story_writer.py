@@ -135,6 +135,7 @@ class StoryPlan:
     cover_scene_prompt: str
     pages: list[dict[str, str]]  # [{"scene_title": ..., "text": ..., "illustration_prompt": ...}]
     cast_lock: str = ""
+    song_prompt: str = ""
 
 
 def build_cover_prompt(
@@ -327,6 +328,88 @@ class StoryWriter:
     def _client(self):
         return self._llm if self._llm is not None else get_llm_client()
 
+    def draft_cover_outline(
+        self,
+        *,
+        hero_name: str,
+        age_id: str,
+        theme_id: str,
+        plot_id: str,
+        style_id: str,
+        gender: str = "",
+        facts: str = "",
+        custom_idea: str = "",
+        seed_title: str = "",
+    ) -> StoryPlan:
+        """Лёгкий быстрый шаг для бесплатной обложки (~400 токенов, <1 кр.): только название, мораль и сцена обложки."""
+        clean_name = (hero_name or "").strip()[:40] or "Малыш"
+        clean_facts = _clean_facts_phrase((facts or "").strip()[:400])
+        clean_custom = (custom_idea or "").strip()[:400]
+        check_art_safety(clean_name, clean_facts, clean_custom, seed_title)
+
+        age = get_age(age_id)
+        theme = get_theme(theme_id)
+        plot = get_plot(theme_id, plot_id)
+        style = get_style(style_id)
+        gender_label, _ = _gender_prompt_rule(gender, clean_name)
+
+        system = (
+            "Ты — редактор детских иллюстрированных книг. Создай только концепцию для обложки (главы напишутся после заказа). "
+            "Отвечай СТРОГО одним JSON-объектом без markdown-обёртки."
+        )
+        user_msg = (
+            f"Герой: {clean_name} ({gender_label}, {age.label})\n"
+            f"Мир: {theme.label} ({theme.world_hint})\n"
+            f"Сюжет: {plot.title} — {plot.summary}\n"
+            f"Смысл: {plot.moral}\n"
+            f"Стиль: {style.label}\n"
+            f"Детали/питомцы семьи: {clean_facts or 'нет'}\n"
+            f"Идея: {clean_custom or 'нет'}\n\n"
+            "Верни компактный JSON:\n"
+            "{\n"
+            '  "title": "Красивое книжное название на русском (2-5 слов, с именем героя)",\n'
+            '  "moral": "1 тёплая глубокая фраза-мораль на русском",\n'
+            '  "hero_visual": "Brief English visual anchor: hero gender/outfit + exact pets/companions (20-35 words)",\n'
+            '  "cover_scene_prompt": "Brief English book cover artwork scene matching plot and companions (20-35 words, NO text)"\n'
+            "}"
+        )
+        fallback_title = (seed_title or "").strip() or _join_hero_title(clean_name, plot.title)
+        try:
+            raw = _call_technical(
+                self._client(),
+                system,
+                user_msg,
+                max_tokens=650,
+                temperature=0.72,
+            )
+            parsed = _parse_story_json(raw)
+            if parsed:
+                title = (seed_title or str(parsed.get("title") or "")).strip() or fallback_title
+                if title.startswith(f"{clean_name} и ") and title[len(f"{clean_name} и "):].lstrip().lower().startswith(("как ", "где ", "когда ", "почему ", "кто ", "что ")):
+                    title = _join_hero_title(clean_name, title[len(f"{clean_name} и "):])
+                moral = str(parsed.get("moral") or "").strip() or plot.moral
+                hero_visual = str(parsed.get("hero_visual") or "").strip() or "cozy fairytale adventurer outfit, joyful smile"
+                cover_scene = str(parsed.get("cover_scene_prompt") or "").strip() or f"{plot.summary} in {theme.world_hint}"
+                raw_pages = parsed.get("pages")
+                if isinstance(raw_pages, list) and len(raw_pages) >= STORY_PAGES_COUNT and all(str(p.get("text") or "").strip() for p in raw_pages[:STORY_PAGES_COUNT] if isinstance(p, dict)):
+                    return _normalize_plan(parsed, clean_name, theme.label, plot, seed_title, gender=gender)
+                return StoryPlan(
+                    title=title[:80],
+                    moral=moral[:180],
+                    hero_visual=hero_visual[:240],
+                    cover_scene_prompt=cover_scene[:300],
+                    pages=[],
+                )
+        except Exception as exc:
+            log.info("story_writer cover outline fallback used: %s", exc)
+        return StoryPlan(
+            title=fallback_title[:80],
+            moral=plot.moral[:180],
+            hero_visual="cozy colorful fairytale adventurer outfit, bright friendly expression",
+            cover_scene_prompt=f"{plot.summary} in {theme.world_hint}",
+            pages=[],
+        )
+
     def draft_story(
         self,
         *,
@@ -399,26 +482,20 @@ class StoryWriter:
             f"Массив pages обязан содержать РОВНО {STORY_PAGES_COUNT} последовательных сцен."
         )
 
-        client = self._client()
-        for attempt in range(2):
-            prompt_try = (
-                user_msg
-                if attempt == 0
-                else user_msg + "\n\nВАЖНО: верни ТОЛЬКО валидный JSON-объект от { до } со всеми 10 элементами в pages!"
+        # 1 запрос без автоповтора на таймауте — не сжигаем кредиты дважды
+        try:
+            raw = _call_creative(
+                self._client(),
+                system,
+                user_msg,
+                max_tokens=4200,
+                temperature=0.80,
             )
-            try:
-                raw = _call_creative(
-                    client,
-                    system,
-                    prompt_try,
-                    max_tokens=4800,
-                    temperature=0.80 if attempt == 0 else 0.55,
-                )
-                parsed = _parse_story_json(raw)
-                if parsed and len(parsed.get("pages") or []) >= STORY_PAGES_COUNT:
-                    return _normalize_plan(parsed, clean_name, theme.label, plot, seed_title, gender=gender)
-            except Exception as exc:
-                log.warning("story_writer LLM attempt %s failed: %s", attempt + 1, exc)
+            parsed = _parse_story_json(raw)
+            if parsed and len(parsed.get("pages") or []) >= STORY_PAGES_COUNT:
+                return _normalize_plan(parsed, clean_name, theme.label, plot, seed_title, gender=gender)
+        except Exception as exc:
+            log.warning("story_writer LLM draft failed cleanly: %s", exc)
 
         return _fallback_story_plan(
             hero_name=clean_name,
@@ -545,44 +622,68 @@ class StoryWriter:
             f"Герой: {hero_name}. Пол: {gender_label}. Возраст: {age.label}. Мир: {theme.label} ({theme.world_hint}).\n"
             f"Пожелания семьи: {clean_facts or 'нет'}.\n\n"
             f"Текст книги на проверку:\n{json.dumps(payload, ensure_ascii=False)}\n\n"
-            "Верни исправленный, безупречный по языку и смыслу JSON:\n"
-            '{"title": "...", "moral": "...", "pages": [{"scene_title": "...", "text": "..."}]} (ровно 10 глав).'
+            "Если ошибок и коротких глав нет — верни {\"title\": \"...\", \"moral\": \"...\", \"fixes\": []}.\n"
+            "Если где-то есть ошибка рода/падежа/склейки или мало слов — верни ТОЛЬКО проблемные страницы в массиве fixes:\n"
+            '{"title": "...", "moral": "...", "fixes": [{"page": 3, "scene_title": "...", "text": "..."}]}'
         )
         try:
             raw = _call_creative(
                 self._client(),
                 system,
                 user_msg,
-                max_tokens=4800,
-                temperature=0.45,
+                max_tokens=2400,
+                temperature=0.40,
             )
             parsed = _parse_story_json(raw)
-            new_pages = parsed.get("pages") if isinstance(parsed, dict) else None
-            if isinstance(new_pages, list) and len(new_pages) >= STORY_PAGES_COUNT:
-                merged: list[dict[str, str]] = []
-                for idx, orig in enumerate(plan.pages[:STORY_PAGES_COUNT]):
-                    item = new_pages[idx] if isinstance(new_pages[idx], dict) else {}
-                    s_title = str(item.get("scene_title") or orig.get("scene_title") or f"Глава {idx + 1}").strip()[:60]
-                    body = str(item.get("text") or orig.get("text") or "").strip()
-                    merged.append(
-                        {
+            if isinstance(parsed, dict):
+                merged = [dict(p) for p in plan.pages[:STORY_PAGES_COUNT]]
+                new_pages = parsed.get("pages")
+                fixes = parsed.get("fixes")
+                changed = False
+                if isinstance(new_pages, list) and len(new_pages) >= STORY_PAGES_COUNT:
+                    for idx, orig in enumerate(merged):
+                        item = new_pages[idx] if isinstance(new_pages[idx], dict) else {}
+                        s_title = str(item.get("scene_title") or orig.get("scene_title") or f"Глава {idx + 1}").strip()[:60]
+                        body = str(item.get("text") or orig.get("text") or "").strip()
+                        merged[idx] = {
                             "scene_title": s_title,
                             "text": body,
                             "illustration_prompt": orig.get("illustration_prompt", ""),
                         }
+                    changed = True
+                elif isinstance(fixes, list):
+                    for item in fixes:
+                        if not isinstance(item, dict):
+                            continue
+                        try:
+                            p_idx = int(item.get("page") or 0) - 1
+                        except (TypeError, ValueError):
+                            continue
+                        if 0 <= p_idx < len(merged):
+                            orig = merged[p_idx]
+                            s_title = str(item.get("scene_title") or orig.get("scene_title") or "").strip()[:60]
+                            body = str(item.get("text") or "").strip()
+                            if body:
+                                merged[p_idx] = {
+                                    "scene_title": s_title or orig.get("scene_title", ""),
+                                    "text": body,
+                                    "illustration_prompt": orig.get("illustration_prompt", ""),
+                                }
+                    changed = True
+                if changed:
+                    title = str(parsed.get("title") or plan.title).strip()[:80]
+                    if title.startswith(f"{hero_name} и ") and title[len(f"{hero_name} и "):].lstrip().lower().startswith(("как ", "где ", "когда ", "почему ", "кто ", "что ")):
+                        title = _join_hero_title(hero_name, title[len(f"{hero_name} и "):])
+                    moral = str(parsed.get("moral") or plan.moral).strip()[:180]
+                    return StoryPlan(
+                        title=title or plan.title,
+                        moral=moral or plan.moral,
+                        hero_visual=plan.hero_visual,
+                        cover_scene_prompt=plan.cover_scene_prompt,
+                        pages=merged,
+                        cast_lock=plan.cast_lock,
+                        song_prompt=plan.song_prompt,
                     )
-                title = str(parsed.get("title") or plan.title).strip()[:80]
-                if title.startswith(f"{hero_name} и ") and title[len(f"{hero_name} и "):].lstrip().lower().startswith(("как ", "где ", "когда ", "почему ", "кто ", "что ")):
-                    title = _join_hero_title(hero_name, title[len(f"{hero_name} и "):])
-                moral = str(parsed.get("moral") or plan.moral).strip()[:180]
-                return StoryPlan(
-                    title=title or plan.title,
-                    moral=moral or plan.moral,
-                    hero_visual=plan.hero_visual,
-                    cover_scene_prompt=plan.cover_scene_prompt,
-                    pages=merged,
-                    cast_lock=plan.cast_lock,
-                )
         except Exception as exc:
             log.info("story_writer critic skipped cleanly: %s", exc)
         return plan
@@ -639,6 +740,7 @@ class StoryWriter:
             "Return JSON strictly:\n"
             "{\n"
             '  "cast_lock": "Short English description of hero outfit + exact recurring companions/toys (zero rooms/furniture)",\n'
+            '  "song_prompt": "Готовое описание песни/колыбельной для Suno на русском (250-400 симв.: имя/пол героя, питомцы, название и настроение сказки)",\n'
             '  "pages": [\n'
             '    {"page": 1, "illustration_prompt": "Rich English Art-Director scene (35-55 words): distinct setting, distinct camera framing, candid action, lighting, NO text"}\n'
             "  ]\n"
@@ -650,13 +752,14 @@ class StoryWriter:
                 self._client(),
                 system,
                 user_msg,
-                max_tokens=3000,
+                max_tokens=2800,
                 temperature=0.72,
             )
             parsed = _parse_story_json(raw)
             new_pages = parsed.get("pages") if isinstance(parsed, dict) else None
             if isinstance(new_pages, list) and len(new_pages) >= STORY_PAGES_COUNT:
                 cast_lock = str(parsed.get("cast_lock") or plan.hero_visual).strip()[:280]
+                song_prompt = " ".join(str(parsed.get("song_prompt") or "").split()).strip(" \"'«»")[:900]
                 directed: list[dict[str, str]] = []
                 for idx, orig in enumerate(plan.pages[:STORY_PAGES_COUNT]):
                     item = new_pages[idx] if isinstance(new_pages[idx], dict) else {}
@@ -675,6 +778,7 @@ class StoryWriter:
                     cover_scene_prompt=plan.cover_scene_prompt,
                     pages=directed,
                     cast_lock=cast_lock,
+                    song_prompt=song_prompt,
                 )
         except Exception as exc:
             log.info("story_writer direct_illustrations fallback used: %s", exc)
@@ -747,11 +851,15 @@ def _parse_story_json(raw: str) -> dict | None:
     end = text.rfind("}")
     if start < 0 or end <= start:
         return None
-    try:
-        data = json.loads(text[start : end + 1])
-    except ValueError:
-        return None
-    return data if isinstance(data, dict) else None
+    snippet = text[start : end + 1]
+    for candidate in (snippet, re.sub(r",\s*([}\]])", r"\1", snippet)):
+        try:
+            data = json.loads(candidate)
+            if isinstance(data, dict):
+                return data
+        except ValueError:
+            continue
+    return None
 
 
 def _normalize_plan(
