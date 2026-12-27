@@ -1048,6 +1048,9 @@ class StoryService:
             cover_path=cover_path,
             cover_clean_path=clean_cover if clean_cover.is_file() else None,
             gender=str(story_data.get("gender") or ""),
+            theme_id=str(book.get("theme_id") or ""),
+            style_id=str(book.get("style_id") or ""),
+            age_id=str(book.get("age_id") or ""),
             pages=pages,
             qr_url=qr_url,
         )

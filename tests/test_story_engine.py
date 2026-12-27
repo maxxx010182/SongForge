@@ -435,3 +435,113 @@ def test_story_image_prefer_backup_and_vision_qa_retry(tmp_path: Path, monkeypat
             if c:
                 conn.execute("DELETE FROM story_books WHERE contact_id = ?", (c["id"],))
                 conn.execute("DELETE FROM story_contacts WHERE id = ?", (c["id"],))
+
+
+def test_adaptive_book_decor_and_mirror_spreads(tmp_path: Path, monkeypatch) -> None:
+    from backend.database.db import get_connection, init_db
+    from backend.services import story_service as ss_mod
+    from backend.services.story_pdf_builder import (
+        _render_story_page,
+        _resolve_book_decor,
+        build_book_pdf,
+    )
+    from backend.services.story_service import StoryService
+    from backend.services.story_writer import StoryPlan, StoryWriter
+
+    d_space_felt = _resolve_book_decor(theme_id="space", style_id="felt", age_id="4_6")
+    assert d_space_felt.motifs == "cosmic"
+    assert d_space_felt.stitch_border is True
+    assert d_space_felt.mature is False
+
+    d_adult = _resolve_book_decor(theme_id="princess", style_id="watercolor", age_id="adult")
+    assert d_adult.mature is True
+    assert d_adult.motifs == "craft_clean"
+    assert d_adult.clean_modern_frame is True
+
+    d_cars = _resolve_book_decor(theme_id="cars", style_id="adventure_comic", age_id="1_3")
+    assert d_cars.motifs == "dynamic"
+    assert d_cars.toddler is True
+
+    # Проверяем зеркальные развороты в квадрате 21×21 (нечётные vs чётные главы)
+    from PIL import Image
+    from backend.services.story_catalog import get_pdf_format
+
+    fmt_sq = get_pdf_format("square_21")
+    dark_art = Image.new("RGB", (600, 600), (20, 30, 70))
+    odd_im = _render_story_page(
+        fmt=fmt_sq,
+        page_num=1,
+        scene_title="Глава 1",
+        text="Космическая сказка начинается смелым шагом вперёд среди далёких созвездий.",
+        art_img=dark_art,
+        target_w=1000,
+        target_h=1000,
+        decor=d_space_felt,
+    )
+    even_im = _render_story_page(
+        fmt=fmt_sq,
+        page_num=2,
+        scene_title="Глава 2",
+        text="А на следующей орбите корабль мягко обогнул планету с синими кольцами.",
+        art_img=dark_art,
+        target_w=1000,
+        target_h=1000,
+        decor=d_space_felt,
+    )
+    # На нечётной главе арт слева (пиксель [180, 180] тёмный), на чётной — арт справа (пиксель [820, 180] тёмный)
+    assert sum(odd_im.getpixel((180, 180))) < sum(odd_im.getpixel((820, 180)))
+    assert sum(even_im.getpixel((820, 180))) < sum(even_im.getpixel((180, 180)))
+
+    # ensure_pdf_for_format прокидывает theme_id, style_id, age_id в build_book_pdf
+    init_db()
+    monkeypatch.setattr(ss_mod, "STORY_STORAGE_DIR", tmp_path / "storybooks")
+    seen_meta: list[tuple[str, str, str]] = []
+    orig_build = build_book_pdf
+
+    def _spy_build(**kwargs):
+        seen_meta.append((kwargs.get("theme_id", ""), kwargs.get("style_id", ""), kwargs.get("age_id", "")))
+        return orig_build(**kwargs)
+
+    monkeypatch.setattr(ss_mod, "build_book_pdf", _spy_build)
+    sample_png = _make_sample_png(512, 512, (40, 100, 180))
+
+    class _FastImgs:
+        def generate_image(self, **kwargs):
+            return sample_png, "souz:gpt-image-2.5"
+
+    class _FastWriter(StoryWriter):
+        def draft_cover_outline(self, **kwargs):
+            return StoryPlan(title="Тим и Звезда", moral="Смелость ведёт вперёд.", hero_visual="boy", cover_scene_prompt="stars", pages=[])
+
+    svc = StoryService(writer=_FastWriter(), image_engine=_FastImgs())
+    uid = 9900005678
+    try:
+        contact = svc.get_or_create_contact(max_user_id=uid, name="Parent")
+        svc.grant_consent(contact["id"])
+        svc.update_contact(
+            contact["id"],
+            draft_patch={
+                "hero_name": "Тим",
+                "gender": "boy",
+                "age_id": "1_3",
+                "style_id": "felt",
+                "theme_id": "space",
+                "plot_id": "sp_star",
+            },
+        )
+        book = svc.create_free_cover(contact=svc.get_contact_by_id(contact["id"]), photo_bytes=sample_png)
+        book_id = book["id"]
+        with get_connection() as conn:
+            plan_pages = [{"scene_title": f"Глава {i}", "text": f"Тим летит на ракете шаг {i}.", "illustration_prompt": f"s{i}"} for i in range(1, 11)]
+            payload = {"pages": plan_pages, "critic_checked": True, "directed": True, "song_prompt": "Песня", "cast_lock": "boy"}
+            conn.execute("UPDATE story_books SET status='queued', story_json=?, pages_json='[]' WHERE id=?", (__import__("json").dumps(payload), book_id))
+        svc.generate_all_pages(svc.get_book(book_id))
+        pdf_path, _ = svc.ensure_pdf_for_format(book_id=book_id, format_id="a4_landscape")
+        assert pdf_path.is_file()
+        assert seen_meta == [("space", "felt", "1_3")]
+    finally:
+        with get_connection() as conn:
+            c = conn.execute("SELECT id FROM story_contacts WHERE max_user_id = ?", (str(uid),)).fetchone()
+            if c:
+                conn.execute("DELETE FROM story_books WHERE contact_id = ?", (c["id"],))
+                conn.execute("DELETE FROM story_contacts WHERE id = ?", (c["id"],))
