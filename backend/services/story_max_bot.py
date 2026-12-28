@@ -25,9 +25,11 @@ from backend.services.max_api import (
 )
 from backend.services.rate_limit import limiter
 from backend.services.story_catalog import (
+    MAX_PAGE_REROLLS_PER_BOOK,
     MAX_REROLLS_PER_BOOK,
     PDF_FORMATS,
     STORY_AGES,
+    STORY_PAGES_COUNT,
     STORY_STYLES,
     STORY_THEMES,
     get_theme,
@@ -732,6 +734,15 @@ class StoryMaxBot:
             else:
                 self._send_menu(contact)
             return
+        if payload.startswith("reroll_menu:"):
+            book_id = payload.split(":", 1)[1]
+            self._send_page_reroll_menu(contact, book_id)
+            return
+        if payload.startswith("reroll_pg:"):
+            parts = payload.split(":", 2)
+            if len(parts) == 3 and parts[2].isdigit():
+                self._handle_page_reroll(contact, book_id=parts[1], page_index=int(parts[2]))
+            return
 
     def _go_back(self, contact: dict, target: str) -> None:
         draft = self.story.get_draft(contact)
@@ -973,17 +984,24 @@ class StoryMaxBot:
         sig = sign_story_pdf(book_id, fmt_id)
         site = (SITE_URL or "https://sozdaipesnu.ru").rstrip("/")
         dl_url = f"{site}/api/story-pdf/{book_id}/{fmt_id}?sig={sig}"
+        rerolls_left = max(0, MAX_PAGE_REROLLS_PER_BOOK - int(book.get("page_rerolls_used") or 0))
         after_rows = [
             [_link_btn("🎵 Песня или колыбельная к этой сказке", self._studio_song_url(book_id))],
             [
                 _cb_btn("📐 Другие форматы PDF", f"open_book:{book_id}"),
                 _cb_btn("📖 Новая сказка", "new_story"),
             ],
+        ]
+        if rerolls_left > 0:
+            after_rows.append(
+                [_cb_btn(f"🎨 Заменить иллюстрацию (осталось {rerolls_left})", f"reroll_menu:{book_id}")]
+            )
+        after_rows.append(
             [
                 _cb_btn("🏠 Меню", "menu"),
                 _cb_btn("💬 Поддержка", "support:ask"),
-            ],
-        ]
+            ]
+        )
 
         payload = self.api.upload_file_bytes(filename, raw, content_type="application/pdf")
         sent = None
@@ -1023,6 +1041,93 @@ class StoryMaxBot:
                 "(при высокой нагрузке чуть дольше). Мы сразу напишем сюда, как только всё будет готово!\n\n"
                 "После готовности вы сможете бесплатно скачать любой или сразу все 3 формата PDF для печати."
             ),
+        )
+
+    def _send_page_reroll_menu(self, contact: dict, book_id: str) -> None:
+        book = self.story.get_book(book_id)
+        if not book or book["contact_id"] != contact["id"] or book["status"] != "done":
+            self._send(contact, "Книга ещё не готова.")
+            return
+        rerolls_left = max(0, MAX_PAGE_REROLLS_PER_BOOK - int(book.get("page_rerolls_used") or 0))
+        if rerolls_left <= 0:
+            self._send(
+                contact,
+                f"По книге «{book['title']}» уже использованы все {MAX_PAGE_REROLLS_PER_BOOK} бесплатные замены иллюстраций.\n"
+                "Если в кадре есть явный технический дефект — напишите в поддержку, разберёмся!",
+                [
+                    [_cb_btn("📐 Вернуться к PDF", f"open_book:{book_id}")],
+                    [_cb_btn("💬 Поддержка", "support:ask"), _cb_btn("🏠 Меню", "menu")],
+                ],
+            )
+            return
+        rows = [
+            [_cb_btn(f"Гл. {n}", f"reroll_pg:{book_id}:{n}") for n in range(1, 6)],
+            [_cb_btn(f"Гл. {n}", f"reroll_pg:{book_id}:{n}") for n in range(6, STORY_PAGES_COUNT + 1)],
+            [
+                _cb_btn("🔙 К форматам PDF", f"open_book:{book_id}"),
+                _cb_btn("🏠 Меню", "menu"),
+            ],
+        ]
+        self._send(
+            contact,
+            f"🎨 Если какая-то из иллюстраций в книге «{book['title']}» получилась неудачной — "
+            f"вы можете бесплатно заменить до {MAX_PAGE_REROLLS_PER_BOOK} картинок во всей книге, "
+            "и PDF сразу пересоберётся с новым рисунком.\n\n"
+            f"Осталось замен: {rerolls_left} из {MAX_PAGE_REROLLS_PER_BOOK}.\n"
+            "Выберите главу, картинку в которой нужно перерисовать 👇",
+            rows,
+        )
+
+    def _handle_page_reroll(self, contact: dict, *, book_id: str, page_index: int) -> None:
+        book = self.story.get_book(book_id)
+        if not book or book["contact_id"] != contact["id"] or book["status"] != "done":
+            self._send(contact, "Книга не найдена.")
+            return
+        self._send(
+            contact,
+            f"🎨 Перерисовываю иллюстрацию для главы {page_index}… Обычно это занимает ~30–60 секунд.",
+        )
+        try:
+            updated_book, new_img_path, left = self.story.reroll_page_illustration(
+                contact_id=contact["id"],
+                book_id=book_id,
+                page_index=page_index,
+            )
+        except ValueError as exc:
+            self._send(
+                contact,
+                str(exc),
+                [[_cb_btn("📐 К форматам PDF", f"open_book:{book_id}"), _cb_btn("🏠 Меню", "menu")]],
+            )
+            return
+        except Exception as exc:
+            log.exception("page reroll failed book=%s page=%s", book_id, page_index)
+            self._send(
+                contact,
+                f"Не удалось перерисовать главу {page_index}: {exc}",
+                [[_cb_btn("📐 К форматам PDF", f"open_book:{book_id}"), _cb_btn("💬 Поддержка", "support:ask")]],
+            )
+            return
+
+        img_payload = self.api.upload_image(new_img_path) if new_img_path.is_file() else None
+        buttons = [
+            [_cb_btn("📐 Скачать обновлённый PDF", f"open_book:{book_id}", intent="positive")],
+        ]
+        if left > 0:
+            buttons.append([_cb_btn(f"🎨 Заменить ещё одну главу (осталось {left})", f"reroll_menu:{book_id}")])
+        buttons.append([_cb_btn("🏠 Меню", "menu"), _cb_btn("💬 Поддержка", "support:ask")])
+
+        tail = (
+            f"Осталось замен в этой книге: {left} из {MAX_PAGE_REROLLS_PER_BOOK}."
+            if left > 0
+            else f"Использованы все {MAX_PAGE_REROLLS_PER_BOOK} бесплатные замены для этой книги."
+        )
+        self._send(
+            contact,
+            f"✅ Иллюстрация для главы {page_index} в книге «{updated_book['title']}» обновлена! Старые файлы PDF сброшены.\n\n"
+            f"{tail}\nНажмите кнопку ниже, чтобы скачать обновлённую книгу 👇",
+            buttons,
+            image_payload=img_payload,
         )
 
     def _send_ready_formats(self, contact: dict, book: dict) -> None:

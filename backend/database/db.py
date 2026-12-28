@@ -706,6 +706,7 @@ def init_db() -> None:
                 pages_json TEXT NOT NULL DEFAULT '[]',
                 pdf_paths_json TEXT NOT NULL DEFAULT '{}',
                 rerolls_used INTEGER NOT NULL DEFAULT 0,
+                page_rerolls_used INTEGER NOT NULL DEFAULT 0,
                 price_rub INTEGER NOT NULL DEFAULT 399,
                 order_id TEXT NOT NULL DEFAULT '',
                 paid_at TEXT NOT NULL DEFAULT '',
@@ -729,6 +730,7 @@ def init_db() -> None:
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_story_books_order ON story_books(order_id)"
         )
+        _migrate_story_books_columns(conn)
 
         conn.execute(
             """
@@ -740,6 +742,14 @@ def init_db() -> None:
             )
             """
         )
+
+def _migrate_story_books_columns(conn: sqlite3.Connection) -> None:
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(story_books)")}
+    if "page_rerolls_used" not in existing:
+        conn.execute(
+            "ALTER TABLE story_books ADD COLUMN page_rerolls_used INTEGER NOT NULL DEFAULT 0"
+        )
+
 
 def _migrate_studio_images_columns(conn: sqlite3.Connection) -> None:
     existing = {row[1] for row in conn.execute("PRAGMA table_info(studio_images)")}

@@ -555,3 +555,157 @@ def test_adaptive_book_decor_and_mirror_spreads(tmp_path: Path, monkeypatch) -> 
             if c:
                 conn.execute("DELETE FROM story_books WHERE contact_id = ?", (c["id"],))
                 conn.execute("DELETE FROM story_contacts WHERE id = ?", (c["id"],))
+
+
+def test_v241_cover_title_freeze_moral_trim_unified_cast_and_page_reroll(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """v2.11.241: заморозка title после обложки, умная обрезка морали, единый каст и точечный reroll до 2 раз."""
+    from backend.services import story_service as ss_mod
+    from backend.services.story_service import StoryService
+    from backend.services.story_writer import StoryPlan, _trim_sentence
+
+    init_db()
+    monkeypatch.setattr(ss_mod, "STORY_STORAGE_DIR", tmp_path / "storybooks")
+
+    # 1. _trim_sentence не обрезает середину слова и сохраняет фразу до 240 символов
+    long_moral = (
+        "Настоящая дружба не знает преград, когда рядом смелое сердце, верные друзья "
+        "и готовность прийти на помощь даже в самую тёмную грозу, не отступая ни на шаг."
+    )
+    assert 150 < len(long_moral) <= 240
+    assert _trim_sentence(long_moral, 240) == long_moral
+    too_long = long_moral + " И ещё одна длинная вторая часть предложения, которая явно выходит за лимит двести сорок символов и должна обрезаться по границе."
+    trimmed = _trim_sentence(too_long, 240)
+    assert len(trimmed) <= 240 and trimmed.endswith(".")
+
+    # 2. single_cover_ref=True исключает ссылку на несуществующий Reference image 2
+    p_single = build_page_illustration_prompt(
+        scene_prompt="girl looking at glowing lantern",
+        hero_visual="girl in red coat",
+        style_id="watercolor",
+        age_label="4–6 лет",
+        page_num=3,
+        cast_lock="girl in red coat and tabby cat",
+        has_cover_ref=True,
+        single_cover_ref=True,
+    )
+    assert "Reference image 2" not in p_single
+    assert "Reference image 1 is ONLY for keeping the child hero" in p_single
+    assert "pets from Reference image 1" in p_single
+
+    # 3. Проверка заморозки title обложки, прокидывания cover_scene_prompt и reroll_page_illustration
+    sample_png = _make_sample_png(512, 512, (60, 110, 175))
+    img_calls: list[dict] = []
+    draft_kwargs_seen: list[dict] = []
+
+    class _Imgs:
+        def generate_image(self, **kwargs):
+            img_calls.append(kwargs)
+            return _make_sample_png(512, 512, (40 + len(img_calls) * 7, 90, 170)), "souz:gpt-image-2.5"
+
+    class _Writer(StoryWriter):
+        def draft_cover_outline(self, **kwargs):
+            return StoryPlan(
+                title="Ариша и Тайна Озера",
+                moral=long_moral,
+                hero_visual="girl in blue coat with tabby cat",
+                cover_scene_prompt="girl hugging tabby cat beside winter pine",
+                pages=[],
+            )
+
+        def draft_story(self, **kwargs):
+            draft_kwargs_seen.append(kwargs)
+            return StoryPlan(
+                title="Совершенно Другой Заголовок",
+                moral=long_moral,
+                hero_visual="girl in blue coat with tabby cat",
+                cover_scene_prompt=kwargs.get("cover_scene_prompt", ""),
+                pages=[
+                    {
+                        "scene_title": f"Глава {i}",
+                        "text": f"Ариша и кот Мурзик идут вперёд на шаге {i}.",
+                        "illustration_prompt": f"ONLY Arisha and tabby cat at snowy pine step {i}. DO NOT include any extra animals.",
+                    }
+                    for i in range(1, 11)
+                ],
+            )
+
+        def polish_story(self, plan, **kwargs):
+            return plan
+
+        def critique_and_fix_story(self, plan, **kwargs):
+            plan.title = "Критик Попытался Сломать Название"
+            return plan
+
+        def direct_illustrations(self, plan, **kwargs):
+            return plan
+
+        def build_song_brief(self, plan, **kwargs):
+            return "Песня про Аришу и кота Мурзика"
+
+        def inspect_story_image(self, img_bytes, *, expected_desc=""):
+            return True, ""
+
+    svc = StoryService(writer=_Writer(), image_engine=_Imgs())
+    uid = 9900005777
+    try:
+        contact = svc.get_or_create_contact(max_user_id=uid, name="Мама Ариши")
+        svc.grant_consent(contact["id"])
+        svc.update_contact(
+            contact["id"],
+            draft_patch={
+                "hero_name": "Ариша",
+                "gender": "girl",
+                "age_id": "4_6",
+                "style_id": "watercolor",
+                "theme_id": "new_year",
+                "plot_id": "ny_toys",
+                "facts": "есть рыжий кот Мурзик",
+            },
+        )
+        book = svc.create_free_cover(contact=svc.get_contact_by_id(contact["id"]), photo_bytes=sample_png)
+        book_id = book["id"]
+        assert book["title"] == "Ариша и Тайна Озера"
+
+        with get_connection() as conn:
+            conn.execute("UPDATE story_books SET status = 'queued' WHERE id = ?", (book_id,))
+        done_book = svc.generate_all_pages(svc.get_book(book_id))
+
+        # Заголовок заморожен под одобренную обложку, 152-ФЗ оригинал удалён, cover_scene_prompt дошёл до автора
+        assert done_book["title"] == "Ариша и Тайна Озера"
+        assert done_book["photo_path"] == ""
+        assert draft_kwargs_seen and "tabby cat" in draft_kwargs_seen[0].get("cover_scene_prompt", "")
+
+        # Собираем PDF и убеждаемся, что он закэширован
+        pdf_before, _ = svc.ensure_pdf_for_format(book_id=book_id, format_id="a4_portrait")
+        assert pdf_before.is_file()
+
+        # Точечная замена №1 без оригинального фото (используется cover_clean.jpg + prefer_backup=True)
+        img_calls.clear()
+        b1, out1, left1 = svc.reroll_page_illustration(contact_id=contact["id"], book_id=book_id, page_index=3)
+        assert left1 == 1
+        assert b1["page_rerolls_used"] == 1
+        assert out1.is_file()
+        assert b1["pdf_paths_json"] == "{}"
+        assert not pdf_before.exists()
+        assert img_calls[0].get("prefer_backup") is True
+        assert any("cover_clean.jpg" in str(p) for p in (img_calls[0].get("reference_paths") or []))
+
+        # Точечная замена №2 + пересборка PDF
+        b2, out2, left2 = svc.reroll_page_illustration(contact_id=contact["id"], book_id=book_id, page_index=7)
+        assert left2 == 0
+        assert b2["page_rerolls_used"] == 2
+        assert out2.is_file()
+        pdf_after, _ = svc.ensure_pdf_for_format(book_id=book_id, format_id="a4_portrait")
+        assert pdf_after.is_file()
+
+        # Попытка №3 отклоняется лимитом
+        with pytest.raises(ValueError, match="использованы все"):
+            svc.reroll_page_illustration(contact_id=contact["id"], book_id=book_id, page_index=1)
+    finally:
+        with get_connection() as conn:
+            c = conn.execute("SELECT id FROM story_contacts WHERE max_user_id = ?", (str(uid),)).fetchone()
+            if c:
+                conn.execute("DELETE FROM story_books WHERE contact_id = ?", (c["id"],))
+                conn.execute("DELETE FROM story_contacts WHERE id = ?", (c["id"],))

@@ -1102,10 +1102,11 @@ def _render_cover_page(
                 f"«{moral}»",
                 mbox,
                 max_font=max(20, int(min(target_w, target_h) * 0.024)),
-                min_font=15,
+                min_font=13,
                 font_factory=lambda s: _serif_font(s, italic=True),
             )
-            mlines_vis = mlines[:3]
+            max_fit = max(1, (mbox[3] - mbox[1]) // max(1, mlh))
+            mlines_vis = mlines[:max_fit]
             my = mbox[1] + max(0, (mbox[3] - mbox[1] - len(mlines_vis) * mlh) // 3)
             for line in mlines_vis:
                 lb = draw.textbbox((0, 0), line, font=mf)
@@ -1221,12 +1222,14 @@ def _render_outro_qr_page(
             f"«{moral}»",
             m_box,
             max_font=int(min_dim * 0.022),
-            min_font=14,
+            min_font=12,
             font_factory=lambda s: _serif_font(s, italic=True),
-            line_mult=1.34,
+            line_mult=1.32,
         )
-        cy = m_box[1] + max(0, (m_box[3] - m_box[1] - len(m_lines) * m_lh) // 2)
-        for line in m_lines[:4]:
+        max_m = max(1, (m_box[3] - m_box[1]) // max(1, m_lh))
+        vis_m = m_lines[:max_m]
+        cy = m_box[1] + max(0, (m_box[3] - m_box[1] - len(vis_m) * m_lh) // 2)
+        for line in vis_m:
             lb = draw.textbbox((0, 0), line, font=m_fnt)
             draw.text((med_cx - (lb[2] - lb[0]) // 2, cy), line, font=m_fnt, fill=acc1)
             cy += m_lh
@@ -1256,18 +1259,20 @@ def _render_outro_qr_page(
             draw.text((med_cx - (lb[2] - lb[0]) // 2, cy), line, font=t_fnt, fill=active_decor.ink_heading)
             cy += t_lh
 
-        m_box = (pad + int(center_w * 0.08), int(target_h * 0.44), target_w - pad - int(center_w * 0.08), int(target_h * 0.555))
+        m_box = (pad + int(center_w * 0.08), int(target_h * 0.44), target_w - pad - int(center_w * 0.08), int(target_h * 0.56))
         m_fnt, m_lines, m_lh = _fit_text_block(
             draw,
             f"«{moral}»",
             m_box,
             max_font=int(min_dim * 0.021),
-            min_font=14,
+            min_font=12,
             font_factory=lambda s: _serif_font(s, italic=True),
-            line_mult=1.32,
+            line_mult=1.30,
         )
-        cy = m_box[1] + max(0, (m_box[3] - m_box[1] - len(m_lines) * m_lh) // 2)
-        for line in m_lines[:3]:
+        max_m = max(1, (m_box[3] - m_box[1]) // max(1, m_lh))
+        vis_m = m_lines[:max_m]
+        cy = m_box[1] + max(0, (m_box[3] - m_box[1] - len(vis_m) * m_lh) // 2)
+        for line in vis_m:
             lb = draw.textbbox((0, 0), line, font=m_fnt)
             draw.text((med_cx - (lb[2] - lb[0]) // 2, cy), line, font=m_fnt, fill=acc1)
             cy += m_lh

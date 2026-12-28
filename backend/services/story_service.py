@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import inspect
 import json
 import re
 import uuid
@@ -21,6 +22,7 @@ from backend.services.art_director import check_art_safety
 from backend.services.payment_service import PaymentService
 from backend.services.story_catalog import (
     MAX_FREE_COVER_GENERATIONS_PER_DAY,
+    MAX_PAGE_REROLLS_PER_BOOK,
     MAX_REROLLS_PER_BOOK,
     PDF_FORMATS,
     STORY_PAGES_COUNT,
@@ -733,7 +735,7 @@ class StoryService:
         raw_pages = list(story_data.get("pages") or [])
         fresh_draft = False
         if len(raw_pages) < STORY_PAGES_COUNT:
-            plan = self._writer.draft_story(
+            draft_kwargs: dict[str, Any] = dict(
                 hero_name=book["hero_name"],
                 age_id=book["age_id"],
                 theme_id=book["theme_id"],
@@ -744,6 +746,13 @@ class StoryService:
                 custom_idea=str(story_data.get("custom_idea") or ""),
                 seed_title=book["title"],
             )
+            draft_params = inspect.signature(self._writer.draft_story).parameters
+            has_varkw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in draft_params.values())
+            if "cover_scene_prompt" in draft_params or has_varkw:
+                draft_kwargs["cover_scene_prompt"] = str(story_data.get("cover_scene_prompt") or "")
+            if "hero_visual" in draft_params or has_varkw:
+                draft_kwargs["hero_visual"] = str(book.get("hero_visual") or story_data.get("hero_visual") or "")
+            plan = self._writer.draft_story(**draft_kwargs)
             raw_pages = plan.pages
             story_data["pages"] = raw_pages
             # Свежий текст уже написан по расширенному ТЗ — не дублируем дорогой второй проход polish_story
@@ -807,20 +816,23 @@ class StoryService:
             raw_pages = checked.pages
             story_data["pages"] = raw_pages
             story_data["moral"] = checked.moral
-            story_data["title"] = checked.title
+            # Сохраняем уже утверждённое название обложки, чтобы стр. 1 и стр. 12 никогда не расходились
+            kept_title = str(book.get("title") or "").strip() if book.get("cover_path") else ""
+            final_title = kept_title or checked.title
+            story_data["title"] = final_title
             story_data["critic_checked"] = True
             with get_connection() as conn:
                 conn.execute(
                     "UPDATE story_books SET title = ?, moral = ?, story_json = ?, updated_at = ? WHERE id = ?",
                     (
-                        checked.title,
+                        final_title,
                         checked.moral,
                         json.dumps(story_data, ensure_ascii=False),
                         utc_now(),
                         book_id,
                     ),
                 )
-            book["title"] = checked.title
+            book["title"] = final_title
             book["moral"] = checked.moral
 
         # Отдельный агент-иллюстратор: 10 разных локаций/ракурсов + заодно готовит song_prompt (без лишнего вызова LLM)
@@ -928,45 +940,14 @@ class StoryService:
                 has_cover_ref=bool(cover_ref.is_file()),
             )
             try:
-                img_bytes, provider = self._images.generate_image(
-                    prompt=full_prompt,
-                    reference_paths=refs,
-                    aspect_ratio="1:1",
-                    resolution="1K",
+                img_bytes, provider = self._generate_verified_page_image(
+                    book_id=book_id,
+                    page_idx=idx,
+                    full_prompt=full_prompt,
+                    scene_prompt=scene_prompt,
+                    refs=refs,
                     idempotency_prefix=f"pg-{book_id}-{idx}",
                 )
-                if settings.STORY_VISION_QA_ENABLED and callable(getattr(type(self._writer), "inspect_story_image", None)):
-                    try:
-                        qa_ok, qa_defect = self._writer.inspect_story_image(
-                            img_bytes,
-                            expected_desc=scene_prompt,
-                        )
-                        if not qa_ok:
-                            log.warning(
-                                "story Vision QA flagged book=%s page=%s (%s): %s; retrying on backup model",
-                                book_id,
-                                idx,
-                                provider,
-                                qa_defect,
-                            )
-                            fix_prompt = (
-                                f"{full_prompt} CRITICAL ANATOMY FIX: {qa_defect}. "
-                                f"Simplify pose to strictly TWO natural arms and TWO hands only, max ONE held object."
-                            )
-                            try:
-                                retry_bytes, retry_provider = self._images.generate_image(
-                                    prompt=fix_prompt,
-                                    reference_paths=refs,
-                                    aspect_ratio="1:1",
-                                    resolution="1K",
-                                    idempotency_prefix=f"pg-{book_id}-{idx}-qa",
-                                    prefer_backup=True,
-                                )
-                                img_bytes, provider = retry_bytes, f"{retry_provider}+qa"
-                            except Exception as retry_exc:
-                                log.info("story Vision QA retry failed for book=%s page=%s: %s", book_id, idx, retry_exc)
-                    except Exception as qa_exc:
-                        log.debug("story Vision QA skipped for book=%s page=%s: %s", book_id, idx, qa_exc)
             except StoryImageError as exc:
                 with get_connection() as conn:
                     conn.execute(
@@ -1025,6 +1006,159 @@ class StoryService:
                 (json.dumps(results, ensure_ascii=False), utc_now(), book_id),
             )
         return self.get_book(book_id)  # type: ignore[return-value]
+
+    def _generate_verified_page_image(
+        self,
+        *,
+        book_id: str,
+        page_idx: int,
+        full_prompt: str,
+        scene_prompt: str,
+        refs: list[Path],
+        idempotency_prefix: str,
+        prefer_backup: bool = False,
+    ) -> tuple[bytes, str]:
+        """Генерирует иллюстрацию главы и при дефекте Vision QA делает 1 авто-повтор на другой модели."""
+        gen_kwargs: dict[str, Any] = {
+            "prompt": full_prompt,
+            "reference_paths": refs,
+            "aspect_ratio": "1:1",
+            "resolution": "1K",
+            "idempotency_prefix": idempotency_prefix,
+        }
+        img_params = inspect.signature(self._images.generate_image).parameters
+        if "prefer_backup" in img_params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in img_params.values()):
+            gen_kwargs["prefer_backup"] = prefer_backup
+        img_bytes, provider = self._images.generate_image(**gen_kwargs)
+
+        if settings.STORY_VISION_QA_ENABLED and callable(getattr(type(self._writer), "inspect_story_image", None)):
+            try:
+                qa_ok, qa_defect = self._writer.inspect_story_image(
+                    img_bytes,
+                    expected_desc=scene_prompt,
+                )
+                if not qa_ok:
+                    log.warning(
+                        "story Vision QA flagged book=%s page=%s (%s): %s; retrying on alternate model",
+                        book_id,
+                        page_idx,
+                        provider,
+                        qa_defect,
+                    )
+                    retry_kwargs = dict(gen_kwargs)
+                    retry_kwargs["prompt"] = (
+                        f"{full_prompt} CRITICAL ANATOMY FIX: {qa_defect}. "
+                        f"Strictly TWO natural arms and TWO hands of normal proportions, NO excluded cover animals/objects, faithful scene action."
+                    )
+                    retry_kwargs["idempotency_prefix"] = f"{idempotency_prefix}-qa"
+                    if "prefer_backup" in img_params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in img_params.values()):
+                        retry_kwargs["prefer_backup"] = not prefer_backup
+                    try:
+                        retry_bytes, retry_provider = self._images.generate_image(**retry_kwargs)
+                        img_bytes, provider = retry_bytes, f"{retry_provider}+qa"
+                    except Exception as retry_exc:
+                        log.info("story Vision QA retry failed for book=%s page=%s: %s", book_id, page_idx, retry_exc)
+            except Exception as qa_exc:
+                log.debug("story Vision QA skipped for book=%s page=%s: %s", book_id, page_idx, qa_exc)
+        return img_bytes, provider
+
+    def reroll_page_illustration(
+        self,
+        *,
+        contact_id: str,
+        book_id: str,
+        page_index: int,
+    ) -> tuple[dict, Path, int]:
+        """Точечная замена иллюстрации одной главы готовой книги (до 2 раз) без повторного фото (152-ФЗ)."""
+        init_db()
+        book = self.get_book(book_id)
+        if not book or book["contact_id"] != contact_id:
+            raise ValueError("Книга не найдена")
+        if str(book.get("status") or "") != "done":
+            raise ValueError("Заменять иллюстрации можно только в готовой книге")
+        if not (1 <= int(page_index) <= STORY_PAGES_COUNT):
+            raise ValueError(f"Номер главы должен быть от 1 до {STORY_PAGES_COUNT}")
+        used = int(book.get("page_rerolls_used") or 0)
+        if used >= MAX_PAGE_REROLLS_PER_BOOK:
+            raise ValueError(
+                f"Для этой книги уже использованы все {MAX_PAGE_REROLLS_PER_BOOK} бесплатные замены иллюстраций."
+            )
+
+        bdir = _story_dir(book_id)
+        story_data = _load_json(book.get("story_json") or "{}", {})
+        raw_pages = list(story_data.get("pages") or [])
+        pages_list = list(_load_json(book.get("pages_json") or "[]", []))
+        if page_index > len(pages_list):
+            raise ValueError("Эта страница ещё не найдена в книге")
+
+        page_spec = raw_pages[page_index - 1] if page_index <= len(raw_pages) and isinstance(raw_pages[page_index - 1], dict) else {}
+        existing_entry = pages_list[page_index - 1] if isinstance(pages_list[page_index - 1], dict) else {}
+        scene_title = str(existing_entry.get("scene_title") or page_spec.get("scene_title") or f"Глава {page_index}")
+        scene_prompt = str(page_spec.get("illustration_prompt") or scene_title)
+
+        cover_clean = bdir / "cover_clean.jpg"
+        cover_path = Path(str(book.get("cover_path") or ""))
+        cover_ref = cover_clean if cover_clean.is_file() else cover_path
+        refs: list[Path] = [cover_ref] if cover_ref.is_file() else []
+
+        age = get_age(book["age_id"])
+        hero_visual = str(book.get("hero_visual") or story_data.get("hero_visual") or "")
+        cast_lock = str(story_data.get("cast_lock") or hero_visual)
+        base_prompt = build_page_illustration_prompt(
+            scene_prompt=scene_prompt,
+            hero_visual=hero_visual,
+            style_id=book["style_id"],
+            age_label=age.label,
+            page_num=page_index,
+            cast_lock=cast_lock,
+            has_cover_ref=bool(refs),
+            single_cover_ref=True,
+        )
+        full_prompt = (
+            f"{base_prompt} FRESH RE-DRAW ATTEMPT #{used + 1}: render a new improved composition, "
+            f"natural balanced arms and hands, and strict match to the chapter scene."
+        )
+
+        img_bytes, provider = self._generate_verified_page_image(
+            book_id=book_id,
+            page_idx=page_index,
+            full_prompt=full_prompt,
+            scene_prompt=scene_prompt,
+            refs=refs,
+            idempotency_prefix=f"rpg-{book_id}-{page_index}-{used + 1}",
+            prefer_backup=True,
+        )
+
+        out_img = bdir / f"page_{page_index:02d}.png"
+        out_img.write_bytes(img_bytes)
+
+        updated_pages: list[dict] = []
+        for idx_p, item in enumerate(pages_list, start=1):
+            entry = dict(item) if isinstance(item, dict) else {"index": idx_p}
+            if int(entry.get("index") or idx_p) == page_index:
+                entry["image_path"] = str(out_img)
+                entry["provider"] = f"{provider}#reroll{used + 1}"
+            updated_pages.append(entry)
+
+        # Удаляем старый кэш PDF, чтобы следующее скачивание сразу пересобрало книгу с новой картинкой
+        old_pdfs = _load_json(book.get("pdf_paths_json") or "{}", {})
+        if isinstance(old_pdfs, dict):
+            for p_str in old_pdfs.values():
+                if p_str:
+                    _remove_file_quiet(str(p_str))
+
+        new_used = used + 1
+        with get_connection() as conn:
+            conn.execute(
+                """
+                UPDATE story_books
+                SET pages_json = ?, pdf_paths_json = '{}', page_rerolls_used = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (json.dumps(updated_pages, ensure_ascii=False), new_used, utc_now(), book_id),
+            )
+        updated_book = self.get_book(book_id)  # type: ignore[assignment]
+        return updated_book, out_img, max(0, MAX_PAGE_REROLLS_PER_BOOK - new_used)
 
     def ensure_pdf_for_format(self, *, book_id: str, format_id: str) -> tuple[Path, str]:
         """Собирает (или берёт из кэша) PDF выбранного формата и возвращает `(path, download_filename)`."""

@@ -634,7 +634,7 @@ def test_v232_illustrator_pdf_retry_styles_and_admin_test(
         cast_lock=directed.cast_lock,
         has_cover_ref=True,
     )
-    assert "COMPLETELY IGNORE AND REPLACE the background" in page_prompt
+    assert "COMPLETELY IGNORE AND REPLACE the cover background" in page_prompt
     assert "Busya" in page_prompt
 
     # 3. MaxApi.send_file retry при 400 attachment.not.ready -> 200 OK
@@ -1005,5 +1005,73 @@ def test_extra_story_admin_ids_show_free_test_button(tmp_path: Path, monkeypatch
         assert any("Книга А4" in t for t in ready_btns)
         assert "🏠 Меню" in ready_btns and "💬 Поддержка" in ready_btns
         assert not any("Песня" in t or "Создать ещё" in t for t in ready_btns)
+    finally:
+        _cleanup_story_uid(uid)
+
+
+def test_v241_bot_page_reroll_flow_and_limit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """v2.11.241: после PDF пользователь может до 2 раз заменить иллюстрацию главы через MAX-бота."""
+    init_db()
+    limiter.reset()
+    monkeypatch.setattr(ss_mod, "STORY_STORAGE_DIR", tmp_path / "storybooks")
+    uid = _uid()
+    api = FakeStoryMaxApi()
+    svc = StoryService(writer=FakeWriter(), image_engine=FakeStoryImages())
+    bot = StoryMaxBot(api=api, story=svc)
+
+    try:
+        contact = svc.get_or_create_contact(max_user_id=uid, name="Мама Ани")
+        svc.grant_consent(contact["id"])
+        svc.update_contact(
+            contact["id"],
+            draft_patch={
+                "hero_name": "Лена",
+                "gender": "girl",
+                "age_id": "4_6",
+                "style_id": "watercolor",
+                "theme_id": "new_year",
+                "plot_id": "ny_toys",
+            },
+        )
+        book = svc.create_free_cover(contact=svc.get_contact_by_id(contact["id"]), photo_bytes=_png_bytes())
+        book_id = book["id"]
+        with get_connection() as conn:
+            conn.execute("UPDATE story_books SET status = 'queued' WHERE id = ?", (book_id,))
+        svc.generate_all_pages(svc.get_book(book_id))
+
+        # 1. При скачивании PDF предлагается кнопка замены иллюстраций (осталось 2)
+        bot.handle_update(_cb_upd(uid, f"pdf:a4_portrait:{book_id}"))
+        dl_btns = [b["text"] for row in api.sent[-1]["buttons"] for b in row]
+        assert any("Заменить иллюстрацию (осталось 2)" in t for t in dl_btns)
+
+        # 2. Меню выбора главы (Гл. 1 .. Гл. 10)
+        bot.handle_update(_cb_upd(uid, f"reroll_menu:{book_id}"))
+        menu_msg = api.sent[-1]
+        assert "до 2" in menu_msg["text"]
+        menu_payloads = [b.get("payload") for row in menu_msg["buttons"] for b in row if b.get("payload")]
+        assert f"reroll_pg:{book_id}:4" in menu_payloads
+        assert f"reroll_pg:{book_id}:10" in menu_payloads
+
+        # 3. Замена главы 4 (остаётся 1) -> бот присылает картинку + кнопку скачать обновлённый PDF
+        bot.handle_update(_cb_upd(uid, f"reroll_pg:{book_id}:4"))
+        reroll1_msg = api.sent[-1]
+        assert reroll1_msg["image_payload"] is not None
+        assert "главы 4" in reroll1_msg["text"]
+        assert "1 из 2" in reroll1_msg["text"]
+        r1_btns = [b["text"] for row in reroll1_msg["buttons"] for b in row]
+        assert "📐 Скачать обновлённый PDF" in r1_btns
+        assert any("Заменить ещё одну главу (осталось 1)" in t for t in r1_btns)
+
+        # 4. Замена главы 9 (остаётся 0) -> пересборка PDF уже не показывает кнопку замены
+        bot.handle_update(_cb_upd(uid, f"reroll_pg:{book_id}:9"))
+        assert "Использованы все 2 бесплатные замены" in api.sent[-1]["text"]
+
+        bot.handle_update(_cb_upd(uid, f"pdf:a4_portrait:{book_id}"))
+        dl_after = [b["text"] for row in api.sent[-1]["buttons"] for b in row]
+        assert not any("Заменить иллюстрацию" in t for t in dl_after)
+
+        # 5. Повторный клик после лимита 2 спокойно сообщает об исчерпании
+        bot.handle_update(_cb_upd(uid, f"reroll_pg:{book_id}:2"))
+        assert "использованы все 2" in api.sent[-1]["text"]
     finally:
         _cleanup_story_uid(uid)

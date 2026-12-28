@@ -184,6 +184,7 @@ def build_page_illustration_prompt(
     page_num: int,
     cast_lock: str = "",
     has_cover_ref: bool = True,
+    single_cover_ref: bool = False,
 ) -> str:
     """Единый промпт для каждой из 10 страниц: персонажи с обложки, но полностью новая сцена и ракурс."""
     style = get_style(style_id)
@@ -191,13 +192,19 @@ def build_page_illustration_prompt(
     visual_anchor = (
         f"Recurring characters cast to preserve: {cast_desc}. " if cast_desc else ""
     )
-    if has_cover_ref:
+    if has_cover_ref and single_cover_ref:
+        ref_rules = (
+            "REFERENCE ROLES (STRICT): Reference image 1 is ONLY for keeping the child hero's recognizable face, hair, "
+            f"and outfit design (age group: {age_label}) plus any companions explicitly named below. "
+            "CRITICAL SCENE & CAST RULE: COMPLETELY IGNORE AND REPLACE the cover background, room, props, and ANY extra secondary cover creature "
+            "(for example birds, fish, or pets from Reference image 1) that is NOT explicitly named in NEW LOCATION & ACTION below! "
+        )
+    elif has_cover_ref:
         ref_rules = (
             "REFERENCE ROLES (STRICT): Reference image 1 is ONLY for the child hero's recognizable face, eyes, and hair shape "
-            f"(age group: {age_label}). Reference image 2 is ONLY for consistent character outfit design and recurring "
-            "companion pets/toys (keep their exact colors, species/type, and count when present in this scene). "
-            "CRITICAL SCENE RULE: COMPLETELY IGNORE AND REPLACE the background, room, bedroom, bed, window, walls, shelf, "
-            "and props from Reference image 2! DO NOT place characters back into the cover setting. "
+            f"(age group: {age_label}). Reference image 2 is ONLY for consistent outfit design and companions that ACTUALLY belong in THIS scene. "
+            "CRITICAL SCENE & CAST RULE: COMPLETELY IGNORE AND REPLACE the cover background, room, props, and ANY extra secondary cover creature "
+            "(for example birds, fish, or pets from Reference image 2) that is NOT explicitly named in NEW LOCATION & ACTION below! "
         )
     else:
         ref_rules = (
@@ -216,6 +223,22 @@ def build_page_illustration_prompt(
         f"Art medium fidelity: keep character and background united in the {style.label} medium ({style.short_hint}), never a raw photo cutout. "
         f"CRITICAL RULE: NO text, NO letters, NO captions, NO speech bubbles, NO watermarks in the image."
     )
+
+
+def _trim_sentence(text: str, max_len: int = 240) -> str:
+    """Мягко ограничивает строку без обрыва последнего слова посередине."""
+    clean = " ".join((text or "").split()).strip()
+    if len(clean) <= max_len:
+        return clean
+    chunk = clean[:max_len].rstrip()
+    for sep in (".", "!", "?", "…"):
+        pos = chunk.rfind(sep)
+        if pos >= max_len // 2:
+            return chunk[: pos + 1].strip()
+    sp = chunk.rfind(" ")
+    if sp >= max_len // 2:
+        chunk = chunk[:sp].rstrip(" ,;:-—")
+    return f"{chunk}." if chunk and chunk[-1] not in ".!?…" else chunk
 
 
 def _complete_with_pro(
@@ -373,9 +396,9 @@ class StoryWriter:
             "Верни компактный JSON:\n"
             "{\n"
             '  "title": "Красивое книжное название на русском (2-5 слов, с именем героя)",\n'
-            '  "moral": "1 тёплая глубокая фраза-мораль на русском",\n'
-            '  "hero_visual": "Brief English visual anchor: hero gender/outfit + exact pets/companions (20-35 words)",\n'
-            '  "cover_scene_prompt": "Brief English book cover artwork scene matching plot and companions (20-35 words, NO text)"\n'
+            '  "moral": "1 тёплая законченная фраза-мораль на русском (до 180 символов целиком!)",\n'
+            '  "hero_visual": "Brief English visual anchor: hero gender/outfit + ONLY exact pets/companions from user facts (20-35 words)",\n'
+            '  "cover_scene_prompt": "Brief English book cover scene matching plot and ONLY user pets/toys (never add unrequested extra animals unless essential to plot title) (20-35 words, NO text)"\n'
             "}"
         )
         fallback_title = (seed_title or "").strip() or _join_hero_title(clean_name, plot.title)
@@ -392,7 +415,7 @@ class StoryWriter:
                 title = (seed_title or str(parsed.get("title") or "")).strip() or fallback_title
                 if title.startswith(f"{clean_name} и ") and title[len(f"{clean_name} и "):].lstrip().lower().startswith(("как ", "где ", "когда ", "почему ", "кто ", "что ")):
                     title = _join_hero_title(clean_name, title[len(f"{clean_name} и "):])
-                moral = str(parsed.get("moral") or "").strip() or plot.moral
+                moral = _trim_sentence(str(parsed.get("moral") or "") or plot.moral, 240)
                 hero_visual = str(parsed.get("hero_visual") or "").strip() or "cozy fairytale adventurer outfit, joyful smile"
                 cover_scene = str(parsed.get("cover_scene_prompt") or "").strip() or f"{plot.summary} in {theme.world_hint}"
                 raw_pages = parsed.get("pages")
@@ -400,7 +423,7 @@ class StoryWriter:
                     return _normalize_plan(parsed, clean_name, theme.label, plot, seed_title, gender=gender)
                 return StoryPlan(
                     title=title[:80],
-                    moral=moral[:180],
+                    moral=moral,
                     hero_visual=hero_visual[:240],
                     cover_scene_prompt=cover_scene[:300],
                     pages=[],
@@ -409,7 +432,7 @@ class StoryWriter:
             log.info("story_writer cover outline fallback used: %s", exc)
         return StoryPlan(
             title=fallback_title[:80],
-            moral=plot.moral[:180],
+            moral=_trim_sentence(plot.moral, 240),
             hero_visual="cozy colorful fairytale adventurer outfit, bright friendly expression",
             cover_scene_prompt=f"{plot.summary} in {theme.world_hint}",
             pages=[],
@@ -427,6 +450,8 @@ class StoryWriter:
         facts: str = "",
         custom_idea: str = "",
         seed_title: str = "",
+        cover_scene_prompt: str = "",
+        hero_visual: str = "",
     ) -> StoryPlan:
         clean_name = (hero_name or "").strip()[:40] or "Малыш"
         clean_facts = _clean_facts_phrase((facts or "").strip()[:400])
@@ -451,6 +476,8 @@ class StoryWriter:
             "и всегда соблюдай точный грамматический род героя и правильные русские падежи. "
             "Отвечай СТРОГО одним валидным JSON-объектом без markdown-обёртки и пояснений."
         )
+        cover_anchor = (cover_scene_prompt or "").strip()
+        visual_hint = (hero_visual or "").strip()
         user_msg = (
             f"Имя главного героя: {clean_name}\n"
             f"Пол героя: {gender_label}\n"
@@ -459,17 +486,20 @@ class StoryWriter:
             f"ОБЪЁМ КАЖДОЙ СТРАНИЦЫ: {age.words_per_page} (минимум {age.min_words} слов на каждой из 10 страниц! Не пиши короткие отписки по 2 строки.)\n"
             f"Мир и тема: {theme.label} ({theme.world_hint})\n"
             f"Сюжетная завязка: {plot.title} — {plot.summary}\n"
+            f"Утверждённая сцена обложки (читатель купил книгу с этой обложкой — сюжет обязан состыковаться с ней!): {cover_anchor or plot.summary}\n"
+            f"Внешность и спутники с обложки: {visual_hint or 'согласуй с деталями семьи'}\n"
             f"Смысловой ориентир (вывод): {plot.moral}\n"
             f"Стиль иллюстраций: {style.label}\n"
-            f"Личные детали/питомцы/увлечения героя от семьи (вплети органично и грамотно в правильном падеже в 1-й, 3-й и 7–8-й главах): "
+            f"Личные детали/питомцы/игрушки героя от семьи (вплети органично и грамотно в правильном падеже в 1-й, 3-й и 7–8-й главах): "
             f"{clean_facts or 'не указаны — придумай тёплую бытовую деталь (вязаный шарф, фонарик, карманный талисман)'}\n"
             f"Особая идея: {clean_custom or 'нет'}\n"
-            f"Название книги: {seed_title or 'придумай поэтичное сказочное название (2–5 слов) с именем героя, без нелепой склейки вроде «Имя и Как...»'}\n\n"
+            f"Название книги (УТВЕРЖДЕНО НА ОБЛОЖКЕ, НЕ МЕНЯТЬ): {seed_title or 'придумай поэтичное сказочное название (2–5 слов) с именем героя'}\n\n"
             f"ОБЯЗАТЕЛЬНАЯ ДРАМАТУРГИЯ ПО 10 РАЗВОРОТАМ:\n{beats_text}\n\n"
-            "ХУДОЖЕСТВЕННЫЕ ПРАВИЛА:\n"
-            "• Укажи колоритного спутника или тех питомцев/игрушки, которых назвала семья, и веди их через 3–9 главы без путаницы в количестве и именах.\n"
+            "ХУДОЖЕСТВЕННЫЕ И ЛОГИЧЕСКИЕ ПРАВИЛА:\n"
+            "• КРИТИЧНО ПРО ПИТОМЦЕВ: ВСЕ питомцы/игрушки, которых указала семья (и кто уже есть на обложке!), идут в путешествие ВМЕСТЕ с героем через главы 1–10! НИКОГДА не оставляй одного из питомцев «дома на подушке»!\n"
+            "• КРИТИЧНО ПРО ОБЛОЖКУ: если на обложке уже есть сюжетный персонаж (например, Золотая рыбка или сова), он обязан реально участвовать в истории, а не исчезать!\n"
             "• Вставь живые короткие реплики героев — сказку будут читать вслух перед сном.\n"
-            "• Текст страницы и illustration_prompt дополняют друг друга (разные действия и ракурсы).\n\n"
+            "• Текст страницы и illustration_prompt точно совпадают по событиям (если в тексте предмет унесло ветром — в кадре он улетает, а не лежит спокойно в руках).\n\n"
             "Сформируй JSON:\n"
             "{\n"
             '  "title": "Красивое книжное название (2-5 слов, с именем героя)",\n'
@@ -570,7 +600,7 @@ class StoryWriter:
                             "illustration_prompt": orig.get("illustration_prompt", ""),
                         }
                     )
-                moral = str(parsed.get("moral") or plan.moral).strip()[:180]
+                moral = _trim_sentence(str(parsed.get("moral") or plan.moral), 240)
                 return StoryPlan(
                     title=plan.title,
                     moral=moral or plan.moral,
@@ -606,8 +636,9 @@ class StoryWriter:
             f"2) ОБЪЁМ И РИТМ: каждая глава должна быть живой, цельной и содержать {age.words_per_page} (не менее {age.min_words} слов). "
             "Если какая-то глава короче, куцая или состоит из общих фраз («сделал шаг, понял секрет») — допиши полноценную сказочную сцену!\n"
             "3) СВЯЗНОСТЬ И СЮЖЕТ: завязка (1–2) -> спутники/детали семьи (1–3) -> препятствие и тупик (5–6) -> "
-            "добрый выбор героя (7) -> кульминация (8) -> тёплое завершение и смысл (9–10). Спутники не должны появляться из ниоткуда и пропадать без причины.\n"
-            "4) НАЗВАНИЕ И МОРАЛЬ: заголовок звучит по-русски гладко (без «Имя и Как...»), мораль тёплая и не назидательная.\n"
+            "добрый выбор героя (7) -> кульминация (8) -> тёплое завершение и смысл (9–10). Все питомцы семьи должны участвовать в истории, а не пропадать и не сидеть дома. "
+            "Если в тексте говорится, что герой потерял предмет или кого-то нет рядом — сюжет должен быть логичным.\n"
+            "4) НАЗВАНИЕ И МОРАЛЬ: если название книги уже утверждено — СОХРАНИ его без изменений! Мораль — 1 цельная законченная фраза (до 180 символов), без обрыва слов.\n"
             "Отвечай СТРОГО одним валидным JSON-объектом."
         )
         payload = {
@@ -676,12 +707,11 @@ class StoryWriter:
                                 }
                     changed = True
                 if changed:
-                    title = str(parsed.get("title") or plan.title).strip()[:80]
-                    if title.startswith(f"{hero_name} и ") and title[len(f"{hero_name} и "):].lstrip().lower().startswith(("как ", "где ", "когда ", "почему ", "кто ", "что ")):
-                        title = _join_hero_title(hero_name, title[len(f"{hero_name} и "):])
-                    moral = str(parsed.get("moral") or plan.moral).strip()[:180]
+                    # Сохраняем утверждённое на обложке название, чтобы стр. 1 и стр. 12 не расходились
+                    kept_title = (plan.title or "").strip() or str(parsed.get("title") or "").strip()
+                    moral = _trim_sentence(str(parsed.get("moral") or plan.moral), 240)
                     return StoryPlan(
-                        title=title or plan.title,
+                        title=kept_title[:80] or plan.title,
                         moral=moral or plan.moral,
                         hero_visual=plan.hero_visual,
                         cover_scene_prompt=plan.cover_scene_prompt,
@@ -714,14 +744,15 @@ class StoryWriter:
         system = (
             "You are the Lead Children's Book Art Director & Storyboard Artist. "
             "You receive a 10-page illustrated story in Russian plus the cover description and user details. "
-            "Your critical goal is visual variety and character continuity:\n"
+            "Your critical goal is STRICT plot accuracy, visual variety, and character continuity:\n"
             f"1) Create a crisp English `cast_lock`: the young {g_word} hero's consistent outfit colors + EXACT list/count/appearance "
-            "of any recurring companions/pets/toys mentioned in `hero_visual` or `facts` (never add extra pets, never include furniture/rooms).\n"
-            "2) Write 10 DISTINCT English visual `illustration_prompt` descriptions matching each page's Russian plot.\n"
-            "   • EVERY page MUST feature a DIFFERENT camera angle/shot (wide panorama, over-the-shoulder trail view, "
-            "medium playful crouching action, low-angle wonder gaze, doorway perspective, etc.) and candid interaction—NEVER 10 identical centered front-facing room portraits!\n"
-            "   • Move characters out of the cover's room/backdrop across magical settings fitting `theme` and the chapter text "
-            "(paths, meadows, bridges, starry hills, caves, workshops, celebrations, peaceful return).\n"
+            "of ONLY the recurring companions/pets mentioned in `facts` or `hero_visual` (zero rooms/furniture).\n"
+            "2) Write 10 DISTINCT English `illustration_prompt` descriptions faithfully depicting EACH chapter's EXACT Russian text.\n"
+            "   • STRICT CAST PER PAGE (CRITICAL!): Reference image 2 (cover) may contain pets, birds, or a fish that do NOT belong in every scene. "
+            "Start EVERY page prompt with: `ONLY [exact list of characters actually in that chapter's Russian text]. DO NOT include [any cover animal/companion absent from this chapter, e.g. NO cat if cat stays home, NO flying goldfish in dry forest scenes, NO unmentioned animals].` "
+            "And if the Russian chapter introduces a friend (like a bunny or little mouse), EXPLICITLY describe their exact look and action in `illustration_prompt`!\n"
+            "   • EXACT PLOT PROPS & PHYSICS: Depict the exact story event (if the wind blew a map away, show the map swirling away in the wind, NOT held safely; never show fish floating in mid-air without water).\n"
+            "   • EVERY page MUST feature a DIFFERENT camera angle/shot and candid interaction — NEVER 10 identical centered front portraits; move out of the cover's room/backdrop across magical settings.\n"
             "3) STRICT ANATOMY & PROP LIMIT (CRITICAL): NEVER design poses combining two held props AND reaching/touching at once "
             "(for example NEVER hold a phone + sketchbook + touch a mirror — that triggers 3-arm AI errors!). "
             "A character may hold AT MOST ONE item per scene; if touching/hugging something, keep the other hand empty at their side. "
@@ -888,14 +919,15 @@ class StoryWriter:
 
         data_url = f"data:image/jpeg;base64,{jpeg_b64}"
         system = (
-            "You are a strict Visual Anatomy & Quality Inspector for a children's printed fairytale book. "
-            "Carefully inspect arms, hands, proportions, heads, and bodies. Report a defect for unmistakable glaring glitches:\n"
-            "1) Extra limbs: a child/person has 3 or more arms, 3 hands, extra legs, or a floating/fused extra limb.\n"
+            "You are a strict Visual Quality, Anatomy & Story Consistency Inspector for a children's printed fairytale book. "
+            "Inspect the image against the expected scene brief and report ANY unmistakable glaring defect:\n"
+            "1) Extra limbs: a person has 3+ arms, 3 hands, extra legs, or a floating/fused extra limb.\n"
             "2) Disproportionate limbs: unnaturally tiny/stunted T-Rex arms, giant oversized deformed hands, mismatched arm lengths, or mangled fused limbs.\n"
-            "3) Unintended clone: the main child appears twice side-by-side in the same foreground (ignore natural mirror/water reflections if clean).\n"
-            "4) Broken anatomy: 2 heads on one body, melted unrecognizable face, or 5+ legs on an animal.\n"
-            "Do NOT fail normal artistic medium textures (clay, felt, paper-cut, watercolor). Only flag clear visual defects.\n"
-            'Reply STRICTLY with one JSON object: {"ok": true} OR {"ok": false, "defect": "short English anatomy fix instruction"}'
+            "3) Unintended clone: the main child appears twice side-by-side in the same foreground (ignore natural mirror/water reflections).\n"
+            "4) Broken anatomy or impossible physics: 2 heads on one body, melted unrecognizable face, 5+ legs on an animal, or a fish floating in mid-air on dry land/forest.\n"
+            "5) Excluded character leak: the Scene brief explicitly says `DO NOT include ...` / `NO ...` (such as no cat or no goldfish), yet that exact creature clearly appears in the foreground.\n"
+            "Do NOT fail normal artistic medium textures (clay, felt, paper-cut, watercolor). Only flag clear visual/scene defects.\n"
+            'Reply STRICTLY with one JSON object: {"ok": true} OR {"ok": false, "defect": "short English fix instruction"}'
         )
         user_msg = (
             f"Scene brief: {(expected_desc or 'children storybook illustration')[:260]}\n"
@@ -990,7 +1022,7 @@ def _normalize_plan(
         )
     return StoryPlan(
         title=title[:80],
-        moral=moral[:180],
+        moral=_trim_sentence(moral, 240),
         hero_visual=hero_visual[:240],
         cover_scene_prompt=cover_scene[:300],
         pages=clean_pages,
