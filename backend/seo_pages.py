@@ -461,7 +461,32 @@ SEO_PAGES: dict[str, dict[str, Any]] = {
         "secondary_goal": "kids_lullaby_preset",
         "kind": "story",
         "hero_image": "/assets/story-welcome.jpg",
-        "hero_image_alt": "Пример персональной книги-сказки по фото ребёнка",
+        "hero_image_alt": "Пример обложки детской книги-сказки по фото ребёнка: Ариша и Волшебный Фонарик",
+        "hero_badge": "✨ 1-я обложка по фото — бесплатно до оплаты",
+        "hero_caption": "Пример обложки · Ариша и Волшебный Фонарик",
+        "trust_pills": (
+            "📖 12 страниц · 10 сцен с героем",
+            "🎨 8 стилей · 56 сюжетов",
+            "🖨 3 формата PDF (A4, альбом, 21×21)",
+            "🔒 Фото удаляется по 152-ФЗ",
+        ),
+        "steps": (
+            (
+                "Шаг 1",
+                "Загрузите 1 крупное фото",
+                "Укажите имя, возрастную группу (можно даже для бабушки или дедушки), выберите стиль и один из 56 миров или свою идею.",
+            ),
+            (
+                "Шаг 2",
+                "Посмотрите обложку бесплатно",
+                "ИИ бережно перенесёт черты лица на первую обложку. Вы сразу увидите, как получился герой, и только потом решите покупать.",
+            ),
+            (
+                "Шаг 3",
+                "Скачайте PDF в 3 форматах",
+                "Через 5–15 минут книга готова: 12 страниц с доброй моралью, до 2 бесплатных замен иллюстраций и QR-код на песню по сюжету.",
+            ),
+        ),
         "ideas": [
             {
                 "label": "Малышам 2–4 года · Добрые зверята",
@@ -605,6 +630,33 @@ def render_seo_page(
     sec_goal = f' data-sf-goal="{_esc(meta["secondary_goal"])}"' if meta.get("secondary_goal") else ""
     hero_img = str(meta.get("hero_image") or "").strip()
     og_image = f"{base}{hero_img}" if hero_img.startswith("/") else f"{base}/SongForgeLogo.png"
+    hero_badge = str(meta.get("hero_badge") or "").strip()
+    hero_caption = str(meta.get("hero_caption") or "").strip()
+    trust_pills_html = ""
+    if meta.get("trust_pills"):
+        trust_pills_html = (
+            '<div class="trust-row">'
+            + "".join(f'<span class="trust-pill">{_esc(item)}</span>' for item in meta["trust_pills"])
+            + "</div>"
+        )
+    steps_section = ""
+    if meta.get("steps"):
+        steps_cards = "\n".join(
+            f"""
+            <article class="idea-card">
+              <div class="idea-tag">{_esc(tag)}</div>
+              <div class="step-title">{_esc(stitle)}</div>
+              <p class="idea-text">{_esc(sdesc)}</p>
+            </article>
+            """
+            for tag, stitle, sdesc in meta["steps"]
+        )
+        steps_section = f"""
+        <section class="sec">
+          <h2>Как создаётся персональная книга</h2>
+          <div class="grid-3">{steps_cards}</div>
+        </section>
+        """
 
     faq_schema = [
         {
@@ -736,6 +788,7 @@ def render_seo_page(
   <link rel="stylesheet" href="/assets/vendor/fonts/fonts.css">
   <style>
     *, *::before, *::after {{ box-sizing: border-box; }}
+    img {{ max-width: 100%; height: auto; display: block; }}
     body {{
       margin: 0; min-height: 100vh; font-family: Inter, system-ui, sans-serif;
       background: #09090b; color: #f4f4f5;
@@ -746,22 +799,36 @@ def render_seo_page(
     .head-in {{ max-width: 60rem; margin: 0 auto; padding: 1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }}
     .brand {{ font-weight: 800; color: #facc15; font-size: 1.05rem; }}
     .nav-btn {{ padding: .5rem 1rem; border-radius: .75rem; background: #eab308; color: #09090b; font-weight: 700; font-size: .85rem; }}
-    .main {{ max-width: 60rem; margin: 0 auto; padding: 2.25rem 1rem 4rem; }}
-    .crumbs {{ font-size: .8rem; color: #71717a; margin-bottom: 1rem; }}
+    .main {{ max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem 5.5rem; }}
+    .crumbs {{ font-size: .8rem; color: #71717a; margin-bottom: .9rem; }}
     .crumbs a:hover {{ color: #facc15; }}
-    .hero {{ background: rgba(24,24,27,.75); border: 1px solid rgba(255,255,255,.08); border-radius: 1.5rem; padding: 2rem; margin-bottom: 2rem; }}
-    .hero-split {{ display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 1.5rem; align-items: center; }}
-    .hero-preview {{ width: 100%; aspect-ratio: 1 / 1; border-radius: 1.15rem; object-fit: cover; border: 1px solid rgba(250,204,21,.25); box-shadow: 0 18px 40px rgba(0,0,0,.45); display: block; }}
-    @media (max-width: 720px) {{
-      .hero {{ padding: 1.35rem; }}
-      .hero-split {{ grid-template-columns: 1fr; }}
-      .hero-preview {{ max-width: 240px; margin: 0 auto; }}
+    .hero {{ background: linear-gradient(145deg, rgba(39,30,14,.55), rgba(24,24,27,.86) 55%); border: 1px solid rgba(250,204,21,.2); border-radius: 1.5rem; padding: 1.85rem; margin-bottom: 2rem; }}
+    .hero-split {{ display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 1.65rem; align-items: center; }}
+    .hero-kicker {{ display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .8rem; border-radius: 999px; background: rgba(250,204,21,.12); border: 1px solid rgba(250,204,21,.32); color: #fde047; font-size: .78rem; font-weight: 700; margin-bottom: .85rem; }}
+    .hero-card {{ margin: 0; background: rgba(9,9,11,.62); border: 1px solid rgba(250,204,21,.26); border-radius: 1.25rem; padding: .65rem; box-shadow: 0 20px 48px rgba(0,0,0,.5); }}
+    .hero-preview {{ width: 100%; height: auto; aspect-ratio: 1 / 1; border-radius: .9rem; object-fit: cover; display: block; }}
+    .hero-cap {{ font-size: .74rem; color: #d4d4d8; text-align: center; margin-top: .5rem; line-height: 1.35; }}
+    .trust-row {{ display: flex; flex-wrap: wrap; gap: .45rem; margin-top: 1rem; }}
+    .trust-pill {{ font-size: .76rem; color: #d4d4d8; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); padding: .34rem .68rem; border-radius: 999px; }}
+    .step-title {{ font-size: 1rem; font-weight: 700; color: #fafafa; }}
+    h1 {{ font-size: clamp(1.35rem, 3vw, 2.2rem); line-height: 1.15; margin: 0 0 .85rem; color: #fafafa; }}
+    .lead {{ font-size: .98rem; line-height: 1.6; color: #d4d4d8; margin: 0 0 1.25rem; max-width: 44rem; }}
+    .cta-row {{ display: flex; flex-wrap: wrap; gap: .6rem; }}
+    .btn-primary {{ display: inline-flex; align-items: center; justify-content: center; text-align: center; padding: .82rem 1.15rem; border-radius: .9rem; background: linear-gradient(135deg,#eab308,#f59e0b); color: #09090b; font-weight: 800; font-size: .88rem; }}
+    .btn-ghost {{ display: inline-flex; align-items: center; justify-content: center; text-align: center; padding: .82rem 1.05rem; border-radius: .9rem; border: 1px solid rgba(255,255,255,.16); color: #f4f4f5; font-weight: 600; font-size: .86rem; }}
+    @media (max-width: 760px) {{
+      .main {{ padding: .95rem .85rem 5.5rem; }}
+      .crumbs {{ font-size: .72rem; margin-bottom: .6rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+      .hero {{ padding: 1rem; margin-bottom: 1.5rem; }}
+      .hero-split {{ grid-template-columns: 1fr; gap: .8rem; }}
+      .hero-card {{ order: -1; max-width: 176px; width: 100%; margin: 0 auto; padding: .42rem; }}
+      .hero-cap {{ font-size: .65rem; margin-top: .35rem; }}
+      .hero-kicker {{ font-size: .72rem; padding: .26rem .65rem; margin-bottom: .5rem; }}
+      h1 {{ font-size: 1.32rem; margin-bottom: .5rem; }}
+      .lead {{ font-size: .88rem; line-height: 1.45; margin-bottom: .85rem; }}
+      .cta-row {{ flex-direction: column; gap: .5rem; }}
+      .btn-primary, .btn-ghost {{ width: 100%; padding: .78rem 1rem; }}
     }}
-    h1 {{ font-size: clamp(1.6rem, 3.2vw, 2.35rem); line-height: 1.15; margin: 0 0 .9rem; color: #fafafa; }}
-    .lead {{ font-size: 1.02rem; line-height: 1.65; color: #d4d4d8; margin: 0 0 1.5rem; max-width: 44rem; }}
-    .cta-row {{ display: flex; flex-wrap: wrap; gap: .75rem; }}
-    .btn-primary {{ padding: .9rem 1.5rem; border-radius: .9rem; background: linear-gradient(135deg,#eab308,#f59e0b); color: #09090b; font-weight: 800; font-size: .95rem; }}
-    .btn-ghost {{ padding: .9rem 1.3rem; border-radius: .9rem; border: 1px solid rgba(255,255,255,.16); color: #f4f4f5; font-weight: 600; font-size: .92rem; }}
     .sec {{ margin-bottom: 2.25rem; }}
     .sec h2 {{ font-size: 1.3rem; margin: 0 0 1rem; color: #facc15; }}
     .grid-3 {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }}
@@ -785,9 +852,10 @@ def render_seo_page(
     .pill-link.active, .pill-link:hover {{ border-color: #eab308; color: #facc15; }}
     .foot {{ border-top: 1px solid rgba(255,255,255,.08); padding-top: 1.5rem; margin-top: 2rem; font-size: .78rem; color: #71717a; display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; }}
     .foot a:hover {{ color: #facc15; }}
-    .cookie-wrap {{ position: fixed; inset-x: 0; left: 0; right: 0; bottom: 0; z-index: 60; padding: .75rem; pointer-events: none; }}
+    .cookie-wrap {{ position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; padding: .75rem; pointer-events: none; }}
     .cookie-wrap.hidden {{ display: none; }}
-    .cookie-card {{ pointer-events: auto; max-width: 34rem; margin: 0 auto; background: rgba(24,24,27,.97); border: 1px solid rgba(255,255,255,.14); border-radius: 1rem; padding: .85rem 1rem; box-shadow: 0 18px 45px rgba(0,0,0,.6); font-size: .78rem; color: #a1a1aa; display: flex; flex-direction: column; gap: .6rem; }}
+    .cookie-card {{ pointer-events: auto; max-width: 26rem; margin-left: auto; background: rgba(24,24,27,.97); border: 1px solid rgba(255,255,255,.14); border-radius: 1rem; padding: .8rem .95rem; box-shadow: 0 18px 45px rgba(0,0,0,.6); font-size: .76rem; color: #a1a1aa; display: flex; flex-direction: column; gap: .55rem; }}
+    @media (max-width: 760px) {{ .cookie-card {{ max-width: 100%; }} }}
     .cookie-btns {{ display: flex; flex-wrap: wrap; gap: .5rem; }}
     .cookie-btn {{ flex: 1 1 110px; padding: .48rem .75rem; border-radius: .65rem; border: 1px solid rgba(255,255,255,.18); background: transparent; color: #e4e4e7; font-size: .76rem; font-weight: 600; cursor: pointer; }}
     .cookie-btn.primary {{ border-color: #facc15; background: #facc15; color: #09090b; font-weight: 800; }}
@@ -806,15 +874,19 @@ def render_seo_page(
     </nav>
     <section class="hero{' hero-split' if hero_img else ''}">
       <div>
+        {f'<div class="hero-kicker">{_esc(hero_badge)}</div>' if hero_badge else ''}
         <h1>{_esc(meta['h1'])}</h1>
         <p class="lead">{_esc(meta['lead'])}</p>
         <div class="cta-row">
           <a class="btn-primary" href="{_esc(meta['cta_href'])}"{cta_ext}{cta_goal}>{_esc(meta['cta_label'])}</a>
           <a class="btn-ghost" href="{_esc(meta['secondary_href'])}"{sec_goal}>{_esc(meta['secondary_label'])}</a>
         </div>
+        {trust_pills_html}
       </div>
-      {f'<img class="hero-preview" src="{_esc(hero_img)}" alt="{_esc(meta.get("hero_image_alt") or meta["h1"])}" width="1024" height="1024">' if hero_img else ''}
+      {f'<figure class="hero-card"><img class="hero-preview" src="{_esc(hero_img)}" alt="{_esc(meta.get("hero_image_alt") or meta["h1"])}" width="1024" height="1024">{f"<figcaption class=\\\"hero-cap\\\">{_esc(hero_caption)}</figcaption>" if hero_caption else ""}</figure>' if hero_img else ''}
     </section>
+
+    {steps_section}
 
     <section class="sec">
       <h2>{'Кому подойдёт книга-сказка' if is_story else 'Готовые идеи для старта за 1 клик'}</h2>
