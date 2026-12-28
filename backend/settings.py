@@ -103,10 +103,10 @@ MUSIC_MAX_WAIT_SEC = 360
 GUEST_GENERATION_LIMIT = 1
 SESSION_TTL_DAYS = 30
 SHOWCASE_HOURS = 24
-# Отрывок до выкупа. Раньше 1 МБ хватало примерно на 60 секунд при ~128 кбит/с.
-# 90 секунд при том же качестве — около 1,5 МБ. Плеер останавливается на PREVIEW_LIMIT_SEC.
-PREVIEW_LIMIT_SEC = 90
-PREVIEW_MAX_BYTES = 1_500_000
+# Отрывок до выкупа: 60 секунд (~1 МБ при ~128 кбит/с; 1,05 МБ с запасом под VBR).
+# Плеер останавливается на PREVIEW_LIMIT_SEC.
+PREVIEW_LIMIT_SEC = 60
+PREVIEW_MAX_BYTES = 1_050_000
 
 # Бета-защита (без Redis; in-memory + SQLite). Мягче для 5–20 тестеров.
 MAX_CONCURRENT_GENERATIONS = int(os.getenv("MAX_CONCURRENT_GENERATIONS", "6"))

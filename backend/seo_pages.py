@@ -48,7 +48,7 @@ SEO_PAGES: dict[str, dict[str, Any]] = {
         "faq": [
             (
                 "Сколько стоит создать песню на день рождения?",
-                "Первое демо для новичков после входа — бесплатно (можно послушать отрывок 1:30). Полный выкуп обоих вариантов песни стоит 1 ноту (149 ₽).",
+                "Первое демо для новичков после входа — бесплатно (можно послушать отрывок 60 секунд). Полный выкуп обоих вариантов песни стоит 1 ноту (149 ₽).",
             ),
             (
                 "Можно ли добавить имя именинника и личные факты в текст?",
@@ -409,7 +409,7 @@ SEO_PAGES: dict[str, dict[str, Any]] = {
         ),
         "lead": (
             "Цветы завянут, а личная песня и красивая открытка с именем останутся в телефоне навсегда. "
-            "Послушайте бесплатный отрывок 90 секунд перед покупкой."
+            "Послушайте бесплатный отрывок 60 секунд перед покупкой."
         ),
         "cta_label": "Создать песню на 8 марта",
         "cta_href": "/?idea=%D0%9D%D0%B5%D0%B6%D0%BD%D0%B0%D1%8F%20%D0%B2%D0%B5%D1%81%D0%B5%D0%BD%D0%BD%D1%8F%D1%8F%20%D0%BF%D0%B5%D1%81%D0%BD%D1%8F%20%D0%BD%D0%B0%208%20%D0%BC%D0%B0%D1%80%D1%82%D0%B0%20%D0%B4%D0%BB%D1%8F%20%D0%BC%D0%B0%D0%BC%D1%8B%20%D0%B8%20%D0%BB%D1%8E%D0%B1%D0%B8%D0%BC%D0%BE%D0%B9%20%D0%B6%D0%B5%D0%BD%D1%89%D0%B8%D0%BD%D1%8B%2C%20%D1%81%20%D1%82%D1%91%D0%BF%D0%BB%D1%8B%D0%BC%D0%B8%20%D1%81%D0%BB%D0%BE%D0%B2%D0%B0%D0%BC%D0%B8",
@@ -441,6 +441,60 @@ SEO_PAGES: dict[str, dict[str, Any]] = {
             ),
         ],
     },
+    "skazka-po-foto": {
+        "title": "Книга-сказка по фото ребёнка в главной роли — PDF для печати",
+        "h1": "Книга-сказка по фото ребёнка — малыш на 10 иллюстрациях",
+        "description": (
+            "Персональная иллюстрированная книга-сказка по 1 фото ребёнка: 12 страниц с добрым сюжетом "
+            "и моралью, 8 художественных стилей, 56 сюжетов и PDF в 3 форматах (A4, альбом, 21×21)."
+        ),
+        "lead": (
+            "Загрузите 1 крупное фото и выберите имя, возраст и стиль. Сначала нейросеть бесплатно нарисует "
+            "1-ю обложку — вы сразу увидите, как получился герой. Полная книга из 12 страниц в 3 форматах PDF — 399 ₽."
+        ),
+        "cta_label": "Создать обложку бесплатно в MAX",
+        "cta_href": "https://max.ru/id720401732483_1_bot",
+        "cta_goal": "story_bot_click",
+        "cta_external": True,
+        "secondary_label": "Колыбельная с именем на сайте",
+        "secondary_href": "/?lullaby=1",
+        "secondary_goal": "kids_lullaby_preset",
+        "kind": "story",
+        "hero_image": "/assets/story-welcome.jpg",
+        "hero_image_alt": "Пример персональной книги-сказки по фото ребёнка",
+        "ideas": [
+            {
+                "label": "Малышам 2–4 года · Добрые зверята",
+                "text": "Мягкий сказочный стиль 2D-мультфильма или пластилина, уютные приключения с любимой игрушкой и добрая мораль перед сном.",
+            },
+            {
+                "label": "Детям 5–8 лет · Приключения и космос",
+                "text": "Захватывающий сюжет, где ребёнок сам становится смелым капитаном, исследователем джунглей или волшебником в 1 из 56 миров.",
+            },
+            {
+                "label": "В подарок маме, папе или бабушке",
+                "text": "Книга для чтения на ночь и памятный подарок к празднику: PDF готов к домашней печати на A4 или заказа фотокниги 21×21 см.",
+            },
+        ],
+        "faq": [
+            (
+                "Можно ли проверить сходство по фото до оплаты?",
+                "Да. Первая персональная обложка по вашему фото создаётся бесплатно: вы смотрите на результат, и только потом решаете, выкупать ли полную книгу за 399 ₽.",
+            ),
+            (
+                "Что входит в готовую книгу и в каком формате она приходит?",
+                "12 страниц цельной сказки с 10 иллюстрациями героя и QR-кодом на песню по сюжету. На выбор доступны сразу 3 PDF-макета: A4 книжный, A4 альбомный и квадрат 21×21 см.",
+            ),
+            (
+                "Что происходит с фотографией ребёнка (152-ФЗ)?",
+                "Исходная фотография используется исключительно для генерации вашей книги и автоматически удаляется с сервера после создания PDF.",
+            ),
+            (
+                "А если одна из иллюстраций получится с огрехом?",
+                "В готовой книге предусмотрена бесплатная точечная перегенерация до 2 иллюстраций — перерисуете кадр и сразу скачаете обновлённый PDF.",
+            ),
+        ],
+    },
 }
 
 SEO_NAV_LINKS = (
@@ -451,6 +505,7 @@ SEO_NAV_LINKS = (
     ("pesnya-na-14-fevralya", "Песня на 14 февраля"),
     ("pesnya-na-23-fevralya", "Песня на 23 февраля"),
     ("pesnya-na-8-marta", "Песня на 8 марта"),
+    ("skazka-po-foto", "Сказка по фото"),
     ("art-po-foto", "Открытка по фото"),
     ("zhivaya-gif-pozdravlenie", "Живая открытка GIF"),
     ("novogodnee-pozdravlenie", "Новый год 2027"),
@@ -523,7 +578,12 @@ def _fetch_live_examples(kind: str, limit: int = 3) -> list[dict[str, str]]:
     return items
 
 
-def render_seo_page(slug: str, *, site_url: str = "https://sozdaipesnu.ru") -> str:
+def render_seo_page(
+    slug: str,
+    *,
+    site_url: str = "https://sozdaipesnu.ru",
+    yandex_metrika_id: str = "",
+) -> str:
     """Сформировать SSR HTML-страницу повода с Schema.org (WebPage, BreadcrumbList, Service, FAQPage)."""
     meta = SEO_PAGES.get(slug)
     if not meta:
@@ -532,6 +592,19 @@ def render_seo_page(slug: str, *, site_url: str = "https://sozdaipesnu.ru") -> s
     base = _seo_base_url(site_url)
     canonical = f"{base}/{slug}"
     examples = _fetch_live_examples(meta.get("kind", "song"), limit=3)
+    is_story = meta.get("kind") == "story"
+    offer_price = "399" if is_story else "149"
+    offer_desc = (
+        "Персональная книга-сказка (12 страниц, PDF в 3 форматах); 1-я обложка бесплатно"
+        if is_story
+        else "1 нота: два полных варианта песни; первое демо бесплатно"
+    )
+    ym_clean = "".join(ch for ch in str(yandex_metrika_id or "") if ch.isdigit())
+    cta_ext = ' target="_blank" rel="noopener noreferrer"' if meta.get("cta_external") else ""
+    cta_goal = f' data-sf-goal="{_esc(meta["cta_goal"])}"' if meta.get("cta_goal") else ""
+    sec_goal = f' data-sf-goal="{_esc(meta["secondary_goal"])}"' if meta.get("secondary_goal") else ""
+    hero_img = str(meta.get("hero_image") or "").strip()
+    og_image = f"{base}{hero_img}" if hero_img.startswith("/") else f"{base}/SongForgeLogo.png"
 
     faq_schema = [
         {
@@ -580,9 +653,9 @@ def render_seo_page(slug: str, *, site_url: str = "https://sozdaipesnu.ru") -> s
                 },
                 "offers": {
                     "@type": "Offer",
-                    "price": "149",
+                    "price": offer_price,
                     "priceCurrency": "RUB",
-                    "description": "1 нота: два полных варианта песни; первое демо бесплатно",
+                    "description": offer_desc,
                 },
             },
             {
@@ -598,7 +671,7 @@ def render_seo_page(slug: str, *, site_url: str = "https://sozdaipesnu.ru") -> s
         <div class="idea-card">
           <div class="idea-tag">{_esc(item['label'])}</div>
           <p class="idea-text">{_esc(item['text'])}</p>
-          <a class="idea-btn" href="{('/?view=art' if meta['kind'] == 'art' else '/?idea=' + urllib.parse.quote(item['text']))}">Использовать идею →</a>
+          <a class="idea-btn" href="{(_esc(meta['cta_href']) if is_story else ('/?view=art' if meta['kind'] == 'art' else '/?idea=' + urllib.parse.quote(item['text'])))}"{cta_ext}{cta_goal}>{'Создать такую сказку →' if is_story else 'Использовать идею →'}</a>
         </div>
         """
         for item in meta["ideas"]
@@ -657,7 +730,7 @@ def render_seo_page(slug: str, *, site_url: str = "https://sozdaipesnu.ru") -> s
   <meta property="og:title" content="{_esc(meta['h1'])}">
   <meta property="og:description" content="{_esc(meta['description'])}">
   <meta property="og:url" content="{_esc(canonical)}">
-  <meta property="og:image" content="{_esc(base)}/SongForgeLogo.png">
+  <meta property="og:image" content="{_esc(og_image)}">
   <link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" sizes="180x180">
   <link rel="stylesheet" href="/assets/vendor/fonts/fonts.css">
@@ -677,6 +750,13 @@ def render_seo_page(slug: str, *, site_url: str = "https://sozdaipesnu.ru") -> s
     .crumbs {{ font-size: .8rem; color: #71717a; margin-bottom: 1rem; }}
     .crumbs a:hover {{ color: #facc15; }}
     .hero {{ background: rgba(24,24,27,.75); border: 1px solid rgba(255,255,255,.08); border-radius: 1.5rem; padding: 2rem; margin-bottom: 2rem; }}
+    .hero-split {{ display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 1.5rem; align-items: center; }}
+    .hero-preview {{ width: 100%; aspect-ratio: 1 / 1; border-radius: 1.15rem; object-fit: cover; border: 1px solid rgba(250,204,21,.25); box-shadow: 0 18px 40px rgba(0,0,0,.45); display: block; }}
+    @media (max-width: 720px) {{
+      .hero {{ padding: 1.35rem; }}
+      .hero-split {{ grid-template-columns: 1fr; }}
+      .hero-preview {{ max-width: 240px; margin: 0 auto; }}
+    }}
     h1 {{ font-size: clamp(1.6rem, 3.2vw, 2.35rem); line-height: 1.15; margin: 0 0 .9rem; color: #fafafa; }}
     .lead {{ font-size: 1.02rem; line-height: 1.65; color: #d4d4d8; margin: 0 0 1.5rem; max-width: 44rem; }}
     .cta-row {{ display: flex; flex-wrap: wrap; gap: .75rem; }}
@@ -705,30 +785,39 @@ def render_seo_page(slug: str, *, site_url: str = "https://sozdaipesnu.ru") -> s
     .pill-link.active, .pill-link:hover {{ border-color: #eab308; color: #facc15; }}
     .foot {{ border-top: 1px solid rgba(255,255,255,.08); padding-top: 1.5rem; margin-top: 2rem; font-size: .78rem; color: #71717a; display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; }}
     .foot a:hover {{ color: #facc15; }}
+    .cookie-wrap {{ position: fixed; inset-x: 0; left: 0; right: 0; bottom: 0; z-index: 60; padding: .75rem; pointer-events: none; }}
+    .cookie-wrap.hidden {{ display: none; }}
+    .cookie-card {{ pointer-events: auto; max-width: 34rem; margin: 0 auto; background: rgba(24,24,27,.97); border: 1px solid rgba(255,255,255,.14); border-radius: 1rem; padding: .85rem 1rem; box-shadow: 0 18px 45px rgba(0,0,0,.6); font-size: .78rem; color: #a1a1aa; display: flex; flex-direction: column; gap: .6rem; }}
+    .cookie-btns {{ display: flex; flex-wrap: wrap; gap: .5rem; }}
+    .cookie-btn {{ flex: 1 1 110px; padding: .48rem .75rem; border-radius: .65rem; border: 1px solid rgba(255,255,255,.18); background: transparent; color: #e4e4e7; font-size: .76rem; font-weight: 600; cursor: pointer; }}
+    .cookie-btn.primary {{ border-color: #facc15; background: #facc15; color: #09090b; font-weight: 800; }}
   </style>
 </head>
 <body>
   <header class="head">
     <div class="head-in">
       <a class="brand" href="/">🎵 СоздайСвоюПесню</a>
-      <a class="nav-btn" href="{_esc(meta['cta_href'])}">Открыть студию</a>
+      <a class="nav-btn" href="{_esc(meta['cta_href'])}"{cta_ext}{cta_goal}>{'Создать сказку' if is_story else 'Открыть студию'}</a>
     </div>
   </header>
   <main class="main">
     <nav class="crumbs" aria-label="Хлебные крошки">
       <a href="/">Главная</a> / <span>{_esc(meta['h1'])}</span>
     </nav>
-    <section class="hero">
-      <h1>{_esc(meta['h1'])}</h1>
-      <p class="lead">{_esc(meta['lead'])}</p>
-      <div class="cta-row">
-        <a class="btn-primary" href="{_esc(meta['cta_href'])}">{_esc(meta['cta_label'])}</a>
-        <a class="btn-ghost" href="{_esc(meta['secondary_href'])}">{_esc(meta['secondary_label'])}</a>
+    <section class="hero{' hero-split' if hero_img else ''}">
+      <div>
+        <h1>{_esc(meta['h1'])}</h1>
+        <p class="lead">{_esc(meta['lead'])}</p>
+        <div class="cta-row">
+          <a class="btn-primary" href="{_esc(meta['cta_href'])}"{cta_ext}{cta_goal}>{_esc(meta['cta_label'])}</a>
+          <a class="btn-ghost" href="{_esc(meta['secondary_href'])}"{sec_goal}>{_esc(meta['secondary_label'])}</a>
+        </div>
       </div>
+      {f'<img class="hero-preview" src="{_esc(hero_img)}" alt="{_esc(meta.get("hero_image_alt") or meta["h1"])}" width="1024" height="1024">' if hero_img else ''}
     </section>
 
     <section class="sec">
-      <h2>Готовые идеи для старта за 1 клик</h2>
+      <h2>{'Кому подойдёт книга-сказка' if is_story else 'Готовые идеи для старта за 1 клик'}</h2>
       <div class="grid-3">{ideas_html}</div>
     </section>
 
@@ -748,6 +837,7 @@ def render_seo_page(slug: str, *, site_url: str = "https://sozdaipesnu.ru") -> s
       <div>© 2026 СоздайСвоюПесню · ИП Мошкин М.А. · ИНН 720401732483</div>
       <div style="display:flex;gap:.9rem;flex-wrap:wrap">
         <a href="/">Студия</a>
+        <a href="/skazka-po-foto">Сказка по фото</a>
         <a href="/?view=explore">МузПлощадка</a>
         <a href="/?view=art">Арт-студия</a>
         <a href="/legal/offer">Оферта</a>
@@ -755,6 +845,68 @@ def render_seo_page(slug: str, *, site_url: str = "https://sozdaipesnu.ru") -> s
       </div>
     </footer>
   </main>
+  <div id="sfSeoCookieBanner" class="cookie-wrap hidden" role="dialog" aria-label="Согласие на cookie">
+    <div class="cookie-card">
+      <div>Мы используем cookie для работы студии и, с вашего согласия, Яндекс.Метрики. <a href="/legal/privacy" style="color:#facc15;text-decoration:underline">Политика</a></div>
+      <div class="cookie-btns">
+        <button type="button" class="cookie-btn" id="sfSeoCookieEssential">Только необходимые</button>
+        <button type="button" class="cookie-btn primary" id="sfSeoCookieAccept">Принять все</button>
+      </div>
+    </div>
+  </div>
+  <script>
+  (function(){{
+    var YM_ID = {json.dumps(ym_clean)};
+    var KEYS = ['yclid','utm_source','utm_medium','utm_campaign','utm_content','utm_term'];
+    var params = new URLSearchParams(window.location.search);
+    var attrib = {{}};
+    KEYS.forEach(function(k){{ var v = (params.get(k) || '').trim(); if (v) attrib[k] = v; }});
+    if (Object.keys(attrib).length) {{
+      attrib.landing_path = window.location.pathname;
+      attrib.ts = Date.now();
+      try {{ sessionStorage.setItem('sf_ad_attrib', JSON.stringify(attrib)); }} catch(e) {{}}
+      try {{ localStorage.setItem('sf_ad_attrib', JSON.stringify(attrib)); }} catch(e) {{}}
+      document.querySelectorAll('a[href^="/"]').forEach(function(a){{
+        try {{
+          var u = new URL(a.getAttribute('href'), window.location.origin);
+          if (u.pathname.indexOf('/legal/') === 0) return;
+          KEYS.forEach(function(k){{ if (attrib[k] && !u.searchParams.has(k)) u.searchParams.set(k, attrib[k]); }});
+          a.setAttribute('href', u.pathname + u.search + u.hash);
+        }} catch(e) {{}}
+      }});
+    }}
+    function getConsent(){{ try {{ return localStorage.getItem('sf_cookie_consent'); }} catch(e) {{ return null; }} }}
+    var ymBooted = false;
+    function bootMetrika(){{
+      if (!YM_ID || ymBooted || getConsent() !== 'all') return;
+      ymBooted = true;
+      (function(m,e,t,r,i,k,a){{m[i]=m[i]||function(){{(m[i].a=m[i].a||[]).push(arguments);}};m[i].l=1*new Date();k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a);}})(window,document,'script','https://mc.yandex.ru/metrika/tag.js','ym');
+      window.ym(Number(YM_ID), 'init', {{clickmap:true, trackLinks:true, accurateTrackBounce:true, webvisor:true}});
+    }}
+    function trackGoal(goal){{
+      if (!goal || getConsent() !== 'all' || !YM_ID || typeof window.ym !== 'function') return;
+      try {{ window.ym(Number(YM_ID), 'reachGoal', String(goal)); }} catch(e) {{}}
+    }}
+    document.addEventListener('click', function(e){{
+      var el = e.target && e.target.closest ? e.target.closest('[data-sf-goal]') : null;
+      if (el) trackGoal(el.getAttribute('data-sf-goal'));
+    }});
+    var banner = document.getElementById('sfSeoCookieBanner');
+    if (!getConsent() && banner) banner.classList.remove('hidden');
+    else bootMetrika();
+    var acc = document.getElementById('sfSeoCookieAccept');
+    var ess = document.getElementById('sfSeoCookieEssential');
+    if (acc) acc.addEventListener('click', function(){{
+      try {{ localStorage.setItem('sf_cookie_consent', 'all'); }} catch(e) {{}}
+      if (banner) banner.classList.add('hidden');
+      bootMetrika();
+    }});
+    if (ess) ess.addEventListener('click', function(){{
+      try {{ localStorage.setItem('sf_cookie_consent', 'essential'); }} catch(e) {{}}
+      if (banner) banner.classList.add('hidden');
+    }});
+  }})();
+  </script>
 </body>
 </html>"""
 

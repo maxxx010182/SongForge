@@ -228,6 +228,8 @@ class PaymentService:
         missed = False
         story_to_activate = False
         story_user_id = ""
+        paid_result: dict | None = None
+        paid_price_rub = 0.0
         try:
             with get_connection() as conn:
                 row = conn.execute(
@@ -320,6 +322,7 @@ class PaymentService:
                             "SELECT balance FROM users WHERE id = ?",
                             (row["user_id"],),
                         ).fetchone()
+                        paid_price_rub = float(row["price_rub"] or 0)
                         log.info(
                             "mark_paid OK order=%s user=%s notes=+%s balance=%s",
                             order_id,
@@ -327,7 +330,7 @@ class PaymentService:
                             int(row["notes_amount"]),
                             int(balance_row["balance"]) if balance_row else 0,
                         )
-                        return {
+                        paid_result = {
                             "order_id": order_id,
                             "user_id": row["user_id"],
                             "notes_added": int(row["notes_amount"]),
@@ -335,6 +338,19 @@ class PaymentService:
                         }
         except LookupError:
             missed = True
+        if paid_result is not None:
+            try:
+                from backend.services.attribution_service import record_conversion
+
+                record_conversion(
+                    user_id=str(paid_result["user_id"]),
+                    target="payment_success",
+                    price_rub=paid_price_rub,
+                    order_id=order_id,
+                )
+            except Exception:
+                log.warning("attribution payment_success failed for %s", order_id)
+            return paid_result
         if story_to_activate:
             self._activate_story_order(order_id)
             return {

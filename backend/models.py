@@ -322,7 +322,7 @@ class HistoryItem(BaseModel):
 
 class HistoryPreviewResponse(BaseModel):
     preview_url: str
-    preview_limit_sec: int = 90
+    preview_limit_sec: int = 60
     title: str = ""
     image_url: str | None = None
 
@@ -605,3 +605,13 @@ class ArtExhibitionLikeResponse(BaseModel):
     id: str
     likes: int
     liked_by_me: bool
+
+
+class AttributionRequest(BaseModel):
+    yclid: str = ""
+    utm_source: str = ""
+    utm_medium: str = ""
+    utm_campaign: str = ""
+    utm_content: str = ""
+    utm_term: str = ""
+    landing_path: str = ""

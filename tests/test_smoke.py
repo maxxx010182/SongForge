@@ -364,10 +364,12 @@ def test_seo_occasion_pages_and_dynamic_sitemap():
     assert "#cookieBanner{position:fixed;left:0;right:0;bottom:0;z-index:9990}" in home_html
     for slug in SEO_PAGES:
         assert f'href="/{slug}"' in home_html
-    for expected_slug in ("pesnya-na-yubiley", "pesnya-na-14-fevralya", "pesnya-na-23-fevralya", "pesnya-na-8-marta"):
+    for expected_slug in ("pesnya-na-yubiley", "pesnya-na-14-fevralya", "pesnya-na-23-fevralya", "pesnya-na-8-marta", "skazka-po-foto"):
         assert expected_slug in SEO_PAGES
-    for goal in ("landing_visit", "auth_success", "song_started", "song_ready", "art_started", "payment_start", "payment_success", "max_bot_click"):
+    for goal in ("landing_visit", "auth_success", "song_started", "song_ready", "art_started", "payment_start", "payment_success", "max_bot_click", "story_bot_click", "kids_lullaby_preset"):
         assert goal in home_html
+    assert 'id="mobileTopChartBar"' in home_html
+    assert "captureAdAttributionFromUrl" in home_html
     assert "Начать с ботом в MAX" in home_html
     assert 'id="ideaMaxHelperHint"' in home_html
 

@@ -83,8 +83,15 @@ from backend.models import (
     TrackCommentItem,
     TrackVariant,
     UserInfo,
+    AttributionRequest,
 )
 from backend.services.admin_service import AdminService
+from backend.services.attribution_service import (
+    export_yandex_offline_conversions_csv,
+    list_attribution_summary,
+    record_conversion,
+    save_user_attribution,
+)
 from backend.services.image_card_service import ImageCardError, ImageCardService
 from backend.services.studio_image_service import StudioImageError, StudioImageService
 from backend.services.art_exhibition_service import ArtExhibitionService, ExhibitionError
@@ -199,7 +206,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.241", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.242", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -507,7 +514,12 @@ async def _render_seo_occasion(request: Request):
     slug = request.url.path.strip("/")
     if slug not in SEO_PAGES:
         raise HTTPException(status_code=404, detail="Страница не найдена")
-    html = await run_in_threadpool(render_seo_page, slug, site_url=SITE_URL)
+    html = await run_in_threadpool(
+        render_seo_page,
+        slug,
+        site_url=SITE_URL,
+        yandex_metrika_id=YANDEX_METRIKA_ID,
+    )
     headers = {"Cache-Control": "public, max-age=300"}
     if request.method == "HEAD":
         return Response(
@@ -2109,6 +2121,36 @@ async def admin_export_consents_csv(
     )
 
 
+@app.get("/api/admin/attribution")
+async def admin_attribution_summary(
+    limit: int = 40,
+    admin_user: dict = Depends(require_admin_user),
+):
+    try:
+        admin_service.assert_permission(admin_user["admin_role"], "users:read")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    return list_attribution_summary(limit=limit)
+
+
+@app.get("/api/admin/offline-conversions.csv")
+async def admin_offline_conversions_csv(
+    admin_user: dict = Depends(require_admin_user),
+):
+    try:
+        admin_service.assert_permission(admin_user["admin_role"], "users:read")
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    csv_bytes = export_yandex_offline_conversions_csv()
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="yandex-metrika-offline-conversions.csv"'
+        },
+    )
+
+
 @app.post("/api/admin/users/{user_id}/balance")
 async def admin_adjust_balance(
     user_id: str,
@@ -2497,7 +2539,7 @@ async def admin_preview_unclaimed_generation(
     variant: int,
     admin_user: dict = Depends(require_admin_user),
 ):
-    """90 секунд для вкладки «Демо 14 дней». Автору письмо о прослушивании не шлём."""
+    """60 секунд для вкладки «Демо 14 дней». Автору письмо о прослушивании не шлём."""
     try:
         _assert_showcase_permission(admin_user)
         source = showcase_admin.unclaimed_preview_source(generation_id, variant)
@@ -2672,6 +2714,25 @@ async def get_me(
         messenger_mood=handoff.get("mood") or "",
         messenger_voice=handoff.get("voice") or "",
         yandex_metrika_id=YANDEX_METRIKA_ID,
+    )
+
+
+@app.post("/api/attribution")
+async def save_attribution(
+    req: AttributionRequest,
+    user: dict | None = Depends(get_optional_user),
+):
+    if not user:
+        raise HTTPException(status_code=401, detail="Войдите в аккаунт")
+    return save_user_attribution(
+        user_id=user["id"],
+        yclid=req.yclid,
+        utm_source=req.utm_source,
+        utm_medium=req.utm_medium,
+        utm_campaign=req.utm_campaign,
+        utm_content=req.utm_content,
+        utm_term=req.utm_term,
+        landing_path=req.landing_path,
     )
 
 
@@ -3690,6 +3751,15 @@ async def create_song(
         )
         if mode == "paid" and result.production_id:
             generation_quota.mark_note_charged(result.production_id)
+        if user and result.production_id:
+            try:
+                record_conversion(
+                    user_id=user["id"],
+                    target="song_started",
+                    order_id=result.production_id,
+                )
+            except Exception:
+                log.warning("attribution song_started failed for %s", result.production_id)
         if result.task_id:
             job_queue.enqueue_poll(
                 task_id=result.task_id,

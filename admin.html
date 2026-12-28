@@ -159,6 +159,14 @@ pre{font-size:.72rem;overflow:auto;max-height:200px;background:#09090b;padding:1
         <a class="btn primary" id="consentCsvBtn" href="/api/admin/consents.csv" target="_blank" rel="noopener">Скачать CSV</a>
       </div>
       <div style="overflow-x:auto"><table><thead><tr><th>Источник</th><th>Контакт / ID</th><th>Имя</th><th>Дата (UTC)</th><th>Детали</th></tr></thead><tbody id="consentBody"><tr><td colspan="5" class="muted">Нажмите «Показать» или «Скачать CSV».</td></tr></tbody></table></div>
+      <h2 style="margin-top:26px">Источники рекламы и офлайн-конверсии (Яндекс.Метрика)</h2>
+      <p class="muted" style="font-size:.8rem;margin-bottom:10px">Метки <code>yclid</code> и UTM привязываются к пользователю после согласия и входа. CSV готов для загрузки в Яндекс.Метрику → Офлайн-конверсии (формат <code>Yclid,Target,DateTime,Price,Currency</code> за последние 21 день).</p>
+      <div class="row">
+        <button class="btn" type="button" id="attribLoadBtn">Показать сводку</button>
+        <a class="btn primary" id="offlineCsvBtn" href="/api/admin/offline-conversions.csv" target="_blank" rel="noopener">Скачать CSV для Метрики (Yclid)</a>
+        <span id="attribSummaryBadges" class="muted" style="font-size:.82rem"></span>
+      </div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Источник</th><th>Кампания</th><th>Людей</th><th>Запусков песен</th><th>Оплат</th><th>Выручка</th><th>С yclid</th></tr></thead><tbody id="attribBody"><tr><td colspan="7" class="muted">Нажмите «Показать сводку».</td></tr></tbody></table></div>
     </div>
     <div id="panelAdmins" class="panel sec">
       <h2>Администраторы</h2>
@@ -511,6 +519,19 @@ async function loadConsents(){
   body.innerHTML=items.map(function(c){
     return'<tr><td><span class="badge">'+esc(c.source)+'</span></td><td>'+esc(c.contact)+'</td><td>'+esc(c.name||'—')+'</td><td class="muted">'+esc(String(c.consent_at||'').slice(0,19))+'</td><td class="muted">'+esc(c.details||'')+'</td></tr>';
   }).join('')||'<tr><td colspan="5" class="muted">Совпадений не найдено</td></tr>';
+}
+async function loadAttribution(){
+  var d=await api('/api/admin/attribution');
+  var badges=document.getElementById('attribSummaryBadges');
+  if(badges){
+    badges.textContent='С yclid: '+(d.users_with_yclid||0)+' · С UTM: '+(d.users_with_utm||0)+' · Готово в CSV (21 дн.): '+(d.offline_ready_count||0);
+  }
+  var rows=d.by_source||[];
+  var body=document.getElementById('attribBody');
+  if(!body)return;
+  body.innerHTML=rows.map(function(r){
+    return'<tr><td><span class="badge">'+esc(r.source)+'</span></td><td>'+esc(r.campaign||'—')+'</td><td>'+(r.users_count||0)+'</td><td>'+(r.songs_started||0)+'</td><td>'+(r.payments_count||0)+'</td><td>'+Math.round(Number(r.revenue_rub||0))+' ₽</td><td>'+(r.yclid_events||0)+'</td></tr>';
+  }).join('')||'<tr><td colspan="7" class="muted">Пока нет зафиксированных переходов с метками.</td></tr>';
 }
 async function searchUsers(){var q=document.getElementById('userQ').value.trim();if(!q)return;var rows=await api('/api/admin/users/search?q='+encodeURIComponent(q));
   document.getElementById('userBody').innerHTML=rows.map(function(u){
@@ -1058,6 +1079,7 @@ async function init(){
   document.getElementById('logReload').onclick=loadLogTail;
   document.getElementById('userSearch').onclick=searchUsers;
   if(document.getElementById('consentSearch'))document.getElementById('consentSearch').onclick=loadConsents;
+  if(document.getElementById('attribLoadBtn'))document.getElementById('attribLoadBtn').onclick=loadAttribution;
   if(document.getElementById('consentQ'))document.getElementById('consentQ').oninput=function(){var a=document.getElementById('consentCsvBtn');var q=this.value.trim();if(a)a.href='/api/admin/consents.csv'+(q?('?q='+encodeURIComponent(q)):'');};
   document.getElementById('auditReload').onclick=loadAudit;
   document.getElementById('grantBtn').onclick=function(){

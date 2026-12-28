@@ -261,6 +261,35 @@ def init_db() -> None:
 
         conn.execute(
             """
+            CREATE TABLE IF NOT EXISTS ad_conversions (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                order_id TEXT NOT NULL DEFAULT '',
+                target TEXT NOT NULL,
+                yclid TEXT NOT NULL DEFAULT '',
+                utm_source TEXT NOT NULL DEFAULT '',
+                utm_medium TEXT NOT NULL DEFAULT '',
+                utm_campaign TEXT NOT NULL DEFAULT '',
+                price_rub REAL NOT NULL DEFAULT 0,
+                currency TEXT NOT NULL DEFAULT 'RUB',
+                event_ts INTEGER NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_ad_conversions_ts ON ad_conversions(event_ts DESC)"
+        )
+        conn.execute(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_ad_conversions_dedup
+            ON ad_conversions(target, order_id)
+            WHERE order_id != ''
+            """
+        )
+
+        conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS showcase_tracks (
                 id TEXT PRIMARY KEY,
                 generation_id TEXT NOT NULL,
@@ -863,6 +892,19 @@ def _migrate_users_columns(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE users ADD COLUMN consent_at TEXT")
     if "consent_version" not in existing:
         conn.execute("ALTER TABLE users ADD COLUMN consent_version TEXT")
+    attrib_cols = {
+        "last_yclid": "TEXT",
+        "last_utm_source": "TEXT",
+        "last_utm_medium": "TEXT",
+        "last_utm_campaign": "TEXT",
+        "last_utm_content": "TEXT",
+        "last_utm_term": "TEXT",
+        "last_landing_path": "TEXT",
+        "last_attribution_at": "TEXT",
+    }
+    for col_name, col_type in attrib_cols.items():
+        if col_name not in existing:
+            conn.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_type}")
 
 
 def _dedupe_real_user_display_names(conn: sqlite3.Connection) -> None:
