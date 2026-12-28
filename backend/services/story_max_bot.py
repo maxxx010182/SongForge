@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlencode
 
+from backend import settings
 from backend.logger import log
 from backend.services import helper_desk
 from backend.services.art_director import check_art_safety
@@ -102,6 +103,16 @@ def _cb_btn(text: str, payload: str, *, intent: str | None = None) -> dict:
 
 def _link_btn(text: str, url: str) -> dict:
     return {"type": "link", "text": text[:64], "url": url}
+
+
+def _is_story_admin(user_id: int | str) -> bool:
+    uid = str(user_id or "").strip()
+    if not uid:
+        return False
+    if helper_desk.is_owner(uid):
+        return True
+    extra = getattr(settings, "STORY_ADMIN_MAX_USER_IDS", ()) or ()
+    return uid in {str(x).strip() for x in extra if str(x).strip()}
 
 
 def _as_int(value: object) -> int | None:
@@ -548,7 +559,7 @@ class StoryMaxBot:
         buttons = [
             [_cb_btn(f"✨ Создать сказку — {price} ₽", f"buy:{pkg}:{book['id']}", intent="positive")],
         ]
-        if helper_desk.is_owner(contact.get("max_user_id") or ""):
+        if _is_story_admin(contact.get("max_user_id") or ""):
             buttons.append([_cb_btn("🧪 Бесплатный тест (админ)", f"admin_free_test:{book['id']}")])
         buttons.extend(
             [
@@ -680,7 +691,7 @@ class StoryMaxBot:
                 self._handle_buy(contact, pkg_id=parts[1], book_id=parts[2])
             return
         if payload.startswith("admin_free_test:"):
-            if not helper_desk.is_owner(contact.get("max_user_id") or ""):
+            if not _is_story_admin(contact.get("max_user_id") or ""):
                 return
             book_id = payload.split(":", 1)[1]
             book = self.story.get_book(book_id)

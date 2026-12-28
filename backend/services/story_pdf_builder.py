@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import math
 import random
 import re
@@ -500,16 +501,14 @@ def _draw_theme_corner(
     _draw_theme_accent(draw, x + sx * max(6, size // 8), y + sy * int(size * 0.58), max(3, r_main // 2), motifs, soft_c)
 
 
-_GRAIN_CACHE: dict[tuple[int, int], Image.Image] = {}
+_GRAIN_TILE: Image.Image | None = None
 
 
-def _paper_grain_layer(target_w: int, target_h: int, seed: int = 1) -> Image.Image:
-    """Лёгкая фактура тёплой книжной бумаги (кэшируется по размеру страницы, ~0.5 мс)."""
-    del seed
-    key = (target_w, target_h)
-    cached = _GRAIN_CACHE.get(key)
-    if cached is not None:
-        return cached
+def _paper_grain_tile() -> Image.Image:
+    """Компактный бесшовный тайл фактуры бумаги 256×256 (~256 КБ вместо 15 МБ на страницу)."""
+    global _GRAIN_TILE
+    if _GRAIN_TILE is not None:
+        return _GRAIN_TILE
     tile_sz = 256
     rng = random.Random(109)
     tile = Image.new("RGBA", (tile_sz, tile_sz), (254, 249, 238, 0))
@@ -523,14 +522,8 @@ def _paper_grain_layer(target_w: int, target_h: int, seed: int = 1) -> Image.Ima
         x0 = rng.randint(0, tile_sz - 1)
         y0 = rng.randint(0, tile_sz - 1)
         tdraw.line([(x0, y0), (x0 + rng.randint(-10, 10), y0 + rng.randint(-4, 4))], fill=(224, 206, 178, 16), width=1)
-    layer = Image.new("RGBA", (target_w, target_h), (0, 0, 0, 0))
-    for yy in range(0, target_h, tile_sz):
-        for xx in range(0, target_w, tile_sz):
-            layer.paste(tile, (xx, yy))
-    if len(_GRAIN_CACHE) > 8:
-        _GRAIN_CACHE.clear()
-    _GRAIN_CACHE[key] = layer
-    return layer
+    _GRAIN_TILE = tile
+    return tile
 
 
 def _create_storybook_page_canvas(
@@ -563,7 +556,11 @@ def _create_storybook_page_canvas(
     wash_small = wash_small.filter(ImageFilter.GaussianBlur(radius=max(8, int(min(sw, sh) * 0.095))))
     wash = wash_small.resize((target_w, target_h), Image.Resampling.BILINEAR)
     page = Image.alpha_composite(base, wash)
-    page.alpha_composite(_paper_grain_layer(target_w, target_h, seed=seed))
+    grain_tile = _paper_grain_tile()
+    tw_tile, th_tile = grain_tile.size
+    for yy in range(0, target_h, th_tile):
+        for xx in range(0, target_w, tw_tile):
+            page.alpha_composite(grain_tile, dest=(xx, yy))
 
     decor_layer = Image.new("RGBA", (target_w, target_h), (0, 0, 0, 0))
     ddraw = ImageDraw.Draw(decor_layer)
@@ -1653,6 +1650,13 @@ def build_book_pdf(
         append_images=pdf_pages[1:],
         resolution=200.0,
     )
+    for im_page in pdf_pages:
+        try:
+            im_page.close()
+        except Exception:
+            pass
+    pdf_pages.clear()
+    gc.collect()
     return output_path
 
 

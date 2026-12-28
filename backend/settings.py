@@ -66,6 +66,8 @@ CLOUDFLARE_MODELS = _csv_env(
 
 # Куда слать одно сообщение, если текстовая модель сломалась. Пусто = только админка.
 ADMIN_MAX_USER_ID = os.getenv("ADMIN_MAX_USER_ID", "").strip()
+# Доп. админ-аккаунты MAX для бесплатного теста бота сказок (через запятую)
+STORY_ADMIN_MAX_USER_IDS = _csv_env("STORY_ADMIN_MAX_USER_IDS", "")
 
 APIPASS_API_KEY = os.getenv("APIPASS_API_KEY", "")
 # Музыка: задания Suno. Текст сюда не отправлять.

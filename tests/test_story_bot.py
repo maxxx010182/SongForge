@@ -959,3 +959,41 @@ def test_story_bot_highlights_free_three_formats_and_12page_qr(tmp_path: Path, m
         assert "бесплатно получаете сразу все 3 формата PDF" in faq_txt
     finally:
         _cleanup_story_uid(uid)
+
+
+def test_extra_story_admin_ids_show_free_test_button(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend import settings
+
+    init_db()
+    limiter.reset()
+    monkeypatch.setattr(ss_mod, "STORY_STORAGE_DIR", tmp_path / "storybooks")
+    monkeypatch.setattr(settings, "ADMIN_MAX_USER_ID", "21477206")
+    uid = _uid()
+    monkeypatch.setattr(settings, "STORY_ADMIN_MAX_USER_IDS", (str(uid),))
+
+    api = FakeStoryMaxApi()
+    svc = StoryService(writer=FakeWriter(), image_engine=FakeStoryImages())
+    bot = StoryMaxBot(api=api, story=svc)
+    try:
+        contact = svc.get_or_create_contact(max_user_id=uid, name="ЗВОНКО")
+        svc.grant_consent(contact["id"])
+        svc.update_contact(
+            contact["id"],
+            draft_patch={
+                "hero_name": "Ариша",
+                "gender": "girl",
+                "age_id": "4_6",
+                "style_id": "paper_cut",
+                "theme_id": "new_year",
+                "plot_id": "ny_toys",
+            },
+        )
+        book = svc.create_free_cover(contact=svc.get_contact_by_id(contact["id"]), photo_bytes=_png_bytes())
+        bot._send_cover_offer(svc.get_contact_by_id(contact["id"]), book)
+        flat_buttons = [b["text"] for row in api.sent[-1]["buttons"] for b in row]
+        assert "🧪 Бесплатный тест (админ)" in flat_buttons
+
+        bot.handle_update(_cb_upd(uid, f"admin_free_test:{book['id']}"))
+        assert svc.get_book(book["id"])["status"] == "queued"
+    finally:
+        _cleanup_story_uid(uid)

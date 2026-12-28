@@ -1,13 +1,13 @@
 #!/bin/bash
 # SongForge — обновление на VPS (без git)
-# deploy-script-version: 36
+# deploy-script-version: 37
 # Запуск: bash scripts/deploy-vps.sh
 
 set -e
 trap '' HUP
 
 DIR="${HOME}/SongForge"
-EXPECTED_VERSION="2.11.238"
+EXPECTED_VERSION="2.11.239"
 ARCHIVE_URL="https://codeload.github.com/maxxx010182/SongForge/tar.gz/main"
 
 strip_crlf() {
@@ -268,6 +268,14 @@ if app.version != '$EXPECTED_VERSION':
 "
 
 free_port_8000() {
+  if command -v systemctl >/dev/null 2>&1; then
+    for unit in songforge.service songforge-worker.service; do
+      if systemctl is-active --quiet "$unit" 2>/dev/null || systemctl is-enabled --quiet "$unit" 2>/dev/null; then
+        echo "  Отключаем дублирующий systemd-сервис $unit (дальше работает PM2)..."
+        systemctl disable --now "$unit" >/dev/null 2>&1 || true
+      fi
+    done
+  fi
   pm2 delete songforge 2>/dev/null || true
   pm2 stop songforge 2>/dev/null || true
   for _ in 1 2 3 4 5; do
@@ -293,9 +301,9 @@ free_port_8000() {
 start_songforge() {
   cd "$DIR"
   pm2 delete songforge 2>/dev/null || true
-  pm2 start app.py --name songforge --interpreter ./venv/bin/python --cwd "$DIR"
+  pm2 start app.py --name songforge --interpreter ./venv/bin/python --cwd "$DIR" --max-memory-restart 360M
   pm2 delete songforge-worker 2>/dev/null || true
-  pm2 start worker.py --name songforge-worker --interpreter ./venv/bin/python --cwd "$DIR"
+  pm2 start worker.py --name songforge-worker --interpreter ./venv/bin/python --cwd "$DIR" --max-memory-restart 360M
   pm2 save
 }
 
