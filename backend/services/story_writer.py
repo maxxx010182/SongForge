@@ -210,8 +210,9 @@ def build_page_illustration_prompt(
         f"{ref_rules}{visual_anchor}"
         f"NEW LOCATION, CAMERA ANGLE & ACTION: {scene_prompt}. "
         f"Candid storytelling composition: characters engaged inside the plot setting, never repeating a static straight-at-camera portrait. "
-        f"ANATOMY & PROP SAFETY: Every human character must have strictly TWO arms and TWO natural hands (NEVER 3 arms or extra limbs); "
-        f"animals have 4 natural paws; hold AT MOST ONE object at a time (never combine multiple held props with reaching). "
+        f"ANATOMY & PROP SAFETY: Every human character must have strictly TWO arms and TWO natural hands of realistic length and size "
+        f"(NEVER 3 arms, extra limbs, or stunted/disproportionate tiny arms); animals have 4 natural paws; "
+        f"hold AT MOST ONE object at a time (never combine multiple held props with reaching). "
         f"Art medium fidelity: keep character and background united in the {style.label} medium ({style.short_hint}), never a raw photo cutout. "
         f"CRITICAL RULE: NO text, NO letters, NO captions, NO speech bubbles, NO watermarks in the image."
     )
@@ -888,11 +889,12 @@ class StoryWriter:
         data_url = f"data:image/jpeg;base64,{jpeg_b64}"
         system = (
             "You are a strict Visual Anatomy & Quality Inspector for a children's printed fairytale book. "
-            "Carefully count arms, hands, heads, and bodies. Report a defect ONLY for unmistakable glaring glitches:\n"
+            "Carefully inspect arms, hands, proportions, heads, and bodies. Report a defect for unmistakable glaring glitches:\n"
             "1) Extra limbs: a child/person has 3 or more arms, 3 hands, extra legs, or a floating/fused extra limb.\n"
-            "2) Unintended clone: the main child appears twice side-by-side in the same foreground (ignore natural mirror/water reflections if clean).\n"
-            "3) Broken anatomy: 2 heads on one body, melted unrecognizable face, or 5+ legs on an animal.\n"
-            "Do NOT fail normal stylized illustrations (clay, felt, paper-cut, watercolor) or minor finger quirks.\n"
+            "2) Disproportionate limbs: unnaturally tiny/stunted T-Rex arms, giant oversized deformed hands, mismatched arm lengths, or mangled fused limbs.\n"
+            "3) Unintended clone: the main child appears twice side-by-side in the same foreground (ignore natural mirror/water reflections if clean).\n"
+            "4) Broken anatomy: 2 heads on one body, melted unrecognizable face, or 5+ legs on an animal.\n"
+            "Do NOT fail normal artistic medium textures (clay, felt, paper-cut, watercolor). Only flag clear visual defects.\n"
             'Reply STRICTLY with one JSON object: {"ok": true} OR {"ok": false, "defect": "short English anatomy fix instruction"}'
         )
         user_msg = (

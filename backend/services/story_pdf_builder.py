@@ -23,12 +23,14 @@ from backend.settings import ROOT_DIR
 class _BookThemeDecor:
     """Адаптивные дизайн-токены вёрстки книги под мир, художественный стиль и возраст героя."""
 
-    motifs: str  # snowflake | cosmic | botanical | ocean | royal_floral | pirate | dynamic | slavic | classic | craft_clean
+    motifs: str  # snowflake | cosmic | botanical | ocean | royal_floral | pirate | dynamic | slavic | wizard | playful | paw | craft_clean
     paper_base: tuple[int, int, int]
     accent_primary: tuple[int, int, int]
     accent_secondary: tuple[int, int, int]
     ink_heading: tuple[int, int, int]
     dropcap_fill: tuple[int, int, int]
+    cover_font: str = "kurale"
+    heading_font: str = "kurale"
     mature: bool = False
     toddler: bool = False
     stitch_border: bool = False
@@ -37,21 +39,46 @@ class _BookThemeDecor:
 
 _THEME_PALETTES: dict[str, tuple[str, tuple[int, int, int], tuple[int, int, int], tuple[int, int, int], tuple[int, int, int], tuple[int, int, int]]] = {
     # theme_id -> (motifs, paper_base, accent_primary, accent_secondary, ink_heading, dropcap_fill)
-    "new_year": ("snowflake", (250, 251, 255), (56, 108, 164), (176, 198, 224), (42, 56, 86), (236, 244, 254)),
-    "space": ("cosmic", (247, 249, 255), (62, 86, 168), (156, 174, 224), (32, 42, 88), (235, 240, 255)),
-    "forest": ("botanical", (252, 250, 241), (62, 118, 62), (178, 206, 158), (44, 72, 38), (238, 247, 232)),
-    "dino": ("botanical", (252, 249, 238), (74, 118, 48), (192, 206, 148), (52, 68, 32), (240, 246, 226)),
-    "ocean": ("ocean", (247, 253, 254), (26, 122, 138), (146, 208, 214), (24, 68, 84), (230, 248, 250)),
-    "princess": ("royal_floral", (255, 248, 251), (168, 72, 112), (226, 176, 198), (94, 34, 62), (254, 236, 244)),
-    "fairies": ("royal_floral", (253, 248, 255), (138, 76, 164), (206, 174, 228), (76, 36, 98), (246, 236, 254)),
-    "pirates": ("pirate", (253, 248, 235), (158, 102, 36), (208, 178, 126), (76, 46, 20), (248, 238, 214)),
-    "cars": ("dynamic", (250, 251, 253), (186, 62, 42), (164, 182, 204), (36, 48, 68), (244, 246, 250)),
-    "superhero": ("dynamic", (249, 250, 255), (46, 88, 176), (214, 144, 62), (34, 42, 76), (238, 242, 254)),
-    "ru_folk": ("slavic", (254, 248, 236), (176, 54, 44), (218, 172, 84), (98, 32, 24), (252, 238, 218)),
-    "magic_school": ("classic", (252, 247, 238), (144, 92, 44), (202, 168, 112), (68, 40, 26), (248, 238, 214)),
-    "toys": ("classic", (253, 248, 238), (180, 120, 42), (222, 188, 124), (96, 58, 24), (252, 240, 208)),
-    "pet": ("classic", (253, 249, 238), (168, 112, 44), (218, 184, 120), (88, 52, 22), (252, 240, 210)),
+    "new_year": ("snowflake", (245, 250, 255), (52, 106, 168), (164, 194, 232), (36, 52, 86), (234, 242, 255)),
+    "space": ("cosmic", (242, 245, 255), (56, 82, 168), (148, 168, 228), (28, 38, 86), (232, 238, 255)),
+    "forest": ("botanical", (247, 251, 242), (52, 114, 58), (164, 202, 146), (38, 68, 36), (236, 247, 230)),
+    "dino": ("botanical", (249, 250, 236), (72, 116, 44), (184, 202, 134), (46, 66, 28), (238, 246, 222)),
+    "ocean": ("ocean", (242, 252, 255), (24, 118, 138), (134, 204, 214), (22, 64, 82), (228, 248, 252)),
+    "princess": ("royal_floral", (255, 244, 249), (168, 66, 110), (228, 168, 196), (94, 30, 62), (254, 234, 244)),
+    "fairies": ("royal_floral", (249, 244, 255), (134, 68, 172), (200, 166, 232), (72, 32, 98), (244, 234, 255)),
+    "pirates": ("pirate", (253, 246, 228), (156, 94, 34), (204, 168, 112), (74, 44, 18), (248, 236, 208)),
+    "cars": ("dynamic", (247, 249, 253), (186, 54, 40), (154, 176, 204), (32, 46, 68), (240, 244, 250)),
+    "superhero": ("dynamic", (245, 248, 255), (42, 82, 176), (214, 138, 56), (30, 38, 76), (236, 242, 255)),
+    "ru_folk": ("slavic", (254, 246, 235), (176, 48, 42), (218, 166, 72), (96, 28, 22), (252, 236, 214)),
+    "magic_school": ("wizard", (246, 242, 255), (92, 52, 166), (204, 158, 66), (52, 28, 96), (240, 234, 255)),
+    "toys": ("playful", (247, 252, 255), (44, 130, 156), (226, 166, 78), (34, 72, 96), (236, 248, 254)),
+    "pet": ("paw", (253, 251, 240), (156, 86, 42), (146, 192, 124), (76, 46, 22), (250, 240, 214)),
 }
+
+
+def _select_fonts(theme_id: str, style_id: str, age_id: str) -> tuple[str, str]:
+    """Выбирает гармоничную пару шрифтов `(cover_font, heading_font)` под мир, стиль и возраст."""
+    tid = (theme_id or "").strip()
+    sid = (style_id or "").strip()
+    aid = (age_id or "").strip()
+    if tid in {"cars", "superhero"} or sid == "adventure_comic":
+        return ("balsamiq" if aid == "1_3" else "russo"), ("balsamiq" if aid == "1_3" else "russo")
+    if sid in {"felt", "clay"} or tid in {"toys", "pet"} or aid == "1_3":
+        return "balsamiq", "balsamiq"
+    if aid in {"13_15", "adult"} or sid == "classic_ru" or tid == "pirates":
+        head = "kurale" if tid in {"ru_folk", "magic_school"} else "alice"
+        return head, head
+    if sid in {"pixar_3d", "anime_magic", "fantasy_oil"} and tid in {
+        "new_year",
+        "princess",
+        "fairies",
+        "ocean",
+        "forest",
+        "dino",
+        "magic_school",
+    }:
+        return "lobster", "kurale"
+    return "kurale", "kurale"
 
 
 def _resolve_book_decor(
@@ -70,10 +97,11 @@ def _resolve_book_decor(
     toddler = aid == "1_3"
     stitch = sid == "felt"
     clean_modern = (sid in {"adventure_comic", "paper_cut"}) or (tid in {"cars", "superhero"}) or mature
-    if mature and motifs in {"classic", "royal_floral", "botanical"}:
+    if mature and motifs in {"classic", "royal_floral", "botanical", "playful"}:
         motifs = "craft_clean"
     if sid in {"classic_ru", "watercolor"} and tid == "":
         paper = (252, 247, 234)
+    cover_font, heading_font = _select_fonts(tid, sid, aid)
     return _BookThemeDecor(
         motifs=motifs,
         paper_base=paper,
@@ -81,6 +109,8 @@ def _resolve_book_decor(
         accent_secondary=acc2,
         ink_heading=ink,
         dropcap_fill=cap_fill,
+        cover_font=cover_font,
+        heading_font=heading_font,
         mature=mature,
         toddler=toddler,
         stitch_border=stitch,
@@ -95,6 +125,14 @@ _FONT_BOLD = _FONTS_DIR / "NotoSans-Bold.ttf"
 _FONT_DISPLAY = _FONTS_DIR / "YesevaOne-Regular.ttf"
 _FONT_SERIF = _FONTS_DIR / "Lora-VariableFont_wght.ttf"
 _FONT_SERIF_ITALIC = _FONTS_DIR / "Lora-Italic-VariableFont_wght.ttf"
+_DISPLAY_FONTS: dict[str, Path] = {
+    "kurale": _FONTS_DIR / "Kurale-Regular.ttf",
+    "lobster": _FONTS_DIR / "Lobster-Regular.ttf",
+    "alice": _FONTS_DIR / "Alice-Regular.ttf",
+    "balsamiq": _FONTS_DIR / "BalsamiqSans-Bold.ttf",
+    "russo": _FONTS_DIR / "RussoOne-Regular.ttf",
+    "yeseva": _FONT_DISPLAY,
+}
 
 # ~200 DPI сохраняет высокую чёткость печати дома/в типографии и компактный вес PDF для отправки в чат.
 _RENDER_SCALE = 200.0 / 300.0
@@ -107,9 +145,13 @@ def _font(size: int, *, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFon
     return ImageFont.load_default()
 
 
-def _display_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    if _FONT_DISPLAY.is_file():
-        return ImageFont.truetype(str(_FONT_DISPLAY), max(12, int(size)))
+def _display_font(size: int, *, font_key: str = "kurale") -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    cand = _DISPLAY_FONTS.get((font_key or "").strip().lower())
+    if cand and cand.is_file():
+        return ImageFont.truetype(str(cand), max(12, int(size)))
+    for fallback in (_DISPLAY_FONTS["kurale"], _FONT_DISPLAY):
+        if fallback.is_file():
+            return ImageFont.truetype(str(fallback), max(12, int(size)))
     return _font(size, bold=True)
 
 
@@ -381,6 +423,26 @@ def _draw_theme_accent(
         pr = max(2, int(r * 0.42))
         for dx, dy in ((0, -pr), (pr, 0), (0, pr), (-pr, 0)):
             draw.ellipse((cx + dx - pr, cy + dy - pr, cx + dx + pr, cy + dy + pr), fill=color)
+    elif motifs == "wizard":
+        # 8-лучевая волшебная звезда-магия + искорка
+        _draw_sparkle(draw, cx, cy, r, color)
+        dr = max(3, int(r * 0.65))
+        draw.polygon(
+            [(cx - dr, cy - dr), (cx, cy - max(2, dr // 3)), (cx + dr, cy - dr), (cx + max(2, dr // 3), cy),
+             (cx + dr, cy + dr), (cx, cy + max(2, dr // 3)), (cx - dr, cy + dr), (cx - max(2, dr // 3), cy)],
+            fill=color,
+        )
+    elif motifs == "paw":
+        # Симпатичный след лапки
+        pr = max(3, int(r * 0.48))
+        draw.ellipse((cx - pr, cy - int(pr * 0.3), cx + pr, cy + int(pr * 1.1)), fill=color)
+        tr = max(2, int(r * 0.24))
+        for tx_o, ty_o in ((-int(r * 0.58), -int(r * 0.48)), (0, -int(r * 0.72)), (int(r * 0.58), -int(r * 0.48))):
+            draw.ellipse((cx + tx_o - tr, cy + ty_o - tr, cx + tx_o + tr, cy + ty_o + tr), fill=color)
+    elif motifs == "playful":
+        _draw_sparkle(draw, cx, cy, r, color)
+        hr = max(3, int(r * 0.75))
+        draw.ellipse((cx - hr, cy - hr, cx + hr, cy + hr), outline=color, width=max(1, r // 5))
     elif motifs in {"dynamic", "craft_clean", "slavic"}:
         pts = [(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)]
         if motifs == "dynamic":
@@ -540,16 +602,24 @@ def _create_storybook_page_canvas(
     tint_a, tint_b = _sample_pastel_tints(palette_img, base_rgb=pbase)
     base = Image.new("RGBA", (target_w, target_h), (pbase[0], pbase[1], pbase[2], 255))
 
+    # Подмешиваем пастель самой темы в акварельные пятна, чтобы каждый мир считывался мгновенно
+    acc2 = active_decor.accent_secondary
+    theme_wash = (
+        int(pbase[0] * 0.76 + acc2[0] * 0.24),
+        int(pbase[1] * 0.76 + acc2[1] * 0.24),
+        int(pbase[2] * 0.76 + acc2[2] * 0.24),
+    )
+
     # Акварельные пятна рендерятся на 1/4 масштаба (в 16 раз быстрее без потери мягкости)
     sw, sh = max(64, target_w // 4), max(64, target_h // 4)
-    wash_small = Image.new("RGBA", (sw, sh), (tint_b[0], tint_b[1], tint_b[2], 62))
+    wash_small = Image.new("RGBA", (sw, sh), (tint_b[0], tint_b[1], tint_b[2], 74))
     wdraw = ImageDraw.Draw(wash_small)
     rng = random.Random(seed + 42)
     blobs = (
-        (-int(sw * 0.12), -int(sh * 0.10), int(sw * 0.72), tint_a, 185),
-        (int(sw * 0.42), -int(sh * 0.12), int(sw * 0.70), tint_b, 165),
-        (int(sw * 0.28), int(sh * 0.50), int(sw * 0.78), tint_a, 180),
-        (-int(sw * 0.14), int(sh * 0.55), int(sw * 0.66), tint_b, 155),
+        (-int(sw * 0.12), -int(sh * 0.10), int(sw * 0.72), theme_wash, 210),
+        (int(sw * 0.42), -int(sh * 0.12), int(sw * 0.70), tint_a, 180),
+        (int(sw * 0.28), int(sh * 0.50), int(sw * 0.78), theme_wash, 200),
+        (-int(sw * 0.14), int(sh * 0.55), int(sw * 0.66), tint_b, 175),
     )
     for bx, by, rad, col, alpha in blobs:
         wdraw.ellipse((bx, by, bx + rad, by + rad), fill=(col[0], col[1], col[2], alpha))
@@ -567,9 +637,27 @@ def _create_storybook_page_canvas(
     margin = int(min(target_w, target_h) * 0.032)
     acc = active_decor.accent_primary
 
+    # Заметная деликатная тематическая рамка-окантовка по краю листа
+    frame_box = (margin, margin, target_w - margin, target_h - margin)
+    frame_col = (acc2[0], acc2[1], acc2[2], 145)
+    if active_decor.stitch_border:
+        _draw_stitched_rect(ddraw, frame_box, radius=max(12, int(margin * 0.5)), color=(acc[0], acc[1], acc[2], 135), width=2)
+    elif active_decor.motifs == "pirate":
+        _draw_stitched_rect(ddraw, frame_box, radius=max(10, int(margin * 0.4)), color=(acc[0], acc[1], acc[2], 125), width=2)
+    else:
+        ddraw.rounded_rectangle(frame_box, radius=max(10, int(margin * 0.45)), outline=frame_col, width=2)
+        if active_decor.motifs in {"wizard", "slavic"} or active_decor.mature:
+            pad_in = max(6, margin // 5)
+            ddraw.rounded_rectangle(
+                (margin + pad_in, margin + pad_in, target_w - margin - pad_in, target_h - margin - pad_in),
+                radius=max(8, int(margin * 0.35)),
+                outline=(acc[0], acc[1], acc[2], 90),
+                width=1,
+            )
+
     # Для 10+ и взрослых убираем детское конфетти по полям — остаётся чистая книжная эстетика
     if not active_decor.mature and active_decor.motifs != "dynamic":
-        for _ in range(30):
+        for _ in range(34):
             sx = rng.randint(margin, target_w - margin)
             sy = rng.randint(margin, target_h - margin)
             near_edge = (
@@ -580,11 +668,11 @@ def _create_storybook_page_canvas(
             )
             if not near_edge:
                 continue
-            sr = rng.randint(max(4, target_w // 190), max(8, target_w // 105))
-            _draw_theme_accent(ddraw, sx, sy, sr, active_decor.motifs, (acc[0], acc[1], acc[2], rng.randint(75, 145)))
+            sr = rng.randint(max(5, target_w // 175), max(9, target_w // 92))
+            _draw_theme_accent(ddraw, sx, sy, sr, active_decor.motifs, (acc[0], acc[1], acc[2], rng.randint(90, 165)))
 
-    f_len = max(44, int(min(target_w, target_h) * 0.055))
-    corner_col = (acc[0], acc[1], acc[2], 180)
+    f_len = max(52, int(min(target_w, target_h) * 0.068))
+    corner_col = (acc[0], acc[1], acc[2], 205)
     _draw_theme_corner(ddraw, margin, margin, 1, 1, f_len, active_decor, corner_col)
     _draw_theme_corner(ddraw, target_w - margin, margin, -1, 1, f_len, active_decor, corner_col)
     _draw_theme_corner(ddraw, margin, target_h - margin, 1, -1, f_len, active_decor, corner_col)
@@ -674,39 +762,48 @@ def _make_qr_image(url: str, size_px: int) -> Image.Image:
         return im.convert("RGB").resize((size_px, size_px), Image.Resampling.NEAREST)
 
 
-def stamp_cover_title(raw_cover: bytes, title: str) -> bytes:
-    """Накладывает сказочный заголовок на обложку (полностью вмещает все строки, без обрезки слов)."""
+def stamp_cover_title(
+    raw_cover: bytes,
+    title: str,
+    *,
+    theme_id: str = "",
+    style_id: str = "",
+    age_id: str = "",
+) -> bytes:
+    """Накладывает сказочный заголовок на обложку шрифтом под жанр/стиль/возраст (без обрезки слов)."""
+    decor = _resolve_book_decor(theme_id=theme_id, style_id=style_id, age_id=age_id)
     with Image.open(BytesIO(raw_cover)) as src:
         img = src.convert("RGBA")
     w, h = img.size
 
     grad = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     gdraw = ImageDraw.Draw(grad)
-    fade_top = int(h * 0.65)
+    fade_top = int(h * 0.63)
     span = max(1, h - fade_top)
     for y in range(fade_top, h):
         t = (y - fade_top) / span
-        alpha = int(140 * (t ** 1.45))
-        gdraw.line([(0, y), (w, y)], fill=(16, 10, 24, alpha))
+        alpha = int(152 * (t ** 1.42))
+        gdraw.line([(0, y), (w, y)], fill=(14, 10, 24, alpha))
     img = Image.alpha_composite(img, grad)
 
     text_clean = (title or "").strip() or "Волшебная сказка"
     pad_x = int(w * 0.06)
-    box = (pad_x, int(h * 0.69), w - pad_x, h - int(h * 0.045))
+    box = (pad_x, int(h * 0.67), w - pad_x, h - int(h * 0.068))
     tmp_draw = ImageDraw.Draw(img)
-    stroke_w = max(3, int(round(w * 0.0062)))
+    stroke_w = max(3, int(round(w * 0.0064)))
+    font_factory = lambda s: _display_font(s, font_key=decor.cover_font)
     fnt, lines, lh = _fit_text_block(
         tmp_draw,
         text_clean,
         box,
-        max_font=int(w * 0.064),
-        min_font=max(20, int(w * 0.024)),
-        font_factory=_display_font,
-        line_mult=1.24,
+        max_font=int(w * 0.066),
+        min_font=max(20, int(w * 0.025)),
+        font_factory=font_factory,
+        line_mult=1.22,
         stroke_width=stroke_w,
     )
     total_h = len(lines) * lh
-    start_y = max(box[1], box[3] - total_h - max(6, int(h * 0.012)))
+    start_y = max(box[1], box[3] - total_h - max(12, int(h * 0.014)))
 
     shadow_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     sdraw = ImageDraw.Draw(shadow_layer)
@@ -718,16 +815,20 @@ def stamp_cover_title(raw_cover: bytes, title: str) -> bytes:
         lx = box[0] + max(0, (box[2] - box[0] - lw) // 2)
         line_positions.append((lx, cur_y, line))
         sdraw.text(
-            (lx, cur_y + max(2, int(h * 0.0045))),
+            (lx, cur_y + max(3, int(h * 0.005))),
             line,
             font=fnt,
-            fill=(14, 8, 22, 205),
-            stroke_width=stroke_w + 2,
-            stroke_fill=(14, 8, 22, 205),
+            fill=(10, 6, 20, 215),
+            stroke_width=stroke_w + 3,
+            stroke_fill=(10, 6, 20, 215),
         )
         cur_y += lh
-    shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(radius=max(3, int(w * 0.007))))
+    shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(radius=max(3, int(w * 0.008))))
     img = Image.alpha_composite(img, shadow_layer).convert("RGB")
+
+    cool_theme = theme_id in {"new_year", "space", "ocean", "cars", "superhero"}
+    stroke_fill = (20, 28, 62) if cool_theme else (56, 26, 14)
+    text_fill = (255, 251, 232) if cool_theme else (255, 246, 212)
 
     draw = ImageDraw.Draw(img)
     for lx, ly, line in line_positions:
@@ -735,10 +836,20 @@ def stamp_cover_title(raw_cover: bytes, title: str) -> bytes:
             (lx, ly),
             line,
             font=fnt,
-            fill=(255, 245, 214),
+            fill=text_fill,
             stroke_width=stroke_w,
-            stroke_fill=(54, 28, 12),
+            stroke_fill=stroke_fill,
         )
+
+    # Тонкое декоративное украшение под заголовком обложки с чистым зазором от текста
+    if not decor.mature:
+        mid_x = w // 2
+        orn_y = min(h - max(18, int(h * 0.024)), cur_y + max(16, int(h * 0.018)))
+        orn_w = int(w * 0.14)
+        gold_line = (248, 224, 152) if not cool_theme else (214, 232, 255)
+        draw.line([(mid_x - orn_w, orn_y), (mid_x - 16, orn_y)], fill=gold_line, width=2)
+        draw.line([(mid_x + 16, orn_y), (mid_x + orn_w, orn_y)], fill=gold_line, width=2)
+        _draw_theme_accent(draw, mid_x, orn_y, max(6, int(w * 0.008)), decor.motifs, gold_line)
 
     out = BytesIO()
     img.save(out, format="JPEG", quality=92, optimize=True)
@@ -783,7 +894,7 @@ def _draw_chapter_header(
 
     head_top = eb[3] + max(4, int(min_dim * 0.006))
     head_fs = max(20, int(min_dim * title_scale))
-    head_fnt = _display_font(head_fs)
+    head_fnt = _display_font(head_fs, font_key=decor.heading_font)
     head_lines = _wrap_lines(draw, clean_scene_title, head_fnt, col_w)[:max_title_lines]
     hlh = int(head_fs * 1.22)
     hy = head_top
@@ -832,7 +943,7 @@ def _draw_dropcap_box(
             outline=(acc2[0], acc2[1], acc2[2], 175),
             width=1,
         )
-    cap_fnt = _display_font(int(cap_box_sz * 0.70))
+    cap_fnt = _display_font(int(cap_box_sz * 0.70), font_key=decor.heading_font)
     cb = draw.textbbox((0, 0), cap_char, font=cap_fnt)
     cw, ch = cb[2] - cb[0], cb[3] - cb[1]
     draw.text(
@@ -968,7 +1079,7 @@ def _render_cover_page(
             tbox,
             max_font=max(38, int(min(target_w, target_h) * 0.060)),
             min_font=24,
-            font_factory=_display_font,
+            font_factory=lambda s: _display_font(s, font_key=active_decor.heading_font),
             line_mult=1.22,
         )
         cy = tbox[1] + max(0, (tbox[3] - tbox[1] - len(tlines) * tlh) // 2)
@@ -1090,7 +1201,13 @@ def _render_outro_qr_page(
 
         t_box = (left_x0 + 8, ded_y + 10, left_x1 - 8, int(target_h * 0.67))
         t_fnt, t_lines, t_lh = _fit_text_block(
-            draw, title, t_box, max_font=int(min_dim * 0.042), min_font=22, font_factory=_display_font, line_mult=1.2
+            draw,
+            title,
+            t_box,
+            max_font=int(min_dim * 0.042),
+            min_font=22,
+            font_factory=lambda s: _display_font(s, font_key=active_decor.heading_font),
+            line_mult=1.2,
         )
         cy = t_box[1] + max(0, (t_box[3] - t_box[1] - len(t_lines) * t_lh) // 2)
         for line in t_lines:
@@ -1125,7 +1242,13 @@ def _render_outro_qr_page(
 
         t_box = (pad + 16, ded_y + int(target_h * 0.036), target_w - pad - 16, int(target_h * 0.435))
         t_fnt, t_lines, t_lh = _fit_text_block(
-            draw, title, t_box, max_font=int(min_dim * 0.044), min_font=22, font_factory=_display_font, line_mult=1.20
+            draw,
+            title,
+            t_box,
+            max_font=int(min_dim * 0.044),
+            min_font=22,
+            font_factory=lambda s: _display_font(s, font_key=active_decor.heading_font),
+            line_mult=1.20,
         )
         cy = t_box[1] + max(0, (t_box[3] - t_box[1] - len(t_lines) * t_lh) // 2)
         for line in t_lines[:3]:
@@ -1202,7 +1325,7 @@ def _render_outro_qr_page(
     tx0, ty0, tx1, ty1 = txt_box
     tw = max(120, tx1 - tx0)
 
-    q_head_fnt = _display_font(max(20, int(min_dim * 0.028)))
+    q_head_fnt = _display_font(max(20, int(min_dim * 0.028)), font_key=active_decor.heading_font)
     q_head_lines = _wrap_lines(draw, "Песня или колыбельная к этой сказке!", q_head_fnt, tw)[:2]
     q_hh = int(max(20, int(min_dim * 0.028)) * 1.22)
     head_gap = max(8, int(min_dim * 0.008))

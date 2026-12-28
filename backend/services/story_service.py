@@ -390,7 +390,13 @@ class StoryService:
                 resolution="1K",
                 idempotency_prefix=f"cov-{book_id}",
             )
-            stamped = stamp_cover_title(raw_cover, plan.title)
+            stamped = stamp_cover_title(
+                raw_cover,
+                plan.title,
+                theme_id=theme_id,
+                style_id=style_id,
+                age_id=age_id,
+            )
         except Exception:
             _remove_file_quiet(str(photo_path))
             raise
@@ -502,7 +508,13 @@ class StoryService:
             resolution="1K",
             idempotency_prefix=f"reroll-{book_id}-{next_seed}",
         )
-        stamped = stamp_cover_title(raw_cover, book["title"])
+        stamped = stamp_cover_title(
+            raw_cover,
+            book["title"],
+            theme_id=book["theme_id"],
+            style_id=book["style_id"],
+            age_id=book["age_id"],
+        )
         clean_cover_path = _story_dir(book_id) / "cover_clean.jpg"
         clean_cover_path.write_bytes(raw_cover)
         cover_path = _story_dir(book_id) / "cover.jpg"

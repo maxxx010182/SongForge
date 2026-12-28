@@ -995,5 +995,15 @@ def test_extra_story_admin_ids_show_free_test_button(tmp_path: Path, monkeypatch
 
         bot.handle_update(_cb_upd(uid, f"admin_free_test:{book['id']}"))
         assert svc.get_book(book["id"])["status"] == "queued"
+        assert "5–15 минут" in api.sent[-1]["text"]
+
+        # Screen 3: только форматы PDF + Меню и Поддержка (без преждевременной песни/новой сказки)
+        bot.notify_order_paid(svc.get_book(book["id"]))
+        assert "5–15 минут" in api.sent[-1]["text"]
+        bot._send_ready_formats(svc.get_contact_by_id(contact["id"]), {**svc.get_book(book["id"]), "status": "done"})
+        ready_btns = [b["text"] for row in api.sent[-1]["buttons"] for b in row]
+        assert any("Книга А4" in t for t in ready_btns)
+        assert "🏠 Меню" in ready_btns and "💬 Поддержка" in ready_btns
+        assert not any("Песня" in t or "Создать ещё" in t for t in ready_btns)
     finally:
         _cleanup_story_uid(uid)

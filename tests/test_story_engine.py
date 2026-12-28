@@ -539,6 +539,16 @@ def test_adaptive_book_decor_and_mirror_spreads(tmp_path: Path, monkeypatch) -> 
         pdf_path, _ = svc.ensure_pdf_for_format(book_id=book_id, format_id="a4_landscape")
         assert pdf_path.is_file()
         assert seen_meta == [("space", "felt", "1_3")]
+
+        # Проверяем уникальные мотивы и подбор шрифтов обложки (Вариант Б)
+        from backend.services.story_pdf_builder import stamp_cover_title
+        d_wizard = _resolve_book_decor(theme_id="magic_school", style_id="pixar_3d", age_id="4_6")
+        d_pet = _resolve_book_decor(theme_id="pet", style_id="felt", age_id="4_6")
+        d_toys = _resolve_book_decor(theme_id="toys", style_id="watercolor", age_id="4_6")
+        assert d_wizard.motifs == "wizard" and d_wizard.cover_font == "lobster"
+        assert d_pet.motifs == "paw" and d_pet.cover_font == "balsamiq" and d_pet.stitch_border is True
+        assert d_toys.motifs == "playful" and d_toys.cover_font == "balsamiq"
+        assert stamp_cover_title(sample_png, "Ариша и Тайна Книги", theme_id="magic_school", style_id="pixar_3d")[:2] == b"\xff\xd8"
     finally:
         with get_connection() as conn:
             c = conn.execute("SELECT id FROM story_contacts WHERE max_user_id = ?", (str(uid),)).fetchone()
