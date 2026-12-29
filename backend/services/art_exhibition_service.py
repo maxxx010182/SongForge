@@ -413,20 +413,29 @@ def _moderate_with_llm(
     if KIE_API_KEY and preview_url:
         data_url = _load_image_data_url(preview_url)
         if data_url:
-            try:
-                raw = KieClient().complete_with_image(
-                    system_prompt=_MODERATION_VISION_SYSTEM,
-                    user_text=payload,
-                    image_data_url=data_url,
-                    max_tokens=180,
-                    temperature=0.0,
-                )
-                parsed = _parse_verdict_json(raw)
-                if parsed:
-                    verdict, reason = parsed
-                    return verdict, reason, f"tier2_vision_{verdict}"
-            except Exception as exc:
-                log.info("art_exhibition vision check unavailable/fallback to text: %s", exc)
+            from backend import settings as _settings
+
+            models = tuple(
+                getattr(_settings, "STORY_VISION_MODELS", ())
+                or ("gpt-5-2", "gemini-3.1-pro")
+            )
+            kie = KieClient()
+            for model_name in models:
+                try:
+                    raw = kie.complete_with_image(
+                        system_prompt=_MODERATION_VISION_SYSTEM,
+                        user_text=payload,
+                        image_data_url=data_url,
+                        model=model_name,
+                        max_tokens=180,
+                        temperature=0.0,
+                    )
+                    parsed = _parse_verdict_json(raw)
+                    if parsed:
+                        verdict, reason = parsed
+                        return verdict, reason, f"tier2_vision_{verdict}"
+                except Exception as exc:
+                    log.info("art_exhibition vision check %s failed: %s", model_name, exc)
 
     try:
         client = get_llm_client()
@@ -461,12 +470,12 @@ def moderate_submission(
 ) -> tuple[str, str, str]:
     """
     3-уровневая модерация перед публикацией на Арт-выставку.
-    Личные фото разрешаются при наличии подтверждённого согласия по ст. 152.1 ГК РФ.
+    Личные фото разрешаются при наличии подтверждённого согласия.
     """
     if has_references and not consent_accepted:
         raise ExhibitionError(
             400,
-            "Чтобы опубликовать работу с фото-референсом на общую Арт-выставку, подтвердите согласие по ст. 152.1 ГК РФ и 152-ФЗ.",
+            "Чтобы опубликовать работу с фото-референсом на общую Арт-выставку, подтвердите согласие на публикацию.",
         )
 
     combined = " ".join(part for part in (title, prompt, card_text) if part).strip()

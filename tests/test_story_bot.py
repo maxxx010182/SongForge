@@ -252,7 +252,8 @@ def test_full_storybook_funnel_rerolls_nudges_payment_and_pdf(tmp_path: Path, mo
         assert "родственников" in api.sent[-1]["text"]
 
         bot.handle_update(_text_upd(uid, "любит рыжего котёнка"))
-        assert "152-ФЗ" in api.sent[-1]["text"]
+        assert "Согласие перед загрузкой фото" in api.sent[-1]["text"]
+        assert "удаляется автоматически" in api.sent[-1]["text"]
 
         # Фото до согласия не принимается
         bot.handle_update(_photo_upd(uid))

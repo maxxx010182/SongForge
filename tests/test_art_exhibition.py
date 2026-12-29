@@ -113,14 +113,14 @@ def test_exhibition_reference_photos_require_consent_and_log_in_db(tmp_path, mon
     uid, sess = _create_verified_user("ex_ref_consent@example.com")
     ref_img = _insert_studio_image(user_id=uid, has_references=1, prompt="Я с козой у ёлки")
 
-    # Без галочки согласия по 152.1 ГК РФ не пускает
+    # Без галочки согласия не пускает
     no_consent = client.post(
         f"/api/images/{ref_img}/publish-exhibition",
         json={"title": "Мой Новый год", "consent_accepted": False},
         cookies=sess,
     )
     assert no_consent.status_code == 400
-    assert "152.1" in no_consent.json()["detail"]
+    assert "согласие" in no_consent.json()["detail"].lower()
 
     # С галочкой согласия проходит Vision + сохраняет public_consent_at + уведомляет Макс
     ok = client.post(
@@ -383,8 +383,65 @@ def test_exhibition_3x3_6tabs_and_admin_ui():
     for needle in (
         'id="artExSeedBtn"',
         'id="artExNewCreateBtn"',
+        'value="9:16"',
         "/api/admin/art-exhibition/seed-masterpieces",
         "/api/admin/art-exhibition/create",
         "/likes",
     ):
         assert needle in admin_html, f"Missing {needle} in admin.html"
+
+
+def test_exhibition_vision_uses_story_vision_models_order_and_fallback(monkeypatch, tmp_path):
+    from backend import settings as _settings
+    from backend.services import kie_client
+
+    img_file = tmp_path / "sample.jpg"
+    buf = io.BytesIO()
+    Image.new("RGB", (48, 48), (120, 180, 220)).save(buf, format="JPEG")
+    img_file.write_bytes(buf.getvalue())
+
+    monkeypatch.setattr(art_exhibition_service, "KIE_API_KEY", "test-kie-key")
+    monkeypatch.setattr(
+        art_exhibition_service,
+        "_load_image_data_url",
+        lambda _url: "data:image/jpeg;base64,AAAA",
+    )
+    monkeypatch.setattr(_settings, "STORY_VISION_MODELS", ("gpt-5-2", "gemini-3.1-pro"))
+
+    calls: list[str] = []
+
+    class FakeKieClient:
+        def complete_with_image(self, **kwargs):
+            model = str(kwargs.get("model") or "")
+            calls.append(model)
+            if model == "gpt-5-2":
+                return '{"verdict": "approve", "reason": "Хорошая открытка"}'
+            raise AssertionError(f"Should not call {model}")
+
+    monkeypatch.setattr(kie_client, "KieClient", FakeKieClient)
+    monkeypatch.setattr(art_exhibition_service, "KieClient", FakeKieClient)
+    verdict, reason, tier = art_exhibition_service._moderate_with_llm(
+        "Постер", "Козёл 2027", "", preview_url=str(img_file)
+    )
+    assert verdict == "approve"
+    assert tier == "tier2_vision_approve"
+    assert "Хорошая" in reason
+    assert calls == ["gpt-5-2"]
+
+    calls.clear()
+
+    class FallbackKieClient:
+        def complete_with_image(self, **kwargs):
+            model = str(kwargs.get("model") or "")
+            calls.append(model)
+            if model == "gpt-5-2":
+                raise RuntimeError("Kie error 500")
+            return '{"verdict": "review", "reason": "На проверку"}'
+
+    monkeypatch.setattr(art_exhibition_service, "KieClient", FallbackKieClient)
+    verdict2, _, tier2 = art_exhibition_service._moderate_with_llm(
+        "Постер", "Портрет", "", preview_url=str(img_file)
+    )
+    assert verdict2 == "review"
+    assert tier2 == "tier2_vision_review"
+    assert calls == ["gpt-5-2", "gemini-3.1-pro"]

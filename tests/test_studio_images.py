@@ -448,6 +448,12 @@ def test_art_studio_ui_present_and_clean():
     assert 'id="profileBrushes"' in html
     assert 'id="artStudioForm"' in html
     assert 'id="artRefConsentCheckbox"' in html
+    assert 'resetArtComposerAfterReady' in html
+    assert '.art-prompt-footer' in html
+    assert 'Подтверждаю право использовать эти фото и согласие изображённых лиц' in html
+    assert 'по ст. 152.1 ГК РФ' not in html
+    assert 'сразу удаляются (152-ФЗ)' not in html
+    assert '1-я обложка бесплатно, 152-ФЗ' not in html
     assert 'lib-menu-cover' in html
     assert 'compressArtReferenceFile' in html
     assert 'applyArtVisibilityUI' in html

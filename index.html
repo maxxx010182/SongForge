@@ -80,7 +80,7 @@
           "name": "Кому принадлежат права и безопасно ли загружать фото?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "После выкупа трека полные права на него ваши. Загруженные фото-референсы используются только для генерации вашей открытки и сразу удаляются после обработки по 152-ФЗ."
+            "text": "После выкупа трека полные права на него ваши. Загруженные фото-референсы используются только для генерации вашей открытки и сразу удаляются после обработки."
           }
         }
       ]
@@ -495,12 +495,15 @@
         .art-select-pill:hover,.art-select-pill:focus{border-color:rgba(var(--sf-accent-rgb),.55)}
         .art-select-pill option{background:#18181b;color:#fafafa}
 
-        .art-prompt-wrap{position:relative}
+        .art-prompt-wrap{position:relative;display:flex;flex-direction:column;gap:.45rem;background:rgba(0,0,0,.44);border:1px solid rgba(255,255,255,.12);border-radius:1rem;padding:.75rem .9rem .6rem;transition:border-color .15s}
+        .art-prompt-wrap:focus-within{border-color:var(--sf-accent)}
+        .art-prompt-wrap:has(textarea[aria-invalid="true"]){border-color:#f87171}
         .art-control{width:100%;box-sizing:border-box;background:rgba(0,0,0,.44);border:1px solid rgba(255,255,255,.12);border-radius:1rem;padding:.75rem .9rem;font:inherit;font-size:max(1rem,1em);line-height:1.45;color:#fafafa;outline:none;transition:border-color .15s}
         .art-control:focus{border-color:var(--sf-accent)}
         .art-control[aria-invalid="true"]{border-color:#f87171}
-        textarea.art-control{resize:vertical;min-height:88px;padding-right:6.8rem}
-        .art-inspire-btn{position:absolute;right:.65rem;bottom:.65rem;display:inline-flex;align-items:center;gap:.35rem;padding:.34rem .7rem;border-radius:.7rem;background:rgba(var(--sf-accent-rgb),.16);border:1px solid rgba(var(--sf-accent-rgb),.36);color:var(--sf-accent);font-size:.75rem;font-weight:600;cursor:pointer;transition:background .15s}
+        .art-prompt-wrap textarea.art-control{resize:vertical;min-height:82px;background:transparent;border:0;border-radius:0;padding:0}
+        .art-prompt-footer{display:flex;justify-content:flex-end;align-items:center}
+        .art-inspire-btn{display:inline-flex;align-items:center;gap:.35rem;padding:.34rem .7rem;border-radius:.7rem;background:rgba(var(--sf-accent-rgb),.16);border:1px solid rgba(var(--sf-accent-rgb),.36);color:var(--sf-accent);font-size:.75rem;font-weight:600;cursor:pointer;transition:background .15s}
         .art-inspire-btn:hover{background:rgba(var(--sf-accent-rgb),.28)}
 
         .art-subdrawer{margin-top:.65rem;padding:.75rem .85rem;border-radius:.95rem;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.09)}
@@ -1054,7 +1057,9 @@
             <div class="art-prompt-wrap">
                 <label for="artPromptInput" class="sr-only">Описание изображения</label>
                 <textarea id="artPromptInput" name="prompt" maxlength="4000" class="art-control" placeholder="Опишите своими словами, что нарисовать… (или выберите стиль сверху и нажмите «Пример»)" aria-describedby="artPromptHelp"></textarea>
-                <button type="button" id="artPromptInspireBtn" class="art-inspire-btn"><i class="fa-solid fa-wand-magic-sparkles"></i> Пример</button>
+                <div class="art-prompt-footer">
+                    <button type="button" id="artPromptInspireBtn" class="art-inspire-btn"><i class="fa-solid fa-wand-magic-sparkles"></i> Пример</button>
+                </div>
             </div>
             <div id="artPromptHelp" class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 mt-1.5 px-0.5">
                 <span id="artSongFreeStatus">Доработка идеи включена: опишите замысел в 2–3 словах, а свет, стиль и детали студия додумает сама.</span>
@@ -1081,7 +1086,7 @@
                 <div id="artRefPreviews" class="art-ref-previews hidden"></div>
                 <label id="artRefConsentLabel" for="artRefConsentCheckbox" class="art-consent-box hidden">
                     <input id="artRefConsentCheckbox" name="reference_consent" type="checkbox" class="art-native-check mt-0.5">
-                    <span class="text-xs text-zinc-300 leading-relaxed">Подтверждаю право использовать эти фото (в том числе согласие изображённых лиц по ст. 152.1 ГК РФ). Фото применяются только для этого заказа и сразу удаляются (152-ФЗ).</span>
+                    <span class="text-xs text-zinc-300 leading-relaxed">Подтверждаю право использовать эти фото и согласие изображённых лиц. Фото применяются только для этого заказа и сразу удаляются.</span>
                 </label>
             </div>
 
@@ -1217,7 +1222,7 @@
                 </div>
                 <label id="artExPubConsentWrap" for="artExPubConsentCb" class="art-consent-box">
                     <input id="artExPubConsentCb" type="checkbox" class="art-native-check mt-0.5">
-                    <span class="text-xs text-zinc-300 leading-relaxed">Подтверждаю, что на изображении я лично (18+) либо получено согласие изображённого лица на публикацию на открытой Арт-выставке (ст. 152.1 ГК РФ, 152-ФЗ), отсутствуют несовершеннолетние и запрещённый контент.</span>
+                    <span class="text-xs text-zinc-300 leading-relaxed">Подтверждаю, что на изображении я лично (18+) либо получено согласие изображённого лица на публикацию на открытой Арт-выставке, отсутствуют несовершеннолетние и запрещённый контент.</span>
                 </label>
             </div>
             <div class="art-confirm-actions">
@@ -1366,7 +1371,7 @@
             </a>
             <a href="/legal/consent" target="_blank" rel="noopener" class="block p-5 rounded-2xl border border-white/10 bg-white/3 hover:border-yellow-400/30 hover:bg-yellow-400/5 transition">
                 <div class="text-base font-semibold text-zinc-100 mb-1">Согласие на ПД</div>
-                <p class="text-xs text-zinc-500">Текст согласия по 152-ФЗ</p>
+                <p class="text-xs text-zinc-500">Согласие на обработку данных</p>
             </a>
             <a href="/legal/offer" target="_blank" rel="noopener" class="block p-5 rounded-2xl border border-white/10 bg-white/3 hover:border-yellow-400/30 hover:bg-yellow-400/5 transition">
                 <div class="text-base font-semibold text-zinc-100 mb-1">Публичная оферта</div>
@@ -1405,7 +1410,7 @@
             <div class="faq-item"><div class="faq-question" onclick="toggleFaq(this)"><span>Можно ли редактировать текст перед созданием музыки?</span><i class="fa-solid fa-chevron-down faq-icon"></i></div><div class="faq-answer">Да! После генерации текста есть кнопка «Редактировать», а в Расширенном режиме можно сразу вставить свой готовый текст.</div></div>
             <div class="faq-item"><div class="faq-question" onclick="toggleFaq(this)"><span>Сколько стоит превью?</span><i class="fa-solid fa-chevron-down faq-icon"></i></div><div class="faq-answer">1 пробная генерация песни после входа — бесплатно: сразу можно послушать отрывок 60 сек обоих вариантов. В боте детских сказок по фото в MAX первая обложка также рисуется бесплатно.</div></div>
             <div class="faq-item"><div class="faq-question" onclick="toggleFaq(this)"><span>Чем демо-версия отличается от полной?</span><i class="fa-solid fa-chevron-down faq-icon"></i></div><div class="faq-answer">Отрывок для прослушивания — 60 секунд. Сама песня обычно около 4 минут и после выкупа остаётся в фонотеке. Если демо не выкупить за 14 дней, права на него переходят сервису.</div></div>
-            <div class="faq-item"><div class="faq-question" onclick="toggleFaq(this)"><span>Сколько стоит создать песню, открытку или сказку?</span><i class="fa-solid fa-chevron-down faq-icon"></i></div><div class="faq-answer">1 нота = 149₽ (2 варианта песни или 20 кистей в Арт-студии — до 10 картинок или 5 живых GIF). Пакеты нот: 3=375₽, 5=599₽, 10=899₽. Полная 12-страничная книга-сказка по фото в PDF (в MAX-боте, 1-я обложка бесплатно, 152-ФЗ) — 399₽.</div></div>
+            <div class="faq-item"><div class="faq-question" onclick="toggleFaq(this)"><span>Сколько стоит создать песню, открытку или сказку?</span><i class="fa-solid fa-chevron-down faq-icon"></i></div><div class="faq-answer">1 нота = 149₽ (2 варианта песни или 20 кистей в Арт-студии — до 10 картинок или 5 живых GIF). Пакеты нот: 3=375₽, 5=599₽, 10=899₽. Полная 12-страничная книга-сказка по фото в PDF (в MAX-боте, 1-я обложка бесплатно, фото сразу удаляется) — 399₽.</div></div>
             <div class="faq-item"><div class="faq-question" onclick="toggleFaq(this)"><span>Как оплатить?</span><i class="fa-solid fa-chevron-down faq-icon"></i></div><div class="faq-answer">В разделе «Пакеты» выберите пакет нот и нажмите «Перейти к оплате» (карты РФ и СБП через GetPlatinum). Промокод, если он у вас есть, вводится прямо на странице оплаты.</div></div>
             <div class="faq-item"><div class="faq-question" onclick="toggleFaq(this)"><span>Можно ли вернуть деньги?</span><i class="fa-solid fa-chevron-down faq-icon"></i></div><div class="faq-answer">За неиспользованные ноты возможен возврат по правилам оферты, за уже созданные песни и обменянные кисти возврат не предусмотрен. При техническом сбое ноты и кисти возвращаются на баланс автоматически.</div></div>
             <div class="faq-item"><div class="faq-question" onclick="toggleFaq(this)"><span>Баланс сгорит, если не использую?</span><i class="fa-solid fa-chevron-down faq-icon"></i></div><div class="faq-answer">Нет, ни ноты, ни кисти не сгорают и хранятся без ограничения по времени.</div></div>
@@ -2915,7 +2920,7 @@ var faqs = [
     { cat:"how", q:"Можно ли редактировать текст перед созданием музыки?", a:"Да! После генерации текста есть кнопка «Редактировать», а в Расширенном режиме можно сразу вставить свой готовый текст." },
     { cat:"how", q:"Сколько стоит превью?", a:"1 пробная генерация песни после входа — бесплатно: сразу можно послушать отрывок 60 сек обоих вариантов. В боте детских сказок по фото в MAX первая обложка также рисуется бесплатно." },
     { cat:"how", q:"Чем демо-версия отличается от полной?", a:"Отрывок для прослушивания — 60 секунд. Сама песня обычно около 4 минут и после выкупа остаётся в фонотеке. Если демо не выкупить за 14 дней, права на него переходят сервису." },
-    { cat:"price", q:"Сколько стоит создать песню, открытку или сказку?", a:"1 нота = 149₽ (2 варианта песни или 20 кистей в Арт-студии — до 10 картинок или 5 живых GIF). Пакеты нот: 3=375₽, 5=599₽, 10=899₽. Полная 12-страничная книга-сказка по фото в PDF (в MAX-боте, 1-я обложка бесплатно, 152-ФЗ) — 399₽." },
+    { cat:"price", q:"Сколько стоит создать песню, открытку или сказку?", a:"1 нота = 149₽ (2 варианта песни или 20 кистей в Арт-студии — до 10 картинок или 5 живых GIF). Пакеты нот: 3=375₽, 5=599₽, 10=899₽. Полная 12-страничная книга-сказка по фото в PDF (в MAX-боте, 1-я обложка бесплатно, фото сразу удаляется) — 399₽." },
     { cat:"price", q:"Как оплатить?", a:"В разделе «Пакеты» выберите пакет нот и нажмите «Перейти к оплате» (карты РФ и СБП через GetPlatinum). Промокод, если он у вас есть, вводится прямо на странице оплаты." },
     { cat:"price", q:"Можно ли вернуть деньги?", a:"За неиспользованные ноты возможен возврат по правилам оферты, за уже созданные песни и обменянные кисти возврат не предусмотрен. При техническом сбое ноты и кисти возвращаются на баланс автоматически." },
     { cat:"price", q:"Баланс сгорит, если не использую?", a:"Нет, ни ноты, ни кисти не сгорают и хранятся без ограничения по времени." },
@@ -4368,6 +4373,21 @@ function setArtGeneratingUI(on,title,sub){
   if(sEl&&sub)sEl.textContent=sub;
 }
 
+function resetArtComposerAfterReady(){
+  var pEl=document.getElementById('artPromptInput');
+  if(pEl){pEl.value='';pEl.removeAttribute('aria-invalid');}
+  var cEl=document.getElementById('artCardTextInput');
+  if(cEl)cEl.value='';
+  toggleArtTextDrawer(false);
+  artState.refFiles=[];
+  var rEl=document.getElementById('artRefsInput');
+  if(rEl)rEl.value='';
+  renderArtRefPreviews();
+  toggleArtPhotoDrawer(false);
+  clearArtFieldInvalid();
+  saveArtDraft();
+}
+
 function startArtPolling(imageId){
   stopArtPoll();
   var tries=0;
@@ -4389,6 +4409,7 @@ function startArtPolling(imageId){
         stopArtPoll();
         setArtGeneratingUI(false);
         renderArtSpotlight(item);
+        resetArtComposerAfterReady();
         await fetchMe();
         if(item.kind==='song_cover'&&item.generation_id){await fetchServerLibrary();renderLibrary();}
         await fetchArtGallery();
