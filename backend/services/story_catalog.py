@@ -118,21 +118,22 @@ STORY_STYLES: tuple[ArtStyle, ...] = (
         label="🧸 Пластилиновый мир",
         short_hint="Настоящая лепка из пластилина (без ткани и фетра)",
         prompt_rule=(
-            "Authentic stop-motion plasticine claymation movie still, pure hand-sculpted modeling clay miniature diorama, "
-            "bold chunky sculpted clay textures and subtle finger sculpting marks across BOTH scenery AND the "
-            "sculpted clay hero (sculpted matte plasticine hair strands, sculpted clay sweater, stylized clay facial "
-            "volume while keeping clear facial likeness, ZERO smooth photorealistic human skin, ZERO fabric, ZERO felt, "
-            "ZERO knitted wool, ZERO fluffy fur, NOT CGI render), warm studio miniature spotlight"
+            "Authentic stop-motion plasticine claymation movie still, pure hand-sculpted modeling clay miniature diorama "
+            "for scenery, props, clothes, and animals, subtle finger sculpting marks across sculpted clay outfits and forest props, "
+            "while the HUMAN hero keeps natural warm skin tone, exact age proportions, and clear facial likeness from Reference image 1 "
+            "(with sculpted clay hair and cozy matte clothing matching the diorama; NEVER distort skin into yellow plastic or grotesque blobs; "
+            "ZERO fabric, ZERO felt, ZERO knitted wool, NOT flat CGI), warm studio miniature spotlight"
         ),
     ),
     ArtStyle(
         id="felt",
         label="🧶 Фетр и вязаная сказка",
-        short_hint="Уютные игрушки из мягкого фетра, пуговок и ниток",
+        short_hint="Уютная вязаная одежда, фетровые звери и мягкий декор",
         prompt_rule=(
-            "Charming handcrafted needle-felted wool and cozy knitted fabric miniature diorama, soft felt storybook puppets, "
-            "delicate stitched cloth details, wooden buttons and wool plush companions, knitted cozy sweater textures "
-            "while keeping clear recognizable face of the hero, warm golden handmade craft studio lighting"
+            "Charming handcrafted needle-felted wool and cozy knitted fabric miniature diorama for scenery, props, "
+            "wooden buttons, clothes, and plush woodland companions, while EVERY HUMAN hero keeps real living human features, "
+            "natural warm human skin tone, natural real age proportions, and clear recognizable facial likeness from Reference image 1 "
+            "(dressed in cozy knitted sweaters and floral embroidered shawls), warm golden handmade craft studio lighting"
         ),
     ),
     ArtStyle(

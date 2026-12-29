@@ -45,6 +45,7 @@ from backend.services.story_writer import (
     build_cover_prompt,
     build_page_illustration_prompt,
     fallback_song_brief,
+    story_needs_critic,
 )
 from backend.settings import DATA_DIR, SITE_URL, STORY_MAX_BOT_TOKEN
 
@@ -755,8 +756,17 @@ class StoryService:
             plan = self._writer.draft_story(**draft_kwargs)
             raw_pages = plan.pages
             story_data["pages"] = raw_pages
-            # Свежий текст уже написан по расширенному ТЗ — не дублируем дорогой второй проход polish_story
+            # Свежий текст уже написан по расширенному ТЗ — не дублируем дорогой второй проход polish_story,
+            # а критика запускаем только если Python-эвристика заметила короткую главу или сбой рода
             story_data["polished"] = True
+            if not story_needs_critic(
+                plan,
+                age_id=book["age_id"],
+                gender=gender,
+                hero_name=book["hero_name"],
+                facts=book["facts"],
+            ):
+                story_data["critic_checked"] = True
             fresh_draft = True
             with get_connection() as conn:
                 conn.execute(
@@ -913,10 +923,14 @@ class StoryService:
         cover_clean = bdir / "cover_clean.jpg"
         cover_path = Path(str(book.get("cover_path") or ""))
         cover_ref = cover_clean if cover_clean.is_file() else cover_path
-        if orig_photo.is_file():
+        has_orig = orig_photo.is_file()
+        if has_orig:
+            # На всех 10 страницах отправляем ТОЛЬКО 1 чистый референс — фото героя,
+            # чтобы не затягивать толпу персонажей или кукольную текстуру с обложки.
             refs.append(orig_photo)
-        if cover_ref.is_file():
+        elif cover_ref.is_file():
             refs.append(cover_ref)
+        qa_ref = orig_photo if has_orig else (cover_ref if cover_ref.is_file() else None)
 
         age = get_age(book["age_id"])
         hero_visual = str(book.get("hero_visual") or story_data.get("hero_visual") or "")
@@ -937,16 +951,19 @@ class StoryService:
                 age_label=age.label,
                 page_num=idx,
                 cast_lock=cast_lock,
-                has_cover_ref=bool(cover_ref.is_file()),
+                has_cover_ref=not has_orig and bool(refs),
+                single_cover_ref=not has_orig and bool(refs),
             )
             try:
-                img_bytes, provider = self._generate_verified_page_image(
+                img_bytes, provider, qa_note = self._generate_verified_page_image(
                     book_id=book_id,
                     page_idx=idx,
                     full_prompt=full_prompt,
                     scene_prompt=scene_prompt,
                     refs=refs,
                     idempotency_prefix=f"pg-{book_id}-{idx}",
+                    ref_photo_path=qa_ref,
+                    chapter_text=text,
                 )
             except StoryImageError as exc:
                 with get_connection() as conn:
@@ -977,6 +994,7 @@ class StoryService:
                     "text": text,
                     "image_path": str(out_img),
                     "provider": provider,
+                    "qa_note": qa_note,
                 }
             )
             with get_connection() as conn:
@@ -1007,6 +1025,26 @@ class StoryService:
             )
         return self.get_book(book_id)  # type: ignore[return-value]
 
+    def _inspect_with_context(
+        self,
+        img_bytes: bytes,
+        *,
+        scene_prompt: str,
+        ref_photo_path: Path | None,
+        chapter_text: str,
+    ) -> tuple[bool, str]:
+        fn = getattr(self._writer, "inspect_story_image", None)
+        if not callable(fn):
+            return True, ""
+        params = inspect.signature(fn).parameters
+        has_varkw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+        kwargs: dict[str, Any] = {"expected_desc": scene_prompt}
+        if ("ref_photo_path" in params or has_varkw) and ref_photo_path is not None:
+            kwargs["ref_photo_path"] = ref_photo_path
+        if ("chapter_text" in params or has_varkw) and chapter_text:
+            kwargs["chapter_text"] = chapter_text
+        return fn(img_bytes, **kwargs)
+
     def _generate_verified_page_image(
         self,
         *,
@@ -1017,8 +1055,14 @@ class StoryService:
         refs: list[Path],
         idempotency_prefix: str,
         prefer_backup: bool = False,
-    ) -> tuple[bytes, str]:
-        """Генерирует иллюстрацию главы и при дефекте Vision QA делает 1 авто-повтор на другой модели."""
+        ref_photo_path: Path | None = None,
+        chapter_text: str = "",
+    ) -> tuple[bytes, str, str]:
+        """Генерирует иллюстрацию и проверяет двухкадровым Vision QA.
+
+        При дефекте: сначала 1 перерисовка на основной gpt-image-2.5 (~1 ₽) с точечной правкой и перепроверкой,
+        и только если обе попытки не прошли QA — эскалация на резерв nano-banana-2 (~2 ₽).
+        """
         gen_kwargs: dict[str, Any] = {
             "prompt": full_prompt,
             "reference_paths": refs,
@@ -1027,40 +1071,75 @@ class StoryService:
             "idempotency_prefix": idempotency_prefix,
         }
         img_params = inspect.signature(self._images.generate_image).parameters
-        if "prefer_backup" in img_params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in img_params.values()):
+        has_prefer_backup = "prefer_backup" in img_params or any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in img_params.values()
+        )
+        if has_prefer_backup:
             gen_kwargs["prefer_backup"] = prefer_backup
         img_bytes, provider = self._images.generate_image(**gen_kwargs)
+        qa_note = "skip"
 
         if settings.STORY_VISION_QA_ENABLED and callable(getattr(type(self._writer), "inspect_story_image", None)):
             try:
-                qa_ok, qa_defect = self._writer.inspect_story_image(
+                qa_ok, qa_defect = self._inspect_with_context(
                     img_bytes,
-                    expected_desc=scene_prompt,
+                    scene_prompt=scene_prompt,
+                    ref_photo_path=ref_photo_path,
+                    chapter_text=chapter_text,
                 )
+                qa_note = "ok"
                 if not qa_ok:
                     log.warning(
-                        "story Vision QA flagged book=%s page=%s (%s): %s; retrying on alternate model",
+                        "story Vision QA flagged book=%s page=%s (%s): %s; retrying on primary model",
                         book_id,
                         page_idx,
                         provider,
                         qa_defect,
                     )
-                    retry_kwargs = dict(gen_kwargs)
-                    retry_kwargs["prompt"] = (
-                        f"{full_prompt} CRITICAL ANATOMY FIX: {qa_defect}. "
-                        f"Strictly TWO natural arms and TWO hands of normal proportions, NO excluded cover animals/objects, faithful scene action."
+                    retry1_kwargs = dict(gen_kwargs)
+                    retry1_kwargs["prompt"] = (
+                        f"{full_prompt} CRITICAL VISUAL FIX: {qa_defect}. "
+                        f"Keep exact single hero likeness/age from Reference image 1, natural skin tone, 2 normal arms, grounded scene physics."
                     )
-                    retry_kwargs["idempotency_prefix"] = f"{idempotency_prefix}-qa"
-                    if "prefer_backup" in img_params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in img_params.values()):
-                        retry_kwargs["prefer_backup"] = not prefer_backup
+                    retry1_kwargs["idempotency_prefix"] = f"{idempotency_prefix}-qa"
                     try:
-                        retry_bytes, retry_provider = self._images.generate_image(**retry_kwargs)
-                        img_bytes, provider = retry_bytes, f"{retry_provider}+qa"
+                        r1_bytes, r1_prov = self._images.generate_image(**retry1_kwargs)
+                        r1_ok, r1_defect = self._inspect_with_context(
+                            r1_bytes,
+                            scene_prompt=scene_prompt,
+                            ref_photo_path=ref_photo_path,
+                            chapter_text=chapter_text,
+                        )
+                        if r1_ok:
+                            return r1_bytes, f"{r1_prov}+qa1", f"fixed1:{qa_defect[:60]}"
+                        # Вторая попытка на основной не прошла -> резервная модель (nano-banana-2)
+                        log.warning(
+                            "story Vision QA retry1 still flagged book=%s page=%s (%s): %s; escalating backup",
+                            book_id,
+                            page_idx,
+                            r1_prov,
+                            r1_defect,
+                        )
+                        if has_prefer_backup:
+                            retry2_kwargs = dict(retry1_kwargs)
+                            retry2_kwargs["prompt"] = (
+                                f"{full_prompt} CRITICAL VISUAL FIX: {r1_defect or qa_defect}. "
+                                f"Render ONE accurate hero matching Reference image 1, zero dolls/clones, clean anatomy."
+                            )
+                            retry2_kwargs["idempotency_prefix"] = f"{idempotency_prefix}-qa2"
+                            retry2_kwargs["prefer_backup"] = not prefer_backup
+                            try:
+                                r2_bytes, r2_prov = self._images.generate_image(**retry2_kwargs)
+                                return r2_bytes, f"{r2_prov}+qa", f"fixed2:{(r1_defect or qa_defect)[:60]}"
+                            except Exception as r2_exc:
+                                log.info("story QA backup retry failed book=%s page=%s: %s", book_id, page_idx, r2_exc)
+                        return r1_bytes, f"{r1_prov}+qa1?", f"warn1:{r1_defect[:60]}"
                     except Exception as retry_exc:
-                        log.info("story Vision QA retry failed for book=%s page=%s: %s", book_id, page_idx, retry_exc)
+                        log.info("story Vision QA retry1 failed for book=%s page=%s: %s", book_id, page_idx, retry_exc)
+                        qa_note = f"err:{qa_defect[:60]}"
             except Exception as qa_exc:
                 log.debug("story Vision QA skipped for book=%s page=%s: %s", book_id, page_idx, qa_exc)
-        return img_bytes, provider
+        return img_bytes, provider, qa_note
 
     def reroll_page_illustration(
         self,
@@ -1119,7 +1198,7 @@ class StoryService:
             f"natural balanced arms and hands, and strict match to the chapter scene."
         )
 
-        img_bytes, provider = self._generate_verified_page_image(
+        img_bytes, provider, _qa_note = self._generate_verified_page_image(
             book_id=book_id,
             page_idx=page_index,
             full_prompt=full_prompt,
@@ -1127,6 +1206,8 @@ class StoryService:
             refs=refs,
             idempotency_prefix=f"rpg-{book_id}-{page_index}-{used + 1}",
             prefer_backup=True,
+            ref_photo_path=cover_ref if refs else None,
+            chapter_text=str(existing_entry.get("text") or page_spec.get("text") or ""),
         )
 
         out_img = bdir / f"page_{page_index:02d}.png"

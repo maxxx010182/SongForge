@@ -149,12 +149,13 @@ class KieClient:
         user_text: str,
         image_data_url: str,
         *,
+        extra_image_urls: list[str] | None = None,
         max_tokens: int = 220,
         temperature: float = 0.0,
         model: str = MODEL_LITE,
         timeout: int = 45,
     ) -> str:
-        """Vision-запрос (текст + data:image/... base64) в OpenAI-совместимом формате."""
+        """Vision-запрос (текст + 1 или несколько data:image/... base64) в OpenAI-совместимом формате."""
         if not KIE_API_KEY:
             raise RuntimeError("KIE_API_KEY is not configured")
         slug = self._resolve_slug(model)
@@ -163,16 +164,17 @@ class KieClient:
             "Authorization": f"Bearer {KIE_API_KEY}",
             "Content-Type": "application/json",
         }
+        user_content: list[dict[str, Any]] = [
+            {"type": "text", "text": user_text},
+            {"type": "image_url", "image_url": {"url": image_data_url}},
+        ]
+        for extra_url in extra_image_urls or ():
+            if extra_url:
+                user_content.append({"type": "image_url", "image_url": {"url": extra_url}})
         body: dict[str, Any] = {
             "messages": [
                 {"role": "system", "content": system_prompt},
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": user_text},
-                        {"type": "image_url", "image_url": {"url": image_data_url}},
-                    ],
-                },
+                {"role": "user", "content": user_content},
             ],
             "stream": False,
             "include_thoughts": False,

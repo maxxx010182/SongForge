@@ -346,7 +346,50 @@ def test_story_image_prefer_backup_and_vision_qa_retry(tmp_path: Path, monkeypat
     assert ok is False
     assert "three arms" in defect
 
-    # 3. StoryService.generate_all_pages перегенерирует бракованный кадр 1 раз с prefer_backup=True
+    # Двухкадровый вызов передаёт и сцену, и оригинал ref_photo_path в extra_image_urls
+    ref_file = tmp_path / "hero_orig.png"
+    ref_file.write_bytes(sample_png)
+    seen_extra: list[list[str]] = []
+
+    def _fake_vision_two_frames(self, system_prompt, user_text, image_data_url, **kwargs):
+        seen_extra.append(list(kwargs.get("extra_image_urls") or []))
+        assert "Image 2 is the original reference photo" in system_prompt
+        return '{"ok": true}'
+
+    monkeypatch.setattr(kie_mod.KieClient, "complete_with_image", _fake_vision_two_frames)
+    ok2, _ = writer.inspect_story_image(
+        sample_png,
+        expected_desc="adult woman near oak tree",
+        ref_photo_path=ref_file,
+        chapter_text="Солнце улыбнулась и подошла к дубу.",
+    )
+    assert ok2 is True
+    assert len(seen_extra) == 1 and len(seen_extra[0]) == 1 and seen_extra[0][0].startswith("data:image/jpeg;base64,")
+
+    # Проверяем story_needs_critic и фильтр без pуppets в felt
+    from backend.services.story_writer import story_needs_critic
+    assert "puppets" not in get_style("felt").prompt_rule.lower()
+    good_plan = StoryPlan(
+        title="Ариша и Лес",
+        moral="Добрая улыбка согревает лучше любых сокровищ.",
+        hero_visual="girl in red coat",
+        cover_scene_prompt="girl in pine forest",
+        pages=[
+            {"scene_title": f"Глава {i}", "text": " ".join(["слово"] * 65), "illustration_prompt": "scene"}
+            for i in range(1, 11)
+        ],
+    )
+    assert story_needs_critic(good_plan, age_id="4_6", gender="girl", hero_name="Ариша") is False
+    short_plan = StoryPlan(
+        title="Ариша и Лес",
+        moral="Добрая улыбка.",
+        hero_visual="girl",
+        cover_scene_prompt="forest",
+        pages=[{"scene_title": "Глава 1", "text": "Короткий текст.", "illustration_prompt": "s"}] * 10,
+    )
+    assert story_needs_critic(short_plan, age_id="4_6", gender="girl", hero_name="Ариша") is True
+
+    # 3. StoryService.generate_all_pages: сначала повтор на основной gpt-image-2.5 (-qa), затем эскалация на nano-banana-2 (-qa2)
     init_db()
     monkeypatch.setattr(ss_mod, "STORY_STORAGE_DIR", tmp_path / "storybooks")
     monkeypatch.setattr(settings, "STORY_VISION_QA_ENABLED", True)
@@ -371,9 +414,9 @@ def test_story_image_prefer_backup_and_vision_qa_retry(tmp_path: Path, monkeypat
                 pages=[],
             )
 
-        def inspect_story_image(self, image_bytes: bytes, *, expected_desc: str = ""):
+        def inspect_story_image(self, image_bytes: bytes, *, expected_desc: str = "", ref_photo_path=None, chapter_text: str = ""):
             if expected_desc.startswith("Defect scene 2"):
-                # Проверяем размер/цвет: первый вариант с 3 руками отклоняем, retry (зеленый) пропускаем
+                # Первый вариант и retry1 (оба gpt-image-2.5 синие) отклоняем, retry2 (зелёный nano-banana-2) пропускаем
                 from PIL import Image
                 from io import BytesIO
                 with Image.open(BytesIO(image_bytes)) as im:
@@ -423,12 +466,39 @@ def test_story_image_prefer_backup_and_vision_qa_retry(tmp_path: Path, monkeypat
             )
         qa_imgs.calls.clear()
         done = svc.generate_all_pages(svc.get_book(book_id))
-        retry_calls = [c for c in qa_imgs.calls if c["prefer_backup"]]
-        assert len(retry_calls) == 1
-        assert retry_calls[0]["prefix"] == f"pg-{book_id}-2-qa"
-        assert "CRITICAL ANATOMY FIX: remove third arm" in retry_calls[0]["prompt"]
+        qa1_calls = [c for c in qa_imgs.calls if c["prefix"] == f"pg-{book_id}-2-qa"]
+        qa2_calls = [c for c in qa_imgs.calls if c["prefix"] == f"pg-{book_id}-2-qa2"]
+        assert len(qa1_calls) == 1 and qa1_calls[0]["prefer_backup"] is False
+        assert "CRITICAL VISUAL FIX: remove third arm" in qa1_calls[0]["prompt"]
+        assert len(qa2_calls) == 1 and qa2_calls[0]["prefer_backup"] is True
         pages_res = __import__("json").loads(done["pages_json"])
         assert pages_res[1]["provider"] == "souz:nano-banana-2+qa"
+        assert str(pages_res[1].get("qa_note") or "").startswith("fixed2:")
+
+        # Проверяем экономную ветку: когда retry1 на основной gpt-image-2.5 сразу проходит QA -> nano-banana-2 не вызывается
+        class _FixOnPrimaryImgs:
+            def __init__(self) -> None:
+                self.calls: list[dict] = []
+
+            def generate_image(self, *, prompt: str, reference_paths=None, aspect_ratio="1:1", resolution="1K", idempotency_prefix="story", prefer_backup=False):
+                self.calls.append({"prefix": idempotency_prefix, "prefer_backup": prefer_backup})
+                if idempotency_prefix.endswith("-qa"):
+                    return _make_sample_png(512, 512, (20, 180, 90)), "souz:gpt-image-2.5"
+                return sample_png, "souz:gpt-image-2.5"
+
+        fix_imgs = _FixOnPrimaryImgs()
+        svc_fix = StoryService(writer=qa_writer, image_engine=fix_imgs)
+        _, prov_fixed, note_fixed = svc_fix._generate_verified_page_image(
+            book_id=book_id,
+            page_idx=2,
+            full_prompt="Scene 2 prompt",
+            scene_prompt="Defect scene 2 at oak",
+            refs=[],
+            idempotency_prefix=f"pg-{book_id}-fix1",
+        )
+        assert prov_fixed == "souz:gpt-image-2.5+qa1"
+        assert note_fixed.startswith("fixed1:")
+        assert all(not c["prefer_backup"] for c in fix_imgs.calls)
     finally:
         with get_connection() as conn:
             c = conn.execute("SELECT id FROM story_contacts WHERE max_user_id = ?", (str(uid),)).fetchone()

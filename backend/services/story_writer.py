@@ -8,6 +8,7 @@ import json
 import re
 from dataclasses import dataclass
 from io import BytesIO
+from pathlib import Path
 
 from backend.logger import log
 from backend.services.art_director import check_art_safety
@@ -208,8 +209,10 @@ def build_page_illustration_prompt(
         )
     else:
         ref_rules = (
-            "The main character must keep the recognizable face, hair, and likeness of the person in the reference photo "
-            f"(age group: {age_label}). "
+            "REFERENCE ROLE (STRICT): Reference image 1 is ONLY for keeping the single main hero's recognizable face, eyes, hair shape, "
+            f"natural skin tone, and exact age group ({age_label}). "
+            "Render STRICTLY ONE main hero matching Reference image 1 (NEVER duplicate/clone the hero, NEVER turn an adult into a child doll or yellow toy puppet). "
+            "ALL outfit details, companions, animals, props, and scenery come strictly from the descriptions below. "
         )
     return (
         f"{style.prompt_rule}. "
@@ -397,8 +400,8 @@ class StoryWriter:
             "{\n"
             '  "title": "Красивое книжное название на русском (2-5 слов, с именем героя)",\n'
             '  "moral": "1 тёплая законченная фраза-мораль на русском (до 180 символов целиком!)",\n'
-            '  "hero_visual": "Brief English visual anchor: hero gender/outfit + ONLY exact pets/companions from user facts (20-35 words)",\n'
-            '  "cover_scene_prompt": "Brief English book cover scene matching plot and ONLY user pets/toys (never add unrequested extra animals unless essential to plot title) (20-35 words, NO text)"\n'
+            '  "hero_visual": "Brief English visual anchor: single main hero gender/age/outfit colors + ONLY exact pets/toys from user facts (20-35 words)",\n'
+            '  "cover_scene_prompt": "Focused English book cover scene with ONLY the single main hero (+ up to 1 companion if in user facts) and world atmosphere — NEVER crowd unrelated extra people, birds, fish, and cats all together on the cover (20-35 words, NO text)"\n'
             "}"
         )
         fallback_title = (seed_title or "").strip() or _join_hero_title(clean_name, plot.title)
@@ -500,17 +503,16 @@ class StoryWriter:
             "• КРИТИЧНО ПРО ОБЛОЖКУ: если на обложке уже есть сюжетный персонаж (например, Золотая рыбка или сова), он обязан реально участвовать в истории, а не исчезать!\n"
             "• Вставь живые короткие реплики героев — сказку будут читать вслух перед сном.\n"
             "• Текст страницы и illustration_prompt точно совпадают по событиям (если в тексте предмет унесло ветром — в кадре он улетает, а не лежит спокойно в руках).\n\n"
-            "Сформируй JSON:\n"
+            "Сформируй JSON (иллюстрации распишет отдельный художник позже, пиши здесь только название, мораль, образ героя и 10 глав текста):\n"
             "{\n"
             '  "title": "Красивое книжное название (2-5 слов, с именем героя)",\n'
             '  "moral": "1 глубокая, тёплая, не банальная фраза-вывод о добре/дружбе/смелости на русском",\n'
-            '  "hero_visual": "Brief English visual anchor: hero outfit colors, gender/hair + exact pets/companions (25-40 words)",\n'
-            '  "cover_scene_prompt": "Brief English visual scene for book cover with hero and companions (25-40 words, NO text)",\n'
+            '  "hero_visual": "Brief English visual anchor: hero outfit colors, gender/age + exact companions (20-35 words)",\n'
+            '  "cover_scene_prompt": "Brief English visual scene for book cover (20-30 words, NO text)",\n'
             '  "pages": [\n'
             "    {\n"
             '      "scene_title": "Короткий красивый заголовок главы на русском (2-4 слова)",\n'
-            f'      "text": "Полноценный литературный фрагмент ({age.words_per_page}) с именем героя, диалогом, ощущениями и строгим соблюдением рода",\n'
-            '      "illustration_prompt": "Rich English children-book scene prompt matching this beat (35-55 words, candid action, NO text)"\n'
+            f'      "text": "Полноценный литературный фрагмент ({age.words_per_page}) с именем героя, диалогом, ощущениями и строгим соблюдением рода"\n'
             "    }\n"
             "  ]\n"
             "}\n"
@@ -743,20 +745,17 @@ class StoryWriter:
         clean_facts = _clean_facts_phrase(facts)
         system = (
             "You are the Lead Children's Book Art Director & Storyboard Artist. "
-            "You receive a 10-page illustrated story in Russian plus the cover description and user details. "
-            "Your critical goal is STRICT plot accuracy, visual variety, and character continuity:\n"
-            f"1) Create a crisp English `cast_lock`: the young {g_word} hero's consistent outfit colors + EXACT list/count/appearance "
-            "of ONLY the recurring companions/pets mentioned in `facts` or `hero_visual` (zero rooms/furniture).\n"
-            "2) Write 10 DISTINCT English `illustration_prompt` descriptions faithfully depicting EACH chapter's EXACT Russian text.\n"
-            "   • STRICT CAST PER PAGE (CRITICAL!): Reference image 2 (cover) may contain pets, birds, or a fish that do NOT belong in every scene. "
-            "Start EVERY page prompt with: `ONLY [exact list of characters actually in that chapter's Russian text]. DO NOT include [any cover animal/companion absent from this chapter, e.g. NO cat if cat stays home, NO flying goldfish in dry forest scenes, NO unmentioned animals].` "
-            "And if the Russian chapter introduces a friend (like a bunny or little mouse), EXPLICITLY describe their exact look and action in `illustration_prompt`!\n"
-            "   • EXACT PLOT PROPS & PHYSICS: Depict the exact story event (if the wind blew a map away, show the map swirling away in the wind, NOT held safely; never show fish floating in mid-air without water).\n"
-            "   • EVERY page MUST feature a DIFFERENT camera angle/shot and candid interaction — NEVER 10 identical centered front portraits; move out of the cover's room/backdrop across magical settings.\n"
-            "3) STRICT ANATOMY & PROP LIMIT (CRITICAL): NEVER design poses combining two held props AND reaching/touching at once "
-            "(for example NEVER hold a phone + sketchbook + touch a mirror — that triggers 3-arm AI errors!). "
-            "A character may hold AT MOST ONE item per scene; if touching/hugging something, keep the other hand empty at their side. "
-            "Show strictly one instance of the hero (never duplicate the hero outside clear mirror reflections).\n"
+            "The image generator will ONLY see the original portrait photo of the SINGLE main hero (Reference 1) — NOT the cover image! "
+            "Therefore, visual continuity across all 10 scenes depends 100% on your crystal-clear English descriptions:\n"
+            f"1) Create an immutable English `cast_lock`: exact {g_word} hero age/outfit colors (e.g., cream floral knit dress & burgundy wool shawl) "
+            "PLUS exact fixed species, fur/feather color, and outfit/accessory of EVERY recurring storybook companion "
+            "(for example: `orange tabby cat wearing round gold glasses and a forest-green wool cape` — keep the EXACT same cat color and cape in every scene!).\n"
+            "2) Write 10 DISTINCT English `illustration_prompt` descriptions matching EACH Russian chapter verbatim:\n"
+            "   • STRICT HERO & CAST LOCK: Start EVERY scene naming `ONLY ONE main hero ([exact age/gender], [name])` plus ONLY the exact companions/family present in THAT chapter's Russian text. NEVER add unrequested children or duplicate heroes.\n"
+            "   • GROUNDED PHYSICS & SPATIAL STAGING (CRITICAL): Stone wells, houses, oaks, trails, and cottages MUST sit on solid dry grassy/forest ground NEXT TO water — NEVER place a brick well submerged inside lake water! "
+            "Fish/aquatic creatures MUST stay inside a pond/stream or splashing right at the water surface — NEVER float in mid-air on dry ground.\n"
+            "   • CANDID VISUAL VARIETY: Vary camera angle, distance, and action across all 10 chapters; never repeat a static front portrait.\n"
+            "   • ANATOMY LIMIT: Characters hold AT MOST ONE item per scene; never combine two held props with reaching (prevents 3-arm artifacts).\n"
             "Reply STRICTLY with one valid JSON object without markdown."
         )
         scenes_brief = [
@@ -886,8 +885,10 @@ class StoryWriter:
         image_bytes: bytes,
         *,
         expected_desc: str = "",
+        ref_photo_path: Path | None = None,
+        chapter_text: str = "",
     ) -> tuple[bool, str]:
-        """Vision QA критик иллюстраций: ищет грубый анатомический нейрослоп (3-я рука, лишние конечности, клоны).
+        """Двухкадровый Vision QA критик (оригинал фото + сцена): ищет потерю возраста/лица, клонов, 3 руки и абсурдную физику.
 
         Всегда fail-open `(True, "")` при отсутствии ключа Kie или сетевом сбое.
         """
@@ -910,51 +911,109 @@ class StoryWriter:
 
             with Image.open(BytesIO(image_bytes)) as im:
                 rgb = im.convert("RGB")
-                rgb.thumbnail((512, 512))
+                rgb.thumbnail((768, 768))
                 buf = BytesIO()
-                rgb.save(buf, format="JPEG", quality=78, optimize=True)
+                rgb.save(buf, format="JPEG", quality=82, optimize=True)
                 jpeg_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
         except Exception:
             return True, ""
 
         data_url = f"data:image/jpeg;base64,{jpeg_b64}"
+        extra_urls: list[str] = []
+        if ref_photo_path and isinstance(ref_photo_path, Path) and ref_photo_path.is_file():
+            try:
+                from PIL import Image
+
+                with Image.open(ref_photo_path) as ref_im:
+                    ref_rgb = ref_im.convert("RGB")
+                    ref_rgb.thumbnail((384, 384))
+                    rbuf = BytesIO()
+                    ref_rgb.save(rbuf, format="JPEG", quality=78, optimize=True)
+                    ref_b64 = base64.b64encode(rbuf.getvalue()).decode("ascii")
+                    extra_urls.append(f"data:image/jpeg;base64,{ref_b64}")
+            except Exception:
+                pass
+
+        has_ref = bool(extra_urls)
+        ref_intro = (
+            "Image 1 is the generated storybook illustration. Image 2 is the original reference photo of the real main hero."
+            if has_ref
+            else "Inspect the generated children's storybook illustration."
+        )
         system = (
-            "You are a strict Visual Quality, Anatomy & Story Consistency Inspector for a children's printed fairytale book. "
-            "Inspect the image against the expected scene brief and report ANY unmistakable glaring defect:\n"
-            "1) Extra limbs: a person has 3+ arms, 3 hands, extra legs, or a floating/fused extra limb.\n"
-            "2) Disproportionate limbs: unnaturally tiny/stunted T-Rex arms, giant oversized deformed hands, mismatched arm lengths, or mangled fused limbs.\n"
-            "3) Unintended clone: the main child appears twice side-by-side in the same foreground (ignore natural mirror/water reflections).\n"
-            "4) Broken anatomy or impossible physics: 2 heads on one body, melted unrecognizable face, 5+ legs on an animal, or a fish floating in mid-air on dry land/forest.\n"
-            "5) Excluded character leak: the Scene brief explicitly says `DO NOT include ...` / `NO ...` (such as no cat or no goldfish), yet that exact creature clearly appears in the foreground.\n"
-            "Do NOT fail normal artistic medium textures (clay, felt, paper-cut, watercolor). Only flag clear visual/scene defects.\n"
+            "You are a focused Visual Quality Inspector for a printed personalized storybook. "
+            f"{ref_intro} Report ONLY unmistakable glaring defects:\n"
+            "1) Hero identity, age & doll break: the main hero turned into a completely wrong age (e.g. adult from Image 2 shrunk into a small child doll), "
+            "or became a yellow-skinned/plastic mannequin instead of natural illustrated human features matching Image 2 (artistic watercolor/clay/knit styling of clothes/scenery IS normal!).\n"
+            "2) Unintended hero duplicate: two identical copies/clones of the main hero standing side-by-side in the same foreground (ignore mirror/water reflections).\n"
+            "3) Glaring anatomy error: a human has 3+ arms/hands, fused/mangled giant hands, unnaturally tiny stunted arms, 2 heads, or an animal has 5+ legs.\n"
+            "4) Impossible scene physics: a stone well or indoor house furniture submerged inside open lake water, or a swimming fish floating high in mid-air inside dry woods.\n"
+            "Do NOT reject artistic medium textures, normal minor outfit variations, or plot-consistent companions. Only fail unmistakable glaring defects.\n"
             'Reply STRICTLY with one JSON object: {"ok": true} OR {"ok": false, "defect": "short English fix instruction"}'
         )
+        ctx_text = f" Chapter text (Russian): {' '.join((chapter_text or '').split())[:260]}." if chapter_text else ""
         user_msg = (
-            f"Scene brief: {(expected_desc or 'children storybook illustration')[:260]}\n"
-            "Check every character's arms and hands carefully. Is anatomy clean?"
+            f"Scene brief: {(expected_desc or 'children storybook illustration')[:260]}.{ctx_text}\n"
+            "Check hero age/likeness, hero count, arms/hands, and scene physics. Pass unless a glaring defect exists."
         )
         models = tuple(getattr(settings, "STORY_VISION_MODELS", ()) or ("gpt-5-2", "gemini-3-pro"))
         client = self._llm if self._llm is not None else KieClient()
+        call_kwargs: dict[str, object] = {
+            "max_tokens": 160,
+            "temperature": 0.0,
+            "model": "",
+            "timeout": 25,
+        }
+        if extra_urls:
+            call_kwargs["extra_image_urls"] = extra_urls
         for model_name in models:
             try:
+                call_kwargs["model"] = model_name
                 raw = client.complete_with_image(
                     system,
                     user_msg,
                     data_url,
-                    max_tokens=160,
-                    temperature=0.0,
-                    model=model_name,
-                    timeout=25,
+                    **call_kwargs,
                 )
                 parsed = _parse_story_json(raw)
                 if isinstance(parsed, dict) and "ok" in parsed:
                     if bool(parsed.get("ok")) is False:
-                        defect = " ".join(str(parsed.get("defect") or "Remove third/extra arm and simplify pose").split())[:220]
+                        defect = " ".join(str(parsed.get("defect") or "Keep exact single hero likeness/age and fix anatomy or scene physics").split())[:220]
                         return False, defect
                     return True, ""
             except Exception as exc:
                 log.info("story Vision QA %s failed (non-blocking): %s", model_name, exc)
         return True, ""
+
+
+def story_needs_critic(
+    plan: StoryPlan,
+    *,
+    age_id: str,
+    gender: str = "",
+    hero_name: str = "",
+    facts: str = "",
+) -> bool:
+    """Быстрая бесплатная проверка качества черновика в Python, чтобы не гонять критика вхолостую."""
+    if not plan or len(plan.pages) < STORY_PAGES_COUNT:
+        return True
+    age = get_age(age_id)
+    min_words = max(18, int(age.min_words) - 8)
+    is_girl = _resolve_is_girl(gender, hero_name)
+    if len((plan.moral or "").strip()) < 12 or len((plan.title or "").strip()) < 3:
+        return True
+    for page in plan.pages[:STORY_PAGES_COUNT]:
+        text = str(page.get("text") or "").strip()
+        if len(text.split()) < min_words:
+            return True
+        if re.search(r"\bлюбил[ао]?\s+Есть\b|\bрядом\s+был[аи]?\s+У\s+нас\s+есть\b", text, re.IGNORECASE):
+            return True
+        # Грубая проверка смешения рода главного героя без других людей
+        if is_girl is True and facts == "" and re.search(r"(?:^|[.!?]\s+)Он\s+(?:пошёл|пошел|сказал|увидел|понял|вернулся)\b", text):
+            return True
+        if is_girl is False and facts == "" and re.search(r"(?:^|[.!?]\s+)Она\s+(?:пошла|сказала|увидела|поняла|вернулась)\b", text):
+            return True
+    return False
 
 
 def _parse_story_json(raw: str) -> dict | None:

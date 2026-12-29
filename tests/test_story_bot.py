@@ -259,7 +259,7 @@ def test_full_storybook_funnel_rerolls_nudges_payment_and_pdf(tmp_path: Path, mo
 
         # Согласие + загрузка фото -> бесплатная обложка 399 ₽
         bot.handle_update(_cb_upd(uid, "consent:accept"))
-        assert "Пришлите фото героя" in api.sent[-1]["text"]
+        assert "1 фото главного героя" in api.sent[-1]["text"]
 
         bot.handle_update(_photo_upd(uid))
         offer_msg = api.sent[-1]
@@ -712,10 +712,10 @@ def test_v232_illustrator_pdf_retry_styles_and_admin_test(
         claimed = process_due_story_jobs(story_service=svc, story_bot=bot, sync=True)
         assert claimed == 1
         assert svc.get_book(book_id)["status"] == "done"
-        # Страницы получали чистую обложку cover_clean.jpg как второй референс
+        # Страницы получают ТОЛЬКО 1 чистый референс лица героя (hero_orig.jpg), без утечки персонажей с обложки
         page_calls = [c for c in fake_images.calls if c["prefix"].startswith(f"pg-{book_id}-")]
         assert len(page_calls) == 10
-        assert all(c["refs"] and c["refs"][-1].endswith("cover_clean.jpg") for c in page_calls)
+        assert all(len(c["refs"]) == 1 and c["refs"][0].endswith("hero_orig.jpg") for c in page_calls)
 
         # Fallback: если send_file вернул None -> приходит кнопка с подписанной ссылкой /api/story-pdf/... и меню
         monkeypatch.setattr(api, "send_file", lambda **_kw: None)
