@@ -37,7 +37,6 @@ from backend.services.story_image_engine import StoryImageEngine, StoryImageErro
 from backend.services.story_pdf_builder import (
     build_book_pdf,
     render_format_guide_image,
-    stamp_cover_title,
 )
 from backend.services.story_writer import (
     StoryPlan,
@@ -383,31 +382,28 @@ class StoryService:
             facts=facts,
             variation_seed=0,
             scene_hint=plan.cover_scene_prompt,
+            title=plan.title,
         )
 
         try:
-            raw_cover, provider = self._images.generate_image(
-                prompt=cover_prompt,
-                reference_paths=[photo_path],
-                aspect_ratio="1:1",
-                resolution="1K",
+            final_cover, provider, _cover_qa = self._generate_verified_page_image(
+                book_id=book_id,
+                page_idx=0,
+                full_prompt=cover_prompt,
+                scene_prompt=plan.cover_scene_prompt or plan.title,
+                refs=[photo_path],
                 idempotency_prefix=f"cov-{book_id}",
-            )
-            stamped = stamp_cover_title(
-                raw_cover,
-                plan.title,
-                theme_id=theme_id,
-                style_id=style_id,
-                age_id=age_id,
+                aspect_ratio="3:4",
+                ref_photo_path=photo_path,
+                expected_title=plan.title,
             )
         except Exception:
             _remove_file_quiet(str(photo_path))
             raise
 
-        clean_cover_path = bdir / "cover_clean.jpg"
-        clean_cover_path.write_bytes(raw_cover)
+        _remove_file_quiet(str(bdir / "cover_clean.jpg"))
         cover_path = bdir / "cover.jpg"
-        cover_path.write_bytes(stamped)
+        cover_path.write_bytes(final_cover)
 
         now_dt = datetime.now(timezone.utc)
         now = now_dt.isoformat()
@@ -503,25 +499,22 @@ class StoryService:
             facts=book["facts"],
             variation_seed=next_seed,
             scene_hint=str(story_data.get("cover_scene_prompt") or ""),
+            title=book["title"],
         )
-        raw_cover, _ = self._images.generate_image(
-            prompt=cover_prompt,
-            reference_paths=[photo_path],
-            aspect_ratio="1:1",
-            resolution="1K",
+        final_cover, _, _ = self._generate_verified_page_image(
+            book_id=book_id,
+            page_idx=0,
+            full_prompt=cover_prompt,
+            scene_prompt=str(story_data.get("cover_scene_prompt") or book["title"]),
+            refs=[photo_path],
             idempotency_prefix=f"reroll-{book_id}-{next_seed}",
+            aspect_ratio="3:4",
+            ref_photo_path=photo_path,
+            expected_title=book["title"],
         )
-        stamped = stamp_cover_title(
-            raw_cover,
-            book["title"],
-            theme_id=book["theme_id"],
-            style_id=book["style_id"],
-            age_id=book["age_id"],
-        )
-        clean_cover_path = _story_dir(book_id) / "cover_clean.jpg"
-        clean_cover_path.write_bytes(raw_cover)
+        _remove_file_quiet(str(_story_dir(book_id) / "cover_clean.jpg"))
         cover_path = _story_dir(book_id) / "cover.jpg"
-        cover_path.write_bytes(stamped)
+        cover_path.write_bytes(final_cover)
         with get_connection() as conn:
             conn.execute(
                 """
@@ -961,6 +954,7 @@ class StoryService:
                     scene_prompt=scene_prompt,
                     refs=refs,
                     idempotency_prefix=f"pg-{book_id}-{idx}",
+                    aspect_ratio="3:2",
                     ref_photo_path=qa_ref,
                     chapter_text=text,
                 )
@@ -1031,6 +1025,7 @@ class StoryService:
         scene_prompt: str,
         ref_photo_path: Path | None,
         chapter_text: str,
+        expected_title: str = "",
     ) -> tuple[bool, str]:
         fn = getattr(self._writer, "inspect_story_image", None)
         if not callable(fn):
@@ -1042,6 +1037,8 @@ class StoryService:
             kwargs["ref_photo_path"] = ref_photo_path
         if ("chapter_text" in params or has_varkw) and chapter_text:
             kwargs["chapter_text"] = chapter_text
+        if ("expected_title" in params or has_varkw) and expected_title:
+            kwargs["expected_title"] = expected_title
         return fn(img_bytes, **kwargs)
 
     def _generate_verified_page_image(
@@ -1053,19 +1050,21 @@ class StoryService:
         scene_prompt: str,
         refs: list[Path],
         idempotency_prefix: str,
+        aspect_ratio: str = "3:2",
         prefer_backup: bool = False,
         ref_photo_path: Path | None = None,
         chapter_text: str = "",
+        expected_title: str = "",
     ) -> tuple[bytes, str, str]:
-        """Генерирует иллюстрацию и проверяет двухкадровым Vision QA.
+        """Генерирует иллюстрацию на основной gpt-image-2.5 (~0.7–1 ₽) и проверяет двухкадровым Vision QA.
 
-        При дефекте: сначала 1 перерисовка на основной gpt-image-2.5 (~1 ₽) с точечной правкой и перепроверкой,
-        и только если обе попытки не прошли QA — эскалация на резерв nano-banana-2 (~2 ₽).
+        При замечании корректора перерисовывает ТА ЖЕ gpt-image-2.5 с точечной правкой и перепроверяет;
+        nano-banana-2.1 / Kie nano-banana-2-1 включаются только как технический резерв при сбое API.
         """
         gen_kwargs: dict[str, Any] = {
             "prompt": full_prompt,
             "reference_paths": refs,
-            "aspect_ratio": "1:1",
+            "aspect_ratio": aspect_ratio or "3:2",
             "resolution": "1K",
             "idempotency_prefix": idempotency_prefix,
         }
@@ -1085,20 +1084,26 @@ class StoryService:
                     scene_prompt=scene_prompt,
                     ref_photo_path=ref_photo_path,
                     chapter_text=chapter_text,
+                    expected_title=expected_title,
                 )
                 qa_note = "ok"
                 if not qa_ok:
                     log.warning(
-                        "story Vision QA flagged book=%s page=%s (%s): %s; retrying on primary model",
+                        "story Vision QA flagged book=%s page=%s (%s): %s; retrying on gpt-image-2.5",
                         book_id,
                         page_idx,
                         provider,
                         qa_defect,
                     )
                     retry1_kwargs = dict(gen_kwargs)
+                    title_fix = (
+                        f' Fix Russian cover title to read EXACTLY "{expected_title}" cleanly on flat front cover artwork.'
+                        if expected_title
+                        else " Keep ZERO text/letters anywhere in the interior scene and grounded scene physics."
+                    )
                     retry1_kwargs["prompt"] = (
                         f"{full_prompt} CRITICAL VISUAL FIX: {qa_defect}. "
-                        f"Keep exact single hero likeness/age from Reference image 1, natural skin tone, 2 normal arms, grounded scene physics."
+                        f"Keep exact single hero likeness/age from Reference image 1, natural skin tone, 2 normal arms.{title_fix}"
                     )
                     retry1_kwargs["idempotency_prefix"] = f"{idempotency_prefix}-qa"
                     try:
@@ -1108,31 +1113,11 @@ class StoryService:
                             scene_prompt=scene_prompt,
                             ref_photo_path=ref_photo_path,
                             chapter_text=chapter_text,
+                            expected_title=expected_title,
                         )
                         if r1_ok:
                             return r1_bytes, f"{r1_prov}+qa1", f"fixed1:{qa_defect[:60]}"
-                        # Вторая попытка на основной не прошла -> резервная модель (nano-banana-2)
-                        log.warning(
-                            "story Vision QA retry1 still flagged book=%s page=%s (%s): %s; escalating backup",
-                            book_id,
-                            page_idx,
-                            r1_prov,
-                            r1_defect,
-                        )
-                        if has_prefer_backup:
-                            retry2_kwargs = dict(retry1_kwargs)
-                            retry2_kwargs["prompt"] = (
-                                f"{full_prompt} CRITICAL VISUAL FIX: {r1_defect or qa_defect}. "
-                                f"Render ONE accurate hero matching Reference image 1, zero dolls/clones, clean anatomy."
-                            )
-                            retry2_kwargs["idempotency_prefix"] = f"{idempotency_prefix}-qa2"
-                            retry2_kwargs["prefer_backup"] = not prefer_backup
-                            try:
-                                r2_bytes, r2_prov = self._images.generate_image(**retry2_kwargs)
-                                return r2_bytes, f"{r2_prov}+qa", f"fixed2:{(r1_defect or qa_defect)[:60]}"
-                            except Exception as r2_exc:
-                                log.info("story QA backup retry failed book=%s page=%s: %s", book_id, page_idx, r2_exc)
-                        return r1_bytes, f"{r1_prov}+qa1?", f"warn1:{r1_defect[:60]}"
+                        return r1_bytes, f"{r1_prov}+qa1?", f"warn1:{(r1_defect or qa_defect)[:60]}"
                     except Exception as retry_exc:
                         log.info("story Vision QA retry1 failed for book=%s page=%s: %s", book_id, page_idx, retry_exc)
                         qa_note = f"err:{qa_defect[:60]}"
@@ -1204,7 +1189,8 @@ class StoryService:
             scene_prompt=scene_prompt,
             refs=refs,
             idempotency_prefix=f"rpg-{book_id}-{page_index}-{used + 1}",
-            prefer_backup=True,
+            aspect_ratio="3:2",
+            prefer_backup=False,
             ref_photo_path=cover_ref if refs else None,
             chapter_text=str(existing_entry.get("text") or page_spec.get("text") or ""),
         )

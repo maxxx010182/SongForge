@@ -94,8 +94,8 @@ def resolve_temp_ref(token: str) -> Path | None:
 
 class StoryImageEngine:
     """Генерирует иллюстрацию с автопереключением:
-    1) СОЮЗ gpt-image-2.5 (~1 ₽)
-    2) СОЮЗ nano-banana-2 (~2 ₽)
+    1) СОЮЗ gpt-image-2.5 (~0.7–1 ₽)
+    2) СОЮЗ nano-banana-2.1 (~2 ₽)
     3) Kie nano-banana-2-1 (~2 ₽)
     """
 
@@ -122,9 +122,9 @@ class StoryImageEngine:
         refs = [p for p in (reference_paths or []) if p and p.is_file()]
         errors: list[str] = []
 
-        # Уровни 1 и 2: СОЮЗ (gpt-image-2.5 -> nano-banana-2; при prefer_backup сначала nano-banana-2)
+        # Уровни 1 и 2: СОЮЗ (gpt-image-2.5 -> nano-banana-2.1; при prefer_backup сначала nano-banana-2.1)
         if self._souz.configured():
-            souz_models = ("nano-banana-2", "gpt-image-2.5") if prefer_backup else ("gpt-image-2.5", "nano-banana-2")
+            souz_models = ("nano-banana-2.1", "gpt-image-2.5") if prefer_backup else ("gpt-image-2.5", "nano-banana-2.1")
             for model in souz_models:
                 try:
                     raw = self._run_souz(

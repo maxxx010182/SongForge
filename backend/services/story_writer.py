@@ -141,6 +141,64 @@ class StoryPlan:
     song_prompt: str = ""
 
 
+def _cover_typography_directive(style_id: str, theme_id: str) -> str:
+    """Подбирает фактуру и оформление заголовка на обложке под художественный стиль и мир."""
+    emblem = {
+        "new_year": "a delicate sparkling snowflake & golden star crest",
+        "space": "a tiny glowing crescent moon & starry orbit emblem",
+        "forest": "delicate golden woodland leaves around the title",
+        "dino": "a subtle carved stone star crest above the title",
+        "ocean": "a small pearlescent seashell & water droplet emblem",
+        "princess": "a small ornate golden fairytale crown above the first word",
+        "fairies": "a delicate glowing wand star & butterfly flourish",
+        "pirates": "a tiny golden compass rose emblem above the title",
+        "cars": "a sleek metallic checkered ribbon crest",
+        "superhero": "a bold comic emblem star crest",
+        "ru_folk": "delicate golden Slavic folk filigree flourishes",
+        "magic_school": "a glowing golden wizard star & key crest",
+        "toys": "a warm cozy star & golden ribbon crest",
+        "pet": "cute subtle golden paw-print flourishes near the title",
+    }.get(theme_id, "a small golden fairytale crown or star emblem above the first word")
+
+    if style_id == "clay":
+        return (
+            f"hand-sculpted chunky 3D glossy modeling-clay storybook lettering integrated smoothly into the upper sky, "
+            f"decorated with {emblem}"
+        )
+    if style_id == "felt":
+        return (
+            f"cozy layered felt-and-gold-thread stitched applique storybook lettering with {emblem}"
+        )
+    if style_id == "paper_cut":
+        return (
+            f"crisp multi-layered white-and-cream die-cut paper shadowbox lettering framed with autumn/magical paper foliage and {emblem}"
+        )
+    if style_id in {"watercolor", "classic_ru", "pencil_pastel"}:
+        return (
+            f"classic hand-lettered cream-gold embossed calligraphic serif storybook title with {emblem} and fine gold corner filigree"
+        )
+    return (
+        f"luxurious monumental 3D embossed golden-cream metallic fairytale typography matching Pixar/HarperCollins hardcover children's books, "
+        f"topped with {emblem}, crisp dark drop-shadow for high contrast, and delicate thin golden filigree accents in the top corners"
+    )
+
+
+def _split_cover_title(title: str, hero_name: str) -> tuple[str, str]:
+    """Делит заголовок обложки на крупное главное слово/имя и аккуратный подзаголовок."""
+    clean = " ".join((title or "").split()).strip()
+    if not clean:
+        clean = (hero_name or "").strip() or "Волшебная сказка"
+    clean_hero = " ".join((hero_name or "").split()).strip()
+    if clean_hero and clean.lower().startswith(clean_hero.lower()) and len(clean) > len(clean_hero) + 2:
+        rest = clean[len(clean_hero):].lstrip(" ,:—-")
+        if rest:
+            return clean[: len(clean_hero)], rest
+    words = clean.split()
+    if len(words) >= 3:
+        return words[0], " ".join(words[1:])
+    return clean, ""
+
+
 def build_cover_prompt(
     *,
     hero_name: str,
@@ -151,28 +209,46 @@ def build_cover_prompt(
     facts: str,
     variation_seed: int = 0,
     scene_hint: str = "",
+    title: str = "",
 ) -> str:
-    """Промпт для первой бесплатной обложки с лицом героя без искажённого ИИ-текста."""
+    """Промпт для полноформатной обложки 3:4 с выразительным ИИ-заголовком (без мокапа, стола и рук)."""
     style = get_style(style_id)
     theme = get_theme(theme_id)
     variants = (
-        "hero smiling brightly toward viewer in warm magical foreground",
-        "hero gently holding a glowing storybook lantern or magical creature, looking warm and joyful",
-        "hero exploring a magical doorway framed by enchanted nature, warm joyful portrait",
+        "hero smiling brightly in wonder, holding a warm glowing lantern or story object and looking upward toward the magical light",
+        "hero in dynamic three-quarter storytelling pose looking joyfully toward a distant enchanted vista, warm expressive lighting",
+        "hero framed gracefully inside a glowing enchanted doorway or nature arch, looking radiant and full of curiosity",
     )
     framing = variants[abs(int(variation_seed)) % len(variants)]
-    detail_line = f"Personal story objects/pets/toys to weave visually (pets, toys, props only — NO extra humans/relatives): {facts}. " if facts.strip() else ""
+    detail_line = (
+        f"Personal story pets/toys/props to include warmly beside the hero (pets, toys, props ONLY — NO extra humans/relatives): {facts}. "
+        if facts.strip()
+        else ""
+    )
     extra = f"Scene focus: {scene_hint}. " if scene_hint.strip() else ""
+    book_title = " ".join((title or f"{hero_name} и {plot_title}").split()).strip()[:80]
+    top_line, sub_line = _split_cover_title(book_title, hero_name)
+    typo_style = _cover_typography_directive(style_id, theme_id)
+    if sub_line:
+        text_spec = (
+            f'CYRILLIC TITLE TYPOGRAPHY (MUST BE EXACT): Render ONLY this Russian book title cleanly inside the upper dark/deep sky zone, '
+            f'using {typo_style}. Line 1 (HUGE focal centerpiece word): "{top_line}". '
+            f'Line 2 directly underneath (medium balanced storybook serif/ribbon lettering): "{sub_line}".'
+        )
+    else:
+        text_spec = (
+            f'CYRILLIC TITLE TYPOGRAPHY (MUST BE EXACT): Render ONLY this Russian book title cleanly inside the upper dark/deep sky zone, '
+            f'using {typo_style}: "{top_line}".'
+        )
     return (
         f"{style.prompt_rule}. "
-        f"Children's fairytale book cover artwork starring STRICTLY ONE main human hero keeping the recognizable face, "
-        f"hair shape, eyes, natural age, and likeness of the person in Reference image 1 (age group: {age_label}), "
-        f"stylized seamlessly in the {style.label} art medium ({style.short_hint}). NEVER add extra human characters or relatives on the cover. "
+        f"FLAT, FRONT-FACING, EDGE-TO-EDGE FULL-BLEED VERTICAL CHILDREN'S HARDCOVER BOOK COVER ARTWORK (3:4 portrait front cover image ONLY). "
+        f"STRICT NO-MOCKUP RULE: fill 100% of the canvas cleanly with the cover illustration itself — strictly NO angled book photography, NO wooden table, NO blanket, NO cloth, NO human hands holding a book, NO book spine, NO spiral rings, NO extra pages. "
+        f"HERO LIKENESS: Star STRICTLY ONE main human hero keeping the recognizable face, hair shape, eyes, natural skin tone, and exact age group ({age_label}) from Reference image 1, dressed harmoniously in a storybook outfit matching the {style.label} medium ({style.short_hint}), never as a raw photo cutout. NEVER clone the hero or add extra humans/relatives. "
         f"Setting: {theme.world_hint}. Story theme: {plot_title}. {extra}{detail_line}"
-        f"Composition: {framing}, friendly vibrant storybook atmosphere, leave subtle clean breathing room "
-        f"at the bottom edge for book title typography. "
-        f"Art medium fidelity: render character skin, hair, clothing, and background in the chosen artistic medium, never as a raw photo cutout. "
-        f"CRITICAL RULE: NO text, NO letters, NO words, NO logos, NO watermarks anywhere in the image."
+        f"LAYOUT & DEPTH ZONES: Reserve the TOP 36–40% as deep, uncluttered high-contrast sky/canopy/twilight atmosphere softly framed at the outer upper edges with foliage, lanterns, arches, or thin golden corner borders so the title reads effortlessly; place the hero and companions in the LOWER 60% using {framing}, lush rim lighting, foreground depth leaves/sparkles, and distant glowing magical scenery. "
+        f"{text_spec} "
+        f"EXACT SPELLING & CLEANLINESS: Spell every Cyrillic letter EXACTLY as written above with crystal clarity; NEVER add author names, publisher logos, price badges, blurbs, extra captions, gibberish small text, or watermarks anywhere else."
     )
 
 
@@ -187,25 +263,27 @@ def build_page_illustration_prompt(
     has_cover_ref: bool = True,
     single_cover_ref: bool = False,
 ) -> str:
-    """Единый промпт для каждой из 10 страниц: персонажи с обложки, но полностью новая сцена и ракурс."""
+    """Единый промпт для разворота 3:2: слева/справа сюжет с героем, противоположная сторона — светлая воздушная зона под текст."""
     style = get_style(style_id)
     cast_desc = (cast_lock or hero_visual or "").strip()
     visual_anchor = (
         f"Recurring characters cast to preserve: {cast_desc}. " if cast_desc else ""
     )
+    text_side = "right" if (int(page_num) % 2 == 1) else "left"
+    action_side = "left" if text_side == "right" else "right"
     if has_cover_ref and single_cover_ref:
         ref_rules = (
-            "REFERENCE ROLES (STRICT): Reference image 1 is ONLY for keeping the child hero's recognizable face, hair, "
-            f"and outfit design (age group: {age_label}) plus any companions explicitly named below. "
-            "CRITICAL SCENE & CAST RULE: COMPLETELY IGNORE AND REPLACE the cover background, room, props, and ANY extra secondary cover creature "
-            "(for example birds, fish, or pets from Reference image 1) that is NOT explicitly named in NEW LOCATION & ACTION below! "
+            "REFERENCE ROLES (STRICT): Reference image 1 is ONLY for keeping the hero's recognizable face, hair, "
+            f"outfit design, art style, and cover companions (age group: {age_label}). "
+            "ANTI-TEXT REFERENCE LOCK: Reference image 1 has Russian book title typography on it — COMPLETELY IGNORE and NEVER copy ANY letters, words, ribbons, crowns above titles, or corner border frames onto this scene! "
+            "COMPLETELY IGNORE AND REPLACE the cover backdrop and any extra secondary creature NOT named in NEW LOCATION & ACTION below. "
         )
     elif has_cover_ref:
         ref_rules = (
-            "REFERENCE ROLES (STRICT): Reference image 1 is ONLY for the child hero's recognizable face, eyes, and hair shape "
-            f"(age group: {age_label}). Reference image 2 is ONLY for consistent outfit design and companions that ACTUALLY belong in THIS scene. "
-            "CRITICAL SCENE & CAST RULE: COMPLETELY IGNORE AND REPLACE the cover background, room, props, and ANY extra secondary cover creature "
-            "(for example birds, fish, or pets from Reference image 2) that is NOT explicitly named in NEW LOCATION & ACTION below! "
+            "REFERENCE ROLES (STRICT): Reference image 1 is ONLY for the hero's recognizable face, eyes, natural age proportions, and hair shape "
+            f"(age group: {age_label}). Reference image 2 is ONLY for consistent outfit design, artistic style, and companions that ACTUALLY belong in THIS scene. "
+            "ANTI-TEXT REFERENCE LOCK: Reference image 2 is a finished book cover with golden Russian title text — STRICTLY NEVER copy ANY text, letters, ribbons, or decorative title plaques from Reference image 2! "
+            "CRITICAL SCENE & CAST RULE: COMPLETELY IGNORE AND REPLACE the cover room/backdrop and any extra secondary cover creature NOT explicitly named in NEW LOCATION & ACTION below! "
         )
     else:
         ref_rules = (
@@ -216,15 +294,16 @@ def build_page_illustration_prompt(
         )
     return (
         f"{style.prompt_rule}. "
-        f"Children's storybook illustration for scene {page_num} of 10. "
+        f"Wide full-bleed horizontal children's storybook spread illustration (3:2 aspect ratio) for chapter {page_num} of 10. "
         f"{ref_rules}{visual_anchor}"
         f"NEW LOCATION, CAMERA ANGLE & ACTION: {scene_prompt}. "
-        f"Candid storytelling composition: characters engaged inside the plot setting, never repeating a static straight-at-camera portrait. "
+        f"BOOK SPREAD COMPOSITION ZONES (CRITICAL): Stage the hero and primary storytelling action inside the {action_side.upper()} ~58% of the canvas with vivid depth and candid emotion (never a stiff passport stare). "
+        f"Across the {text_side.upper()} ~42% of the frame, fade seamlessly (zero hard dividing line!) into a soft, luminous airy expanse of sunlit sky, pastel clouds, sunlit snow mist, or pale parchment glow with gentle botanical/starry corner framing ONLY at the extreme outer top/bottom edges — leaving clean bright negative space in the {text_side} middle for printed story typography. "
         f"ANATOMY & PROP SAFETY: Every human character must have strictly TWO arms and TWO natural hands of realistic length and size "
         f"(NEVER 3 arms, extra limbs, or stunted/disproportionate tiny arms); animals have 4 natural paws; "
         f"hold AT MOST ONE object at a time (never combine multiple held props with reaching). "
         f"Art medium fidelity: keep character and background united in the {style.label} medium ({style.short_hint}), never a raw photo cutout. "
-        f"CRITICAL RULE: NO text, NO letters, NO captions, NO speech bubbles, NO watermarks in the image."
+        f"CRITICAL RULE: ZERO text, NO letters, NO words, NO numbers, NO speech bubbles, NO watermarks anywhere in the image."
     )
 
 
@@ -756,6 +835,7 @@ class StoryWriter:
             "   • GROUNDED PHYSICS & SPATIAL STAGING (CRITICAL): Stone wells, houses, oaks, trails, and cottages MUST sit on solid dry grassy/forest ground NEXT TO water — NEVER submerged inside lake water! "
             "Fish/aquatic creatures MUST stay inside water ponds/streams or splashing at the surface — NEVER float in mid-air inside dry forests.\n"
             "   • ANATOMY LIMIT: Characters hold AT MOST ONE item per scene; never combine two held props with reaching (prevents 3-arm artifacts).\n"
+            "   • WIDE SPREAD READY: Describe scenery that naturally breathes into calm open sky/mist/clearing along one side so printed text can sit seamlessly over an airy atmospheric backdrop.\n"
             "Reply STRICTLY with one valid JSON object without markdown."
         )
         scenes_brief = [
@@ -887,8 +967,9 @@ class StoryWriter:
         expected_desc: str = "",
         ref_photo_path: Path | None = None,
         chapter_text: str = "",
+        expected_title: str = "",
     ) -> tuple[bool, str]:
-        """Двухкадровый Vision QA критик (оригинал фото + сцена): ищет потерю возраста/лица, клонов, 3 руки и абсурдную физику.
+        """Двухкадровый Vision QA критик: проверяет лицо/возраст, клонов, анатомию, орфографию обложки и утечки букв в главы.
 
         Всегда fail-open `(True, "")` при отсутствии ключа Kie или сетевом сбое.
         """
@@ -935,10 +1016,18 @@ class StoryWriter:
                 pass
 
         has_ref = bool(extra_urls)
+        clean_expected_title = " ".join((expected_title or "").split()).strip()
+        is_cover = bool(clean_expected_title)
         ref_intro = (
-            "Image 1 is the generated storybook illustration. Image 2 is the original reference photo of the real main hero."
+            "Image 1 is the generated storybook cover/illustration. Image 2 is the original reference photo of the real main hero."
             if has_ref
-            else "Inspect the generated children's storybook illustration."
+            else "Inspect the generated children's storybook artwork."
+        )
+        text_rule = (
+            "5) Cyrillic cover text & anti-mockup check: verify the Russian title on Image 1 spells EXACTLY "
+            f'"{clean_expected_title}" without corrupted, missing, or swapped Cyrillic letters, AND confirm Image 1 is flat front cover artwork (FAIL if showing hands holding a book, wooden table, blanket, or angled 3D book mockup).'
+            if is_cover
+            else "5) Unwanted text leakage: fail if large cover title words, golden ribbons/title plaques from the book cover, or garbled text captions appear anywhere on this interior illustration."
         )
         system = (
             "You are a focused Visual Quality Inspector for a printed personalized storybook. "
@@ -948,13 +1037,15 @@ class StoryWriter:
             "2) Unintended hero duplicate: two identical copies/clones of the main hero standing side-by-side in the same foreground (ignore mirror/water reflections).\n"
             "3) Glaring anatomy error: a human has 3+ arms/hands, fused/mangled giant hands, unnaturally tiny stunted arms, 2 heads, or an animal has 5+ legs.\n"
             "4) Impossible scene physics: a stone well or indoor house furniture submerged inside open lake water, or a swimming fish floating high in mid-air inside dry woods.\n"
+            f"{text_rule}\n"
             "Do NOT reject artistic medium textures, normal minor outfit variations, or plot-consistent companions. Only fail unmistakable glaring defects.\n"
             'Reply STRICTLY with one JSON object: {"ok": true} OR {"ok": false, "defect": "short English fix instruction"}'
         )
         ctx_text = f" Chapter text (Russian): {' '.join((chapter_text or '').split())[:260]}." if chapter_text else ""
+        title_ask = f' Check exact Russian spelling of cover title "{clean_expected_title}".' if is_cover else " Check that zero title text/letters leaked onto scene."
         user_msg = (
-            f"Scene brief: {(expected_desc or 'children storybook illustration')[:260]}.{ctx_text}\n"
-            "Check hero age/likeness, hero count, arms/hands, and scene physics. Pass unless a glaring defect exists."
+            f"Scene brief: {(expected_desc or 'children storybook illustration')[:260]}.{ctx_text}{title_ask}\n"
+            "Check hero age/likeness, hero count, arms/hands, physics, and text rule. Pass unless a glaring defect exists."
         )
         models = tuple(getattr(settings, "STORY_VISION_MODELS", ()) or ("gpt-5-2", "gemini-3-pro"))
         client = self._llm if self._llm is not None else KieClient()

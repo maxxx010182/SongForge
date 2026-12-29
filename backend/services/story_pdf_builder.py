@@ -595,6 +595,7 @@ def _create_storybook_page_canvas(
     *,
     seed: int = 1,
     decor: _BookThemeDecor | None = None,
+    border_decor: bool = True,
 ) -> Image.Image:
     """Создаёт страницу книги с бумажной фактурой, тематической палитрой и уголками под жанр/стиль/возраст."""
     active_decor = decor or _resolve_book_decor()
@@ -631,6 +632,9 @@ def _create_storybook_page_canvas(
     for yy in range(0, target_h, th_tile):
         for xx in range(0, target_w, tw_tile):
             page.alpha_composite(grain_tile, dest=(xx, yy))
+
+    if not border_decor:
+        return page
 
     decor_layer = Image.new("RGBA", (target_w, target_h), (0, 0, 0, 0))
     ddraw = ImageDraw.Draw(decor_layer)
@@ -902,10 +906,10 @@ def _draw_chapter_header(
         draw.text((tx0, hy), hline, font=head_fnt, fill=decor.ink_heading)
         hy += hlh
 
-    div_y = hy + max(6, int(min_dim * 0.008))
+    div_y = hy + max(14, int(min_dim * 0.015))
     draw.line([(tx0, div_y), (tx1, div_y)], fill=(acc2[0], acc2[1], acc2[2], 185), width=2)
     _draw_theme_accent(draw, tx0 + max(8, int(min_dim * 0.009)), div_y, max(5, int(min_dim * 0.005)), decor.motifs, (acc1[0], acc1[1], acc1[2], 220))
-    return div_y + max(12, int(min_dim * 0.015))
+    return div_y + max(16, int(min_dim * 0.017))
 
 
 def _draw_dropcap_box(
@@ -979,6 +983,183 @@ def _draw_bottom_ornament(
         _draw_theme_accent(draw, mid_x + 17, orn_y, sr - 1, decor.motifs, (acc1[0], acc1[1], acc1[2], 160))
 
 
+def _create_ambient_backdrop(
+    src_img: Image.Image,
+    target_w: int,
+    target_h: int,
+    *,
+    decor: _BookThemeDecor | None = None,
+    darken: float = 0.16,
+    blur_div: int = 16,
+) -> Image.Image:
+    """Создаёт бесшовный атмосферный фон из краёв самой обложки/сцены вместо белых полей."""
+    active_decor = decor or _resolve_book_decor()
+    sw, sh = max(64, target_w // 4), max(64, target_h // 4)
+    small = _cover_fit(src_img, sw, sh).convert("RGBA")
+    small = small.filter(ImageFilter.GaussianBlur(radius=max(10, min(sw, sh) // max(6, blur_div))))
+    if darken > 0:
+        acc = active_decor.accent_primary
+        shade_col = (
+            max(10, int(acc[0] * 0.28)),
+            max(10, int(acc[1] * 0.28)),
+            max(14, int(acc[2] * 0.34)),
+            max(0, min(220, int(round(255 * darken)))),
+        )
+        small = Image.alpha_composite(small, Image.new("RGBA", (sw, sh), shade_col))
+    return small.resize((target_w, target_h), Image.Resampling.BILINEAR)
+
+
+def _apply_feathered_text_veil(
+    page: Image.Image,
+    *,
+    panel_box: tuple[int, int, int, int],
+    decor: _BookThemeDecor,
+    pad: int,
+) -> None:
+    """Мягко осветляет зону под текст поверх полноэкранной сцены: небо дышит, шрифт читается на 100%."""
+    px0, py0, px1, py1 = panel_box
+    pw, ph = max(8, px1 - px0), max(8, py1 - py0)
+    sample = page.crop((px0, py0, px1, py1)).convert("L").resize((24, 24), Image.Resampling.BILINEAR)
+    raw_luma = sample.tobytes()
+    avg_luma = sum(raw_luma) / max(1, len(raw_luma))
+    # Чем темнее фоновая иллюстрация за текстом, тем плотнее мягкая кисея (7:1+ контраст всегда)
+    if avg_luma >= 218:
+        peak_alpha = 165
+    elif avg_luma >= 182:
+        peak_alpha = 205
+    else:
+        peak_alpha = 232
+
+    sw, sh_h = max(64, page.width // 4), max(64, page.height // 4)
+    veil_mask = Image.new("L", (sw, sh_h), 0)
+    expand_x = max(12, pad // 2)
+    expand_y = max(10, pad // 3)
+    mx0 = max(2, (px0 - expand_x) // 4)
+    my0 = max(2, (py0 - expand_y) // 4)
+    mx1 = min(sw - 2, (px1 + expand_x) // 4)
+    my1 = min(sh_h - 2, (py1 + expand_y) // 4)
+    ImageDraw.Draw(veil_mask).rounded_rectangle(
+        (mx0, my0, mx1, my1),
+        radius=max(10, int(min(pw, ph) * 0.045)),
+        fill=peak_alpha,
+    )
+    blur_r = max(8, int(min(sw, sh_h) * 0.048))
+    veil_mask = veil_mask.filter(ImageFilter.GaussianBlur(radius=blur_r))
+
+    pb = decor.paper_base
+    mist_rgb = (
+        int(pb[0] * 0.45 + 255 * 0.55),
+        int(pb[1] * 0.45 + 253 * 0.55),
+        int(pb[2] * 0.45 + 248 * 0.55),
+    )
+    mist = Image.new("RGBA", (sw, sh_h), (mist_rgb[0], mist_rgb[1], mist_rgb[2], 0))
+    mist.putalpha(veil_mask)
+    page.alpha_composite(mist.resize(page.size, Image.Resampling.BILINEAR))
+
+
+def _paste_feathered_top_band(
+    page: Image.Image,
+    art_img: Image.Image,
+    *,
+    band_h: int,
+    fade_start_ratio: float = 0.72,
+) -> None:
+    """Накладывает верхнюю широкоформатную сцену от края до края с плавным растворением в бумагу внизу."""
+    target_w = page.width
+    bh = max(32, min(page.height, int(band_h)))
+    fitted = _cover_fit(art_img, target_w, bh).convert("RGBA")
+    fade_y0 = max(0, min(bh - 8, int(bh * fade_start_ratio)))
+    span = max(1, bh - fade_y0)
+    col_mask = Image.new("L", (1, bh), 255)
+    for y in range(fade_y0, bh):
+        t = (y - fade_y0) / span
+        smooth = 3 * t * t - 2 * t * t * t
+        col_mask.putpixel((0, y), max(0, min(255, int(round(255 * (1.0 - smooth))))))
+    alpha = col_mask.resize((target_w, bh), Image.Resampling.NEAREST)
+    page.paste(fitted, (0, 0), alpha)
+
+
+def _draw_story_text_column(
+    page: Image.Image,
+    *,
+    box: tuple[int, int, int, int],
+    page_num: int,
+    scene_title: str,
+    text: str,
+    decor: _BookThemeDecor,
+    min_dim: int,
+    max_title_lines: int = 2,
+    title_scale: float = 0.028,
+) -> None:
+    """Единый рендер шапки, крупной читабельной типографики, буквицы и нижнего орнамента."""
+    tx0, ty0, tx1, ty1 = box
+    full_w = max(80, tx1 - tx0)
+    draw = ImageDraw.Draw(page)
+    body_top = _draw_chapter_header(
+        draw,
+        tx0,
+        tx1,
+        ty0,
+        page_num,
+        scene_title,
+        decor,
+        min_dim,
+        max_title_lines=max_title_lines,
+        title_scale=title_scale,
+    )
+    avail_h = max(80, ty1 - body_top)
+
+    cap_char = ""
+    chosen_fnt = None
+    chosen_lines: list[str] = []
+    chosen_lh = 24
+    cap_box_sz = 48
+    cap_gap = max(10, int(min_dim * 0.010))
+
+    max_fs = int(min_dim * (0.032 if decor.toddler else 0.030))
+    min_fs = int(min_dim * (0.017 if decor.toddler else 0.0155))
+    for size in range(max_fs, min_fs - 1, -2):
+        fnt = _serif_font(size)
+        lh = int(size * 1.48)
+        c_sz = max(40, int(lh * 2.02))
+        cap_c, lines = _wrap_lines_with_dropcap(
+            draw,
+            text,
+            fnt,
+            full_width=full_w,
+            indented_width=max(60, full_w - c_sz - cap_gap),
+            indented_line_count=2,
+        )
+        if len(lines) * lh <= avail_h:
+            cap_char, chosen_fnt, chosen_lines, chosen_lh, cap_box_sz = cap_c, fnt, lines, lh, c_sz
+            break
+    if chosen_fnt is None:
+        fnt = _serif_font(min_fs)
+        chosen_lh = int(min_fs * 1.40)
+        cap_box_sz = max(36, int(chosen_lh * 1.95))
+        cap_char, chosen_lines = _wrap_lines_with_dropcap(
+            draw,
+            text,
+            fnt,
+            full_width=full_w,
+            indented_width=max(60, full_w - cap_box_sz - cap_gap),
+            indented_line_count=2,
+        )
+        chosen_fnt = fnt
+        max_lines = max(1, avail_h // chosen_lh)
+        chosen_lines = chosen_lines[:max_lines]
+
+    if cap_char:
+        _draw_dropcap_box(draw, tx0, body_top, cap_box_sz, cap_char, decor)
+        cy = body_top
+        for idx, line in enumerate(chosen_lines):
+            lx = tx0 + cap_box_sz + cap_gap if idx < 2 else tx0
+            if line:
+                draw.text((lx, cy), line, font=chosen_fnt, fill=(46, 34, 28))
+            cy += chosen_lh
+        _draw_bottom_ornament(draw, tx0, tx1, cy, ty1, min_dim, decor)
+
+
 def _render_cover_page(
     cover_img: Image.Image,
     target_w: int,
@@ -993,9 +1174,128 @@ def _render_cover_page(
 ) -> Image.Image:
     active_decor = decor or _resolve_book_decor()
     layout = fmt.layout if fmt else "square"
-    palette_src = cover_clean_img or cover_img
     b_col = active_decor.accent_secondary if active_decor.clean_modern_frame else active_decor.accent_primary
+    acc1 = active_decor.accent_primary
+    acc2 = active_decor.accent_secondary
 
+    # Новые ИИ-обложки 3:4 уже содержат эффектную типографику без cover_clean -> бесшовный фон во всех форматах!
+    if cover_clean_img is None:
+        page = _create_ambient_backdrop(
+            cover_img,
+            target_w,
+            target_h,
+            decor=active_decor,
+            darken=0.0 if layout == "portrait" else 0.18,
+        )
+        if layout == "portrait":
+            fitted = _fit_uncropped(cover_img, target_w, target_h).convert("RGBA")
+            fw, fh = fitted.size
+            fx = (target_w - fw) // 2
+            fy = (target_h - fh) // 2
+            edge = max(18, min(56, int(fh * 0.032)))
+            col_m = Image.new("L", (1, fh), 255)
+            for y in range(edge):
+                t = (y + 1) / edge
+                smooth = 3 * t * t - 2 * t * t * t
+                a = max(0, min(255, int(round(255 * smooth))))
+                col_m.putpixel((0, y), a)
+                col_m.putpixel((0, fh - 1 - y), a)
+            page.paste(fitted, (fx, fy), col_m.resize((fw, fh), Image.Resampling.NEAREST))
+            return page.convert("RGB")
+
+        if layout == "square":
+            pad = max(24, int(min(target_w, target_h) * 0.036))
+            _rounded_paste(
+                page,
+                cover_img,
+                (pad, pad, target_w - pad, target_h - pad),
+                radius=int(min(target_w, target_h) * 0.022),
+                border_color=b_col,
+                border_width=max(4, int(min(target_w, target_h) * 0.0038)),
+                with_shadow=True,
+                allow_crop=False,
+                stitch_border=active_decor.stitch_border,
+                stitch_color=acc1,
+            )
+            return page.convert("RGB")
+
+        # Альбомный A4: слева целая книжная обложка 3:4, справа — полупрозрачное посвящение на атмосферном фоне
+        pad = int(min(target_w, target_h) * 0.048)
+        art_w = int((target_w - 3 * pad) * 0.54)
+        art_box = _rounded_paste(
+            page,
+            cover_img,
+            (pad, pad, pad + art_w, target_h - pad),
+            radius=int(pad * 0.35),
+            border_color=b_col,
+            border_width=4,
+            with_shadow=True,
+            allow_crop=False,
+            stitch_border=active_decor.stitch_border,
+            stitch_color=acc1,
+        )
+        cx0 = art_box[2] + int(pad * 0.72)
+        cy0 = art_box[1] + int(pad * 0.4)
+        cx1 = target_w - pad
+        cy1 = art_box[3] - int(pad * 0.4)
+        _apply_feathered_text_veil(page, panel_box=(cx0, cy0, cx1, cy1), decor=active_decor, pad=pad)
+
+        draw = ImageDraw.Draw(page)
+        in_p = int(pad * 0.65)
+        tx0, tx1 = cx0 + in_p, cx1 - in_p
+        ty0, ty1 = cy0 + in_p, cy1 - in_p
+        cw, ch = max(120, tx1 - tx0), max(120, ty1 - ty0)
+        cx_mid = (tx0 + tx1) // 2
+
+        kicker_fnt = _serif_font(max(16, int(min(cw, ch) * 0.030)), bold=True)
+        kicker = "ПЕРСОНАЛЬНАЯ КНИГА-СКАЗКА"
+        kb = draw.textbbox((0, 0), kicker, font=kicker_fnt)
+        ky = ty0 + int(ch * 0.14)
+        draw.text((cx_mid - (kb[2] - kb[0]) // 2, ky), kicker, font=kicker_fnt, fill=acc1)
+
+        hero_line = f"Для тебя, {hero_name}!" if hero_name else "Волшебное издание"
+        hf, h_lines, h_lh = _fit_text_block(
+            draw,
+            hero_line,
+            (tx0, ky + int(ch * 0.10), tx1, ty0 + int(ch * 0.48)),
+            max_font=max(34, int(min(target_w, target_h) * 0.052)),
+            min_font=22,
+            font_factory=lambda s: _display_font(s, font_key=active_decor.heading_font),
+            line_mult=1.22,
+        )
+        hy = ky + int(ch * 0.12)
+        for line in h_lines[:2]:
+            lb = draw.textbbox((0, 0), line, font=hf)
+            draw.text((cx_mid - (lb[2] - lb[0]) // 2, hy), line, font=hf, fill=active_decor.ink_heading)
+            hy += h_lh
+
+        div_y = hy + int(ch * 0.06)
+        div_half = int(cw * 0.28)
+        draw.line([(cx_mid - div_half, div_y), (cx_mid - 16, div_y)], fill=(acc2[0], acc2[1], acc2[2], 210), width=2)
+        draw.line([(cx_mid + 16, div_y), (cx_mid + div_half, div_y)], fill=(acc2[0], acc2[1], acc2[2], 210), width=2)
+        _draw_theme_accent(draw, cx_mid, div_y, max(6, int(min(cw, ch) * 0.015)), active_decor.motifs, (acc1[0], acc1[1], acc1[2], 235))
+
+        if moral:
+            mbox = (tx0, div_y + int(ch * 0.08), tx1, ty1 - int(ch * 0.06))
+            mf, mlines, mlh = _fit_text_block(
+                draw,
+                f"«{moral}»",
+                mbox,
+                max_font=max(20, int(min(target_w, target_h) * 0.025)),
+                min_font=13,
+                font_factory=lambda s: _serif_font(s, italic=True),
+                line_mult=1.36,
+            )
+            max_fit = max(1, (mbox[3] - mbox[1]) // max(1, mlh))
+            my = mbox[1] + max(0, (mbox[3] - mbox[1] - len(mlines[:max_fit]) * mlh) // 4)
+            for line in mlines[:max_fit]:
+                lb = draw.textbbox((0, 0), line, font=mf)
+                draw.text((cx_mid - (lb[2] - lb[0]) // 2, my), line, font=mf, fill=active_decor.ink_heading)
+                my += mlh
+        return page.convert("RGB")
+
+    # Обратная совместимость для старых книг с отдельной cover_clean
+    palette_src = cover_clean_img or cover_img
     if layout == "square":
         page = _create_storybook_page_canvas(target_w, target_h, cover_img, seed=0, decor=active_decor)
         pad = max(24, int(min(target_w, target_h) * 0.028))
@@ -1012,10 +1312,8 @@ def _render_cover_page(
         )
         return page.convert("RGB")
 
-    # Для альбомного и книжного A4: НИКОГДА не режем обложку!
     page = _create_storybook_page_canvas(target_w, target_h, palette_src, seed=0, decor=active_decor)
-
-    if cover_clean_img is not None and title:
+    if title:
         pad = int(min(target_w, target_h) * 0.055)
         if layout == "landscape":
             side = min(target_h - 2 * pad, int(target_w * 0.56))
@@ -1380,10 +1678,11 @@ def _draw_page_medallion(
     page_num: int,
     *,
     decor: _BookThemeDecor | None = None,
+    cx_override: int | None = None,
 ) -> None:
-    """Классический книжный фолиант-номер по центру нижнего поля."""
+    """Классический книжный фолиант-номер по центру нижнего поля (или колонки на развороте)."""
     bottom_y = target_h - int(min(target_w, target_h) * 0.028)
-    cx = target_w // 2
+    cx = int(cx_override) if cx_override is not None else (target_w // 2)
     nf = _serif_font(max(15, int(min(target_w, target_h) * 0.018)), italic=True)
     num_s = f"—  {page_num}  —"
     nb = draw.textbbox((0, 0), num_s, font=nf)
@@ -1410,12 +1709,82 @@ def _render_story_page(
 ) -> Image.Image:
     del qr_url
     active_decor = decor or _resolve_book_decor()
-    page = _create_storybook_page_canvas(target_w, target_h, art_img, seed=page_num * 13, decor=active_decor)
     pad = int(min(target_w, target_h) * 0.056)
     min_dim = min(target_w, target_h)
-    bottom_folio_space = int(pad * 0.25)
-    b_col = active_decor.accent_secondary if not active_decor.clean_modern_frame else active_decor.accent_primary
+    bottom_folio_space = int(pad * 0.30)
     mirror = (page_num % 2 == 0)
+    is_wide = art_img.width > int(art_img.height * 1.18)
+
+    # Новые широкоформатные иллюстрации 3:2 -> бесшовный разворот без белых полей!
+    if is_wide:
+        if fmt.layout == "landscape":
+            page = _cover_fit(art_img, target_w, target_h).convert("RGBA")
+            side_x0 = pad if mirror else int(target_w * 0.565)
+            side_x1 = int(target_w * 0.435) if mirror else target_w - pad
+            panel_box = (side_x0, pad, side_x1, target_h - pad - bottom_folio_space)
+            _apply_feathered_text_veil(page, panel_box=panel_box, decor=active_decor, pad=pad)
+            in_pad = int(min_dim * 0.018)
+            _draw_story_text_column(
+                page,
+                box=(panel_box[0] + in_pad, panel_box[1] + in_pad, panel_box[2] - in_pad, panel_box[3] - in_pad),
+                page_num=page_num,
+                scene_title=scene_title,
+                text=text,
+                decor=active_decor,
+                min_dim=min_dim,
+            )
+            _draw_page_medallion(
+                ImageDraw.Draw(page),
+                target_w,
+                target_h,
+                page_num + 1,
+                decor=active_decor,
+                cx_override=(panel_box[0] + panel_box[2]) // 2,
+            )
+            return page.convert("RGB")
+
+        # Книга А4 (portrait) и Квадрат 21×21: чистая бумага без боковых швов + верхняя сцена с плавным переходом
+        page = _create_storybook_page_canvas(
+            target_w, target_h, art_img, seed=page_num * 13, decor=active_decor, border_decor=False
+        )
+        band_ratio = 0.52 if fmt.layout == "portrait" else 0.56
+        band_h = int(target_h * band_ratio)
+        _paste_feathered_top_band(page, art_img, band_h=band_h, fade_start_ratio=0.80)
+
+        text_top = band_h - int(band_h * 0.025)
+        panel_box = (
+            pad + int(target_w * 0.015),
+            text_top,
+            target_w - pad - int(target_w * 0.015),
+            target_h - pad - bottom_folio_space,
+        )
+        _apply_feathered_text_veil(page, panel_box=panel_box, decor=active_decor, pad=int(pad * 0.85))
+        in_pad = int(min_dim * 0.016)
+        _draw_story_text_column(
+            page,
+            box=(panel_box[0] + in_pad, panel_box[1] + in_pad, panel_box[2] - in_pad, panel_box[3] - in_pad),
+            page_num=page_num,
+            scene_title=scene_title,
+            text=text,
+            decor=active_decor,
+            min_dim=min_dim,
+            title_scale=0.0265 if fmt.layout == "square" else 0.028,
+        )
+        # Деликатные нижние уголки только в нижней текстовой зоне (не залезают в верхний арт!)
+        margin = int(min_dim * 0.032)
+        f_len = max(46, int(min_dim * 0.058))
+        corner_col = (active_decor.accent_primary[0], active_decor.accent_primary[1], active_decor.accent_primary[2], 185)
+        c_layer = Image.new("RGBA", page.size, (0, 0, 0, 0))
+        cdraw = ImageDraw.Draw(c_layer)
+        _draw_theme_corner(cdraw, margin, target_h - margin, 1, -1, f_len, active_decor, corner_col)
+        _draw_theme_corner(cdraw, target_w - margin, target_h - margin, -1, -1, f_len, active_decor, corner_col)
+        page.alpha_composite(c_layer)
+        _draw_page_medallion(ImageDraw.Draw(page), target_w, target_h, page_num + 1, decor=active_decor)
+        return page.convert("RGB")
+
+    # Обратная совместимость для 1:1 квадратных иллюстраций (старые книги и 1:1 тесты)
+    page = _create_storybook_page_canvas(target_w, target_h, art_img, seed=page_num * 13, decor=active_decor)
+    b_col = active_decor.accent_secondary if not active_decor.clean_modern_frame else active_decor.accent_primary
 
     if fmt.layout == "landscape":
         # Альбом А4: зеркальное чередование разворотов (нечётные — картинка слева, чётные — справа)

@@ -120,6 +120,7 @@ class FakeStoryImages:
                 "prompt": prompt,
                 "refs": [str(p) for p in (reference_paths or [])],
                 "prefix": idempotency_prefix,
+                "aspect_ratio": aspect_ratio,
             }
         )
         return _png_bytes(512, 512, (40 + idx * 10, 90 + idx * 8, 175)), "souz:gpt-image-2.5"
@@ -636,7 +637,9 @@ def test_v232_illustrator_pdf_retry_styles_and_admin_test(
         cast_lock=directed.cast_lock,
         has_cover_ref=True,
     )
-    assert "COMPLETELY IGNORE AND REPLACE the cover background" in page_prompt
+    assert "ANTI-TEXT REFERENCE LOCK" in page_prompt
+    assert "COMPLETELY IGNORE AND REPLACE the cover room/backdrop" in page_prompt
+    assert "LEFT ~42%" in page_prompt
     assert "Busya" in page_prompt
 
     # 3. MaxApi.send_file retry при 400 attachment.not.ready -> 200 OK
@@ -702,7 +705,9 @@ def test_v232_illustrator_pdf_retry_styles_and_admin_test(
         )
         b_own = svc.create_free_cover(contact=svc.get_contact_by_id(c_own["id"]), photo_bytes=_png_bytes())
         book_id = b_own["id"]
-        assert (tmp_path / "storybooks" / book_id / "cover_clean.jpg").is_file()
+        assert (tmp_path / "storybooks" / book_id / "cover.jpg").is_file()
+        cov_call = next(c for c in fake_images.calls if c["prefix"] == f"cov-{book_id}")
+        assert cov_call["aspect_ratio"] == "3:4"
 
         bot._send_cover_offer(svc.get_contact_by_id(c_own["id"]), b_own)
         own_btns = [b["text"] for row in api.sent[-1]["buttons"] for b in row]
@@ -714,13 +719,14 @@ def test_v232_illustrator_pdf_retry_styles_and_admin_test(
         claimed = process_due_story_jobs(story_service=svc, story_bot=bot, sync=True)
         assert claimed == 1
         assert svc.get_book(book_id)["status"] == "done"
-        # Страницы получают оба референса: hero_orig.jpg (лицо) + cover_clean.jpg (наряд и стиль обложки)
+        # Страницы получают оба референса: hero_orig.jpg (лицо) + cover.jpg (наряд и стиль обложки без переноса текста) в формате 3:2
         page_calls = [c for c in fake_images.calls if c["prefix"].startswith(f"pg-{book_id}-")]
         assert len(page_calls) == 10
         assert all(
             len(c["refs"]) == 2
             and c["refs"][0].endswith("hero_orig.jpg")
-            and c["refs"][-1].endswith("cover_clean.jpg")
+            and c["refs"][-1].endswith("cover.jpg")
+            and c["aspect_ratio"] == "3:2"
             for c in page_calls
         )
 

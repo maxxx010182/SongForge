@@ -48,7 +48,9 @@ def _make_sample_png(width: int = 512, height: int = 512, color: tuple[int, int,
     draw = ImageDraw.Draw(img)
     for idx in range(0, width, 16):
         c = ((color[0] + idx) % 255, (color[1] + idx * 2) % 255, (color[2] + idx * 3) % 255)
-        draw.rectangle([idx, idx // 2, idx + 12, height - idx // 3], fill=c)
+        y0 = min(idx // 2, max(0, height - 10))
+        y1 = max(y0 + 2, height - min(idx // 3, height - y0 - 2))
+        draw.rectangle([idx, y0, min(width - 1, idx + 12), y1], fill=c)
     buf = BytesIO()
     img.save(buf, format="PNG")
     raw = buf.getvalue()
@@ -141,8 +143,10 @@ def test_story_writer_llm_and_fallback() -> None:
         age_label="4–6 лет",
         page_num=3,
     )
-    assert "NO text" in cover_prompt
-    assert "NO text" in page_prompt
+    assert "CYRILLIC TITLE TYPOGRAPHY" in cover_prompt
+    assert "STRICT NO-MOCKUP RULE" in cover_prompt
+    assert "NO letters" in page_prompt
+    assert "RIGHT ~42%" in page_prompt
 
     # Второй проход Редактор-сказочник (polish_story)
     polish_payload = {
@@ -195,7 +199,7 @@ def test_story_image_engine_three_tier_fallback_and_cleanup(tmp_path: Path, monk
     souz.delete_file.assert_called_once_with("fid_123")
     kie.create_task.assert_not_called()
 
-    # 2) gpt-image-2.5 упал -> переключение на nano-banana-2 внутри СОЮЗ
+    # 2) gpt-image-2.5 упал -> переключение на nano-banana-2.1 внутри СОЮЗ
     souz.reset_mock()
     souz.upload_reference.return_value = "fid_456"
     souz.create_image_job.side_effect = [
@@ -204,7 +208,7 @@ def test_story_image_engine_three_tier_fallback_and_cleanup(tmp_path: Path, monk
     ]
     with patch("backend.services.story_image_engine.requests.get", return_value=mock_resp):
         img, provider = engine.generate_image(prompt="test prompt", reference_paths=[photo_path])
-    assert provider == "souz:nano-banana-2"
+    assert provider == "souz:nano-banana-2.1"
     assert souz.delete_file.call_count == 2
 
     # 3) Оба СОЮЗ упали -> резерв Kie nano-banana-2-1 + временный URL + автоудаление story_temp_refs
@@ -294,6 +298,38 @@ def test_pdf_builder_all_three_formats_and_stamp(tmp_path: Path) -> None:
         print(f"[{fmt.id}] PDF size: {size_mb:.2f} MB")
         assert size_mb < 35.0, f"{fmt.id} PDF unexpectedly large: {size_mb:.2f} MB"
 
+    # Новые 3:4 обложки с ИИ-текстом (cover_clean_path=None) + 3:2 широкие развороты
+    ai_cover = tmp_path / "ai_cover_34.jpg"
+    ai_cover.write_bytes(_make_sample_png(768, 1024, (28, 42, 86)))
+    wide_pages: list[dict] = []
+    for idx in range(1, 11):
+        wp = tmp_path / f"wide_{idx}.png"
+        wp.write_bytes(_make_sample_png(1152, 768, (35 + idx * 12, 70 + idx * 10, 145)))
+        wide_pages.append(
+            {
+                "scene_title": f"Тайна леса {idx}",
+                "text": (
+                    f"Ариша осторожно ступала по мягкому мху и видела золотых светлячков. "
+                    f"Впереди открывалась светлая поляна и добрая встреча на шаге {idx}."
+                ),
+                "image_path": str(wp),
+            }
+        )
+    for fmt in PDF_FORMATS:
+        wout = tmp_path / f"wide_book_{fmt.id}.pdf"
+        wres = build_book_pdf(
+            output_path=wout,
+            format_id=fmt.id,
+            title="Ариша и Тайна Озера",
+            hero_name="Ариша",
+            moral="Доброе сердце освещает любой путь.",
+            cover_path=ai_cover,
+            cover_clean_path=None,
+            pages=wide_pages,
+            qr_url="https://sozdaipesnu.ru/?utm_source=story_pdf&story_id=test2",
+        )
+        assert wres.is_file() and wres.read_bytes().startswith(b"%PDF-")
+
 
 def test_story_image_prefer_backup_and_vision_qa_retry(tmp_path: Path, monkeypatch) -> None:
     from backend import settings
@@ -304,7 +340,7 @@ def test_story_image_prefer_backup_and_vision_qa_retry(tmp_path: Path, monkeypat
     from backend.services.story_service import StoryService
     from backend.services.story_writer import StoryPlan, StoryWriter
 
-    # 1. prefer_backup=True разворачивает порядок моделей СОЮЗ: сначала nano-banana-2
+    # 1. prefer_backup=True разворачивает порядок моделей СОЮЗ: сначала nano-banana-2.1
     sample_png = _make_sample_png(512, 512, (60, 130, 190))
     souz_models_seen: list[str] = []
 
@@ -326,8 +362,8 @@ def test_story_image_prefer_backup_and_vision_qa_retry(tmp_path: Path, monkeypat
     with patch("backend.services.story_image_engine.requests.get", return_value=mock_resp):
         img_b, prov = eng.generate_image(prompt="scene", reference_paths=[], prefer_backup=True)
     assert img_b == sample_png
-    assert prov == "souz:nano-banana-2"
-    assert souz_models_seen == ["nano-banana-2"]
+    assert prov == "souz:nano-banana-2.1"
+    assert souz_models_seen == ["nano-banana-2.1"]
 
     # 2. StoryWriter.inspect_story_image: ловит {"ok": false} и работает fail-open без ключа/при сбое
     monkeypatch.setattr(settings, "KIE_API_KEY", "")
@@ -389,7 +425,7 @@ def test_story_image_prefer_backup_and_vision_qa_retry(tmp_path: Path, monkeypat
     )
     assert story_needs_critic(short_plan, age_id="4_6", gender="girl", hero_name="Ариша") is True
 
-    # 3. StoryService.generate_all_pages: сначала повтор на основной gpt-image-2.5 (-qa), затем эскалация на nano-banana-2 (-qa2)
+    # 3. StoryService.generate_all_pages и create_free_cover: перерисовка корректора строго на gpt-image-2.5 (без переключения на nano-banana-2.1)
     init_db()
     monkeypatch.setattr(ss_mod, "STORY_STORAGE_DIR", tmp_path / "storybooks")
     monkeypatch.setattr(settings, "STORY_VISION_QA_ENABLED", True)
@@ -399,10 +435,10 @@ def test_story_image_prefer_backup_and_vision_qa_retry(tmp_path: Path, monkeypat
             self.calls: list[dict] = []
 
         def generate_image(self, *, prompt: str, reference_paths=None, aspect_ratio="1:1", resolution="1K", idempotency_prefix="story", prefer_backup=False):
-            self.calls.append({"prefix": idempotency_prefix, "prefer_backup": prefer_backup, "prompt": prompt})
-            if prefer_backup:
-                return _make_sample_png(512, 512, (20, 180, 90)), "souz:nano-banana-2"
+            self.calls.append({"prefix": idempotency_prefix, "prefer_backup": prefer_backup, "prompt": prompt, "aspect_ratio": aspect_ratio})
             return sample_png, "souz:gpt-image-2.5"
+
+    seen_cover_titles: list[str] = []
 
     class _QaWriter(StoryWriter):
         def draft_cover_outline(self, **kwargs):
@@ -414,9 +450,14 @@ def test_story_image_prefer_backup_and_vision_qa_retry(tmp_path: Path, monkeypat
                 pages=[],
             )
 
-        def inspect_story_image(self, image_bytes: bytes, *, expected_desc: str = "", ref_photo_path=None, chapter_text: str = ""):
+        def inspect_story_image(self, image_bytes: bytes, *, expected_desc: str = "", ref_photo_path=None, chapter_text: str = "", expected_title: str = ""):
+            if expected_title:
+                seen_cover_titles.append(expected_title)
+                if len(seen_cover_titles) == 1:
+                    return False, "misspelled Russian title"
+                return True, ""
             if expected_desc.startswith("Defect scene 2"):
-                # Первый вариант и retry1 (оба gpt-image-2.5 синие) отклоняем, retry2 (зелёный nano-banana-2) пропускаем
+                # Первый вариант и retry1 (оба gpt-image-2.5 синие) отклоняем -> остаётся на gpt-image-2.5+qa1? без вызова nano-banana-2.1
                 from PIL import Image
                 from io import BytesIO
                 with Image.open(BytesIO(image_bytes)) as im:
@@ -444,6 +485,13 @@ def test_story_image_prefer_backup_and_vision_qa_retry(tmp_path: Path, monkeypat
         )
         book = svc.create_free_cover(contact=svc.get_contact_by_id(contact["id"]), photo_bytes=sample_png)
         book_id = book["id"]
+        assert seen_cover_titles == ["Ариша и Зеркало", "Ариша и Зеркало"]
+        cov_calls = [c for c in qa_imgs.calls if c["prefix"].startswith(f"cov-{book_id}")]
+        assert len(cov_calls) == 2
+        assert cov_calls[0]["aspect_ratio"] == "3:4" and cov_calls[1]["aspect_ratio"] == "3:4"
+        assert all(not c["prefer_backup"] for c in cov_calls)
+        assert "EXACT SPELLING" in cov_calls[0]["prompt"] and "misspelled Russian title" in cov_calls[1]["prompt"]
+
         with get_connection() as conn:
             plan_pages = [
                 {
@@ -467,21 +515,21 @@ def test_story_image_prefer_backup_and_vision_qa_retry(tmp_path: Path, monkeypat
         qa_imgs.calls.clear()
         done = svc.generate_all_pages(svc.get_book(book_id))
         qa1_calls = [c for c in qa_imgs.calls if c["prefix"] == f"pg-{book_id}-2-qa"]
-        qa2_calls = [c for c in qa_imgs.calls if c["prefix"] == f"pg-{book_id}-2-qa2"]
         assert len(qa1_calls) == 1 and qa1_calls[0]["prefer_backup"] is False
+        assert qa1_calls[0]["aspect_ratio"] == "3:2"
         assert "CRITICAL VISUAL FIX: remove third arm" in qa1_calls[0]["prompt"]
-        assert len(qa2_calls) == 1 and qa2_calls[0]["prefer_backup"] is True
+        assert all(not c["prefer_backup"] for c in qa_imgs.calls)
         pages_res = __import__("json").loads(done["pages_json"])
-        assert pages_res[1]["provider"] == "souz:nano-banana-2+qa"
-        assert str(pages_res[1].get("qa_note") or "").startswith("fixed2:")
+        assert pages_res[1]["provider"] == "souz:gpt-image-2.5+qa1?"
+        assert str(pages_res[1].get("qa_note") or "").startswith("warn1:")
 
-        # Проверяем экономную ветку: когда retry1 на основной gpt-image-2.5 сразу проходит QA -> nano-banana-2 не вызывается
+        # Проверяем ветку успеха после 1-го автоисправления на gpt-image-2.5
         class _FixOnPrimaryImgs:
             def __init__(self) -> None:
                 self.calls: list[dict] = []
 
             def generate_image(self, *, prompt: str, reference_paths=None, aspect_ratio="1:1", resolution="1K", idempotency_prefix="story", prefer_backup=False):
-                self.calls.append({"prefix": idempotency_prefix, "prefer_backup": prefer_backup})
+                self.calls.append({"prefix": idempotency_prefix, "prefer_backup": prefer_backup, "aspect_ratio": aspect_ratio})
                 if idempotency_prefix.endswith("-qa"):
                     return _make_sample_png(512, 512, (20, 180, 90)), "souz:gpt-image-2.5"
                 return sample_png, "souz:gpt-image-2.5"
@@ -499,6 +547,7 @@ def test_story_image_prefer_backup_and_vision_qa_retry(tmp_path: Path, monkeypat
         assert prov_fixed == "souz:gpt-image-2.5+qa1"
         assert note_fixed.startswith("fixed1:")
         assert all(not c["prefer_backup"] for c in fix_imgs.calls)
+        assert all(c["aspect_ratio"] == "3:2" for c in fix_imgs.calls)
     finally:
         with get_connection() as conn:
             c = conn.execute("SELECT id FROM story_contacts WHERE max_user_id = ?", (str(uid),)).fetchone()
@@ -661,8 +710,9 @@ def test_v241_cover_title_freeze_moral_trim_unified_cast_and_page_reroll(
         single_cover_ref=True,
     )
     assert "Reference image 2" not in p_single
-    assert "Reference image 1 is ONLY for keeping the child hero" in p_single
-    assert "pets from Reference image 1" in p_single
+    assert "ANTI-TEXT REFERENCE LOCK" in p_single
+    assert "Reference image 1 is ONLY for keeping the hero's recognizable face" in p_single
+    assert "cover companions" in p_single
 
     # 3. Проверка заморозки title обложки, прокидывания cover_scene_prompt и reroll_page_illustration
     sample_png = _make_sample_png(512, 512, (60, 110, 175))
@@ -751,7 +801,7 @@ def test_v241_cover_title_freeze_moral_trim_unified_cast_and_page_reroll(
         pdf_before, _ = svc.ensure_pdf_for_format(book_id=book_id, format_id="a4_portrait")
         assert pdf_before.is_file()
 
-        # Точечная замена №1 без оригинального фото (используется cover_clean.jpg + prefer_backup=True)
+        # Точечная замена №1 без оригинального фото (используется cover.jpg на основной gpt-image-2.5 в 3:2)
         img_calls.clear()
         b1, out1, left1 = svc.reroll_page_illustration(contact_id=contact["id"], book_id=book_id, page_index=3)
         assert left1 == 1
@@ -759,8 +809,9 @@ def test_v241_cover_title_freeze_moral_trim_unified_cast_and_page_reroll(
         assert out1.is_file()
         assert b1["pdf_paths_json"] == "{}"
         assert not pdf_before.exists()
-        assert img_calls[0].get("prefer_backup") is True
-        assert any("cover_clean.jpg" in str(p) for p in (img_calls[0].get("reference_paths") or []))
+        assert img_calls[0].get("prefer_backup") is False
+        assert img_calls[0].get("aspect_ratio") == "3:2"
+        assert any("cover.jpg" in str(p) for p in (img_calls[0].get("reference_paths") or []))
 
         # Точечная замена №2 + пересборка PDF
         b2, out2, left2 = svc.reroll_page_illustration(contact_id=contact["id"], book_id=book_id, page_index=7)
