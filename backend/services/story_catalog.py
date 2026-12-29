@@ -128,12 +128,14 @@ STORY_STYLES: tuple[ArtStyle, ...] = (
     ArtStyle(
         id="felt",
         label="🧶 Фетр и вязаная сказка",
-        short_hint="Уютная вязаная одежда, фетровые звери и мягкий декор",
+        short_hint="Текстиль, фетр, вышивка золотой нитью и вязаная уютная сказка",
         prompt_rule=(
-            "Charming handcrafted needle-felted wool and cozy knitted fabric miniature diorama for scenery, props, "
-            "wooden buttons, clothes, and plush woodland companions, while EVERY HUMAN hero keeps real living human features, "
-            "natural warm human skin tone, natural real age proportions, and clear recognizable facial likeness from Reference image 1 "
-            "(dressed in cozy knitted sweaters and floral embroidered shawls), warm golden handmade craft studio lighting"
+            "Macro studio photograph of a physical handcrafted 3D textile appliqué and needle-felted wool miniature storybook diorama: "
+            "coarse woven linen backdrop sky, thick pine-green felt trees with visible white running stitches along every edge, "
+            "chunky cable-knit sweaters and scarves, fine golden-thread floral embroidery, quilted snowbanks, real shallow depth of field bokeh, "
+            "while EVERY HUMAN hero keeps real warm human skin tone, expressive luminous storybook eyes, natural age proportions, "
+            "and clear recognizable facial likeness from Reference image 1 with softly spun textured wool-curl hair matching their shade "
+            "(zero creepy button eyes, zero puppet nose distortion)"
         ),
     ),
     ArtStyle(
@@ -176,10 +178,14 @@ STORY_STYLES: tuple[ArtStyle, ...] = (
     ArtStyle(
         id="paper_cut",
         label="✂️ Бумажная диорама",
-        short_hint="Волшебная объёмная книга из резной цветной бумаги",
+        short_hint="Многослойная 3D-диорама из рваного крафт-картона с тенями и глубиной",
         prompt_rule=(
-            "Enchanting layered pop-up cut-paper storybook diorama illustration, crafted multi-plane textured art cardstock, "
-            "clean scissor-cut shadows and warm miniature backlighting between paper trees and stars, cohesive handmade paper craft look"
+            "Macro studio photograph of a physical handcrafted 3D layered paper-cut shadowbox diorama — NEVER a flat 2D collage: "
+            "real multi-plane depth of field with softly blurred foreground branches and out-of-focus background lit cottages, "
+            "every shape cut or torn from thick 2-3mm textured cardstock and fibrous cotton paper with rough white torn edges, "
+            "deep air gaps casting strong soft directional shadows, warm backlighting between paper trees and snowdrifts, "
+            "rich berry-crimson, cream-parchment, warm caramel kraft, pine-emerald and dusty slate-blue palette; "
+            "hero keeps recognizable face, freckles, natural skin tone, glossy storybook eyes with bright catchlights, and 3D curled paper-strip hair matching Reference image 1"
         ),
     ),
 )

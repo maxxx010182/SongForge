@@ -432,6 +432,29 @@ def test_art_director_fallback_preserves_russian_text_and_safety():
     assert "reference photo" in prompt
     assert "looping motion" in prompt
 
+    direct_paper = director.compose_prompt(
+        user_prompt="Девочка в зимнем лесу",
+        kind="gift_card",
+        template_id="card_paper_diorama",
+        enhance=False,
+    )
+    assert "paper-cut shadowbox diorama" in direct_paper
+    from backend.services.art_director import list_templates
+
+    ids = {t["id"] for t in list_templates()}
+    assert {
+        "card_paper_diorama",
+        "card_textile_felt",
+        "card_hyper_3d",
+        "card_plush_office",
+        "card_engraving_gold",
+        "card_painted_ceramic",
+        "general_glossy_doll",
+        "general_fashion_caricature",
+        "general_clockwork_toys",
+        "general_gothic_tale",
+    }.issubset(ids)
+
     try:
         director.compose_prompt(user_prompt="сделай nsfw фото", kind="general")
         raised = False

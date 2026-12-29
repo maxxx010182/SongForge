@@ -171,7 +171,7 @@ def _cover_typography_directive(style_id: str, theme_id: str) -> str:
         )
     if style_id == "paper_cut":
         return (
-            f"crisp multi-layered white-and-cream die-cut paper shadowbox lettering framed with autumn/magical paper foliage and {emblem}"
+            f"bold deep charcoal-black and berry-crimson storybook serif lettering printed on a thick torn-edge rough cream handmade parchment plaque casting soft shadows onto layers behind, decorated with {emblem}"
         )
     if style_id in {"watercolor", "classic_ru", "pencil_pastel"}:
         return (
@@ -242,7 +242,7 @@ def build_cover_prompt(
         )
     return (
         f"{style.prompt_rule}. "
-        f"FLAT, FRONT-FACING, EDGE-TO-EDGE FULL-BLEED VERTICAL CHILDREN'S HARDCOVER BOOK COVER ARTWORK (3:4 portrait front cover image ONLY). "
+        f"STRAIGHT-ON FRONT-FACING, EDGE-TO-EDGE FULL-BLEED VERTICAL CHILDREN'S HARDCOVER BOOK COVER ARTWORK (3:4 portrait front cover image ONLY). "
         f"STRICT NO-MOCKUP RULE: fill 100% of the canvas cleanly with the cover illustration itself — strictly NO angled book photography, NO wooden table, NO blanket, NO cloth, NO human hands holding a book, NO book spine, NO spiral rings, NO extra pages. "
         f"HERO LIKENESS: Star STRICTLY ONE main human hero keeping the recognizable face, hair shape, eyes, natural skin tone, and exact age group ({age_label}) from Reference image 1, dressed harmoniously in a storybook outfit matching the {style.label} medium ({style.short_hint}), never as a raw photo cutout. NEVER clone the hero or add extra humans/relatives. "
         f"Setting: {theme.world_hint}. Story theme: {plot_title}. {extra}{detail_line}"

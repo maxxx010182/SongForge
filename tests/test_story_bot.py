@@ -583,7 +583,9 @@ def test_v232_illustrator_pdf_retry_styles_and_admin_test(
     assert len(STORY_STYLES) == 10
     assert "ZERO felt" in get_style("clay").prompt_rule
     assert "needle-felted" in get_style("felt").prompt_rule
+    assert "linen" in get_style("felt").prompt_rule and "gold" in get_style("felt").prompt_rule
     assert get_style("paper_cut").label == "✂️ Бумажная диорама"
+    assert "shadowbox diorama" in get_style("paper_cut").prompt_rule
     assert get_plot("toys", "ty_lullaby").title == "Тайна сладкого сна"
     assert "возврат" not in SUPPORT_PROMPT_TEXT.lower()
     assert "сотрудничеств" in SUPPORT_PROMPT_TEXT.lower()

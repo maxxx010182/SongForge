@@ -191,6 +191,91 @@ ART_TEMPLATES: tuple[ArtTemplate, ...] = (
         icon="fa-solid fa-star",
         tint="#34d399",
     ),
+    ArtTemplate(
+        id="card_paper_diorama",
+        category="gift_card",
+        title="✂️ Бумажная диорама (3D)",
+        subtitle="Объёмный рваный картон, тени между слоями, крафт и макро-свет",
+        default_aspect="3:4",
+        style_guide=(
+            "Macro studio photograph of a physical handcrafted 3D layered paper-cut shadowbox diorama with real shallow depth of field, "
+            "thick 2-3mm textured cardstock and fibrous cotton paper with rough white torn edges, deep air gaps casting soft shadows, "
+            "3D curled layered paper-strip hair and expressive glossy storybook eyes preserving likeness, warm backlighting, berry-red, cream, caramel and pine-slate palette"
+        ),
+        example_prompt="Тёплая праздничная открытка с героем в бумажном зимнем лесу, уютными домиками и снежинками",
+        icon="fa-solid fa-scissors",
+        tint="#fb923c",
+    ),
+    ArtTemplate(
+        id="card_textile_felt",
+        category="gift_card",
+        title="🧶 Текстильная сказка",
+        subtitle="Фетр, вышивка золотой нитью, вязка и мягкая ткань",
+        default_aspect="3:4",
+        style_guide=(
+            "Macro studio photograph of a physical 3D textile appliqué world made entirely of fabric: felt, coarse woven linen, chunky knitted yarn and gold-thread embroidery, "
+            "visible white running stitches along every edge, delicate felt companions and cozy stitched props, burgundy, cream, pine green and gold thread, warm shallow depth of field, tender charming mood"
+        ),
+        example_prompt="Уютная открытка: герой в вышитом бордовом пальто украшает фетровую ёлочку рядом с вязаным зайкой",
+        icon="fa-solid fa-scroll",
+        tint="#f472b6",
+    ),
+    ArtTemplate(
+        id="card_hyper_3d",
+        category="gift_card",
+        title="🤪 Гипер-3D шарж",
+        subtitle="Взрывной мультяшный юмор для весёлых семейных и дружеских открыток",
+        default_aspect="3:4",
+        style_guide=(
+            "High-energy comedic exaggerated 3D cartoon style keeping recognizable likeness of the subjects while playfully amplifying warm smiles, rosy cheeks, wide joyful eyes, messy tactile hair and vibrant knitted or festive clothes, "
+            "bright rich colors, strong rim lighting, close crowded celebratory composition, explosive joyful holiday mood"
+        ),
+        example_prompt="Весёлая семья в рождественских фартуках на кухне с огромным имбирным пряником и кружками какао",
+        icon="fa-solid fa-face-grin-squint",
+        tint="#facc15",
+    ),
+    ArtTemplate(
+        id="card_plush_office",
+        category="gift_card",
+        title="🧸 Плюшевый офис / Мем",
+        subtitle="Фетровые пуппет-шаржи коллегам, начальнику и друзьям по фото",
+        default_aspect="3:4",
+        style_guide=(
+            "Handmade plush puppet diorama of felt, fleece and knit with visible stitches and fuzzy tactile wool fibers, charming expressive puppets in cozy office or festive sweaters surrounded by densely cluttered miniature wooden desk props, stamps, papers and mugs, "
+            "warm reds, ochre and wood tones, warm desk-lamp light, deadpan cozy comedy mood"
+        ),
+        example_prompt="Серьёзный коллега в вязаной жилетке ставит торжественную печать «ОДОБРЕНО» на новогоднем подарке",
+        icon="fa-solid fa-stamp",
+        tint="#d97706",
+    ),
+    ArtTemplate(
+        id="card_engraving_gold",
+        category="gift_card",
+        title="🖋 Оживший граттаж",
+        subtitle="Эффектная гравюра сепией с золотым акцентом света",
+        default_aspect="3:4",
+        style_guide=(
+            "Intricate scratchboard engraving illustration: fine luminous cream and ivory hatched lines carved out of deep velvet black, dense contour-following strokes, lush ornamental botanical detail, "
+            "monochrome sepia-ivory palette accented with a single warm glowing golden amber light source, hand-drawn magical storybook night mood"
+        ),
+        example_prompt="Зимний вечер под большой луной: герой с тёплым золотым фонарём и мудрая сова на заснеженной ветке",
+        icon="fa-solid fa-pen-nib",
+        tint="#eab308",
+    ),
+    ArtTemplate(
+        id="card_painted_ceramic",
+        category="gift_card",
+        title="🏺 Расписная керамика",
+        subtitle="Гжель и глянцевая майолика с росписью и трещинками глазури",
+        default_aspect="3:4",
+        style_guide=(
+            "Hand-painted glazed ceramic souvenir figurines with rounded sculptural forms, high-gloss porcelain glaze shine, fine delicate craquelure crackle texture, vivid cobalt-blue brush-painted folk patterns on warm ivory ceramic with red and gold accents, "
+            "bright sunlit reflections and softly blurred sunlit scenic background"
+        ),
+        example_prompt="Весёлый капитан в расписном полосатом свитере держит блюдо у солнечного морского причала",
+        icon="fa-solid fa-mug-hot",
+        tint="#38bdf8",
+    ),
     # --- Универсальные / Креативные форматы ---
     ArtTemplate(
         id="general_poster",
@@ -205,6 +290,62 @@ ART_TEMPLATES: tuple[ArtTemplate, ...] = (
         example_prompt="Афиша акустического вечера при свечах в стиле винтажного джаз-клуба",
         icon="fa-solid fa-ticket",
         tint="#eab308",
+    ),
+    ArtTemplate(
+        id="general_glossy_doll",
+        category="general",
+        title="🎀 Кукольный глянец",
+        subtitle="Яркий коллекционный 3D-портрет с фарфоровой кожей и винилом",
+        default_aspect="3:4",
+        style_guide=(
+            "Glossy collectible-doll 3D portrait preserving photo likeness cleanly: large expressive radiant eyes with thick lashes, rosy porcelain-smooth skin, sculpted voluminous glossy hair strands, "
+            "lacquered vinyl-sheen stylish coat and accessories with crisp specular highlights, saturated jewel colors, warm golden street backlight, creamy bokeh"
+        ),
+        example_prompt="Стильная героиня в глянцевом синем пальто и лаймовом шарфе с букетом ярких тюльпанов на вечерней улице",
+        icon="fa-solid fa-gem",
+        tint="#ec4899",
+    ),
+    ArtTemplate(
+        id="general_fashion_caricature",
+        category="general",
+        title="👠 Fashion-карикатура",
+        subtitle="Гламурный журнальный шарж с очками, мехом и блёстками",
+        default_aspect="3:4",
+        style_guide=(
+            "Glamorous 3D fashion editorial caricature keeping facial likeness: playful oversized sculptural head proportions, expressive arched brows, dramatic eyeliner, chic stylish poses dressed in rich emerald velvet, champagne faux fur, pearls and polished gold jewelry, "
+            "bright high-key luxury boutique lighting, vivid emerald, fuchsia and gold palette, chic ironic mood"
+        ),
+        example_prompt="Стильная подруга в роскошной шубе, жемчугах и тёмных очках в блестящем парижском бутике",
+        icon="fa-solid fa-crown",
+        tint="#10b981",
+    ),
+    ArtTemplate(
+        id="general_clockwork_toys",
+        category="general",
+        title="⚙️ Заводные игрушки",
+        subtitle="Винтажные жестяные игрушки с ключиком, эмалью и тёплым боке",
+        default_aspect="3:4",
+        style_guide=(
+            "Vintage riveted tin wind-up toy miniature world: chipped painted enamel metal in faded crimson, teal and cream, brass winding keys, little gears, warm glowing amber toy eyes, "
+            "macro miniature cobbled street set with shallow depth of field, warm golden streetlamps, nostalgic toy-shop wonder"
+        ),
+        example_prompt="Милый жестяной ретро-робот с золотым ключиком на спине гуляет с заводным щенком по заснеженной улочке",
+        icon="fa-solid fa-gears",
+        tint="#f97316",
+    ),
+    ArtTemplate(
+        id="general_gothic_tale",
+        category="general",
+        title="🏰 Готическая сказка",
+        subtitle="Таинственный кукольный замок при луне, кружево и чёрный кот",
+        default_aspect="3:4",
+        style_guide=(
+            "Whimsical gothic stop-motion puppet fantasy style: large expressive shadow-rimmed eyes, pale porcelain face keeping recognizable features, ornate wine-red velvet lace dress or vintage coat, wrought-iron gates and twisted branches against a giant glowing full moon, "
+            "charcoal, cold slate-blue and wine-red palette with warm amber lantern glow, mysterious gentle fairytale mood"
+        ),
+        example_prompt="Загадочная девушка со старинным фонарём и пушистым чёрным котом у кованых ворот замка при полной луне",
+        icon="fa-solid fa-moon",
+        tint="#a855f7",
     ),
     ArtTemplate(
         id="general_sticker",
@@ -319,6 +460,8 @@ class ArtDirector:
 
         if not enhance:
             direct_parts = [clean_idea] if clean_idea else []
+            if template:
+                direct_parts.append(f"Visual style: {template.style_guide}.")
             if reference_count > 0:
                 direct_parts.append(
                     "Preserve likeness and key visual details from the attached reference photo(s)."
