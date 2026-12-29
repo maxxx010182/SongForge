@@ -830,3 +830,404 @@ def test_v241_cover_title_freeze_moral_trim_unified_cast_and_page_reroll(
             if c:
                 conn.execute("DELETE FROM story_books WHERE contact_id = ?", (c["id"],))
                 conn.execute("DELETE FROM story_contacts WHERE id = ?", (c["id"],))
+
+
+def test_v249_archetypes_plot_exclusion_and_name_typo_critic(monkeypatch) -> None:
+    import json
+    from backend import settings
+    from backend.services import kie_client as kie_mod
+    from backend.services.story_catalog import get_plot
+    from backend.services.story_writer import (
+        _STORY_ARCHETYPES,
+        StoryPlan,
+        StoryWriter,
+        _find_suspected_name_typos,
+        pick_story_archetype,
+        story_needs_critic,
+    )
+
+    # 1. 7 distinct story archetypes & rotation via exclude_archetypes
+    all_keys = list(_STORY_ARCHETYPES.keys())
+    assert len(all_keys) == 7
+    picked_id, desc, beats = pick_story_archetype(
+        plot_id="ny_lights",
+        age_id="4_6",
+        theme_id="new_year",
+        exclude_archetypes=all_keys[:-1],
+    )
+    assert picked_id == all_keys[-1]
+    assert len(beats) == 10 and desc
+
+    # 2. get_plot(..., exclude_plot_ids=...) avoids prior plots for surprise
+    seen_ids: list[str] = []
+    for _ in range(4):
+        p = get_plot("new_year", "surprise", exclude_plot_ids=seen_ids)
+        if p.id not in seen_ids:
+            seen_ids.append(p.id)
+    assert len(seen_ids) == 4
+    fallback_p = get_plot(
+        "new_year",
+        "surprise",
+        exclude_plot_ids=seen_ids + [f"ny_extra_{i}" for i in range(1, 15)],
+    )
+    assert fallback_p.id
+
+    # 3. _find_suspected_name_typos catches vowel typos like "Ареше" without false positives on valid declensions
+    clean_pages = [
+        "Ариша надела тёплый шарфик и улыбнулась пушистому лисёнку.",
+        "Снег мягко лёг на варежку Ариши, а фонарик засветился у Ариши в ладонях.",
+        "Для Ариши и с Аришей тропинка вела прямо к огоньку; подруга помахала Арише.",
+    ]
+    assert _find_suspected_name_typos(clean_pages, "Ариша") == []
+
+    typo_pages = clean_pages + ["Стоило Ареше коснуться хрустального мостика, как зажглись звёзды."]
+    typos = _find_suspected_name_typos(typo_pages, "Ариша")
+    assert "Ареше" in typos
+    assert _find_suspected_name_typos(typo_pages, "Ариша", ignore_text="Подруга Ареша") == []
+
+    typo_story = StoryPlan(
+        title="Ариша и Мост",
+        moral="Настоящее чудо рождается из доброго сердца.",
+        hero_visual="girl in red coat with snow fox",
+        cover_scene_prompt="girl with snow fox",
+        pages=[
+            {
+                "scene_title": f"Глава {i}",
+                "text": (
+                    "Стоило Ареше шагнуть вперёд, как свет задрожал. " + " ".join(["слово"] * 55)
+                    if i == 5
+                    else "Ариша шла по тихой зимней тропинке рядом с лисёнком. " + " ".join(["слово"] * 55)
+                ),
+                "illustration_prompt": "winter path",
+            }
+            for i in range(1, 11)
+        ],
+    )
+    assert story_needs_critic(typo_story, age_id="4_6", gender="girl", hero_name="Ариша") is True
+
+    # critique_and_fix_story forwards detected typo hint into critic LLM prompt
+    seen_prompts: list[str] = []
+
+    class _FakeCriticLlm:
+        def complete(self, system_prompt, user_text, **kwargs):
+            seen_prompts.append(user_text)
+            fixed_pages = [
+                {
+                    "scene_title": p["scene_title"],
+                    "text": p["text"].replace("Ареше", "Арише"),
+                }
+                for p in typo_story.pages
+            ]
+            return json.dumps(
+                {
+                    "title": typo_story.title,
+                    "moral": typo_story.moral,
+                    "hero_visual": typo_story.hero_visual,
+                    "pages": fixed_pages,
+                },
+                ensure_ascii=False,
+            )
+
+    writer = StoryWriter(llm=_FakeCriticLlm())
+    fixed = writer.critique_and_fix_story(
+        typo_story,
+        hero_name="Ариша",
+        age_id="4_6",
+        theme_id="new_year",
+        gender="girl",
+    )
+    assert seen_prompts and "Ареше" in seen_prompts[0]
+    assert all("Ареше" not in p["text"] for p in fixed.pages)
+
+
+def test_v249_pre_cover_outline_vision_lock_continuity_variant_a_and_medallion(tmp_path: Path, monkeypatch) -> None:
+    import pymupdf
+    from PIL import Image
+    from io import BytesIO
+    from backend import settings
+    from backend.database.db import get_connection, init_db
+    from backend.services import kie_client as kie_mod
+    from backend.services import story_service as ss_mod
+    from backend.services.story_image_engine import StoryImageError
+    from backend.services.story_pdf_builder import build_book_pdf
+    from backend.services.story_service import StoryService
+    from backend.services.story_writer import StoryPlan, StoryWriter
+
+    # 1. inspect_story_image forwards >260 chars chapter_text (Rule 6: old woman vs old man)
+    sample_png = _make_sample_png(600, 400, (55, 115, 180))
+    seen_user_msgs: list[str] = []
+    seen_sys_msgs: list[str] = []
+    monkeypatch.setattr(settings, "KIE_API_KEY", "test-key")
+    monkeypatch.setattr(settings, "STORY_VISION_MODELS", ("gpt-5-2",))
+
+    def _capture_vision(self, system_prompt, user_text, image_data_url, **kwargs):
+        seen_sys_msgs.append(system_prompt)
+        seen_user_msgs.append(user_text)
+        if "exact animal/companion" in system_prompt:
+            return '{"ok": true, "hero_outfit": "teal wool coat and cream scarf", "main_companion": "snowy white owl"}'
+        return '{"ok": true}'
+
+    monkeypatch.setattr(kie_mod.KieClient, "complete_with_image", _capture_vision)
+    real_writer = StoryWriter()
+    long_chapter = ("Пушистый снег тихо падал на ели и освещённую тропинку у леса. " * 7) + "Навстречу вышла добрая старушка с корзинкой."
+    assert len(long_chapter) > 320
+    ok_pg, _ = real_writer.inspect_story_image(
+        sample_png,
+        expected_desc="girl meeting old woman",
+        chapter_text=long_chapter,
+    )
+    assert ok_pg is True
+    assert "старушка" in seen_user_msgs[0]
+    assert "Supporting cast & scene accuracy" in seen_sys_msgs[0]
+
+    # inspect_cover_and_extract_lock extracts hero_outfit + main_companion in same QA call
+    ok_cov, defect_cov, passport = real_writer.inspect_cover_and_extract_lock(
+        sample_png,
+        expected_desc="cover scene",
+        expected_title="Ариша и Тайна Озера",
+    )
+    assert ok_cov is True and defect_cov == ""
+    assert passport["hero_outfit"] == "teal wool coat and cream scarf"
+    assert passport["main_companion"] == "snowy white owl"
+
+    # 2. StoryService end-to-end: pre-cover outline -> cover Vision lock -> draft_story continuity + avoid_books + Variant A
+    init_db()
+    monkeypatch.setattr(ss_mod, "STORY_STORAGE_DIR", tmp_path / "storybooks")
+    monkeypatch.setattr(settings, "STORY_VISION_QA_ENABLED", True)
+
+    recorded_outline_calls: list[dict] = []
+    recorded_draft_calls: list[dict] = []
+
+    class _ContinuityWriter(StoryWriter):
+        def draft_cover_outline(self, **kwargs):
+            recorded_outline_calls.append(dict(kwargs))
+            return StoryPlan(
+                title="Ариша и Хрустальный Маяк",
+                moral="Чуткое сердце освещает самую тёмную ночь.",
+                hero_visual="girl in teal coat with snowy owl",
+                cover_scene_prompt="girl in teal coat and snowy owl before glowing lighthouse",
+                pages=[],
+                archetype_id="mystery_clues",
+                hero_outfit="navy star cloak",
+                main_companion="snowy owl",
+                plot_outline=[f"Событие главы {i} с белой совой у маяка" for i in range(1, 11)],
+            )
+
+        def inspect_cover_and_extract_lock(self, image_bytes: bytes, *, expected_desc: str = "", ref_photo_path=None, expected_title: str = ""):
+            return True, "", {
+                "hero_outfit": "emerald velvet coat and knitted hat",
+                "main_companion": "tiny silver Arctic fox",
+            }
+
+        def inspect_story_image(self, image_bytes: bytes, *, expected_desc: str = "", ref_photo_path=None, chapter_text: str = "", expected_title: str = ""):
+            return True, ""
+
+        def draft_story(self, **kwargs):
+            recorded_draft_calls.append(dict(kwargs))
+            return StoryPlan(
+                title=kwargs.get("seed_title") or "Ариша и Хрустальный Маяк",
+                moral="Чуткое сердце освещает самую тёмную ночь.",
+                hero_visual=kwargs.get("hero_visual") or "girl in emerald velvet coat with tiny silver Arctic fox",
+                cover_scene_prompt=kwargs.get("cover_scene_prompt") or "girl at lighthouse",
+                pages=[
+                    {
+                        "scene_title": f"Глава {i}",
+                        "text": "Ариша и её серебристый лисёнок бежали к маяку под мягким снегом. " + " ".join(["свет"] * 50),
+                        "illustration_prompt": f"Scene {i} with girl and silver Arctic fox at lighthouse",
+                    }
+                    for i in range(1, 11)
+                ],
+                archetype_id=kwargs.get("archetype_id") or "mystery_clues",
+                hero_outfit=kwargs.get("hero_outfit") or "",
+                main_companion=kwargs.get("main_companion") or "",
+                plot_outline=list(kwargs.get("plot_outline") or []),
+            )
+
+        def polish_story(self, plan, **kwargs):
+            return plan
+
+        def critique_and_fix_story(self, plan, **kwargs):
+            return plan
+
+        def build_song_brief(self, plan, **kwargs):
+            return "Нежная сказочная колыбельная для Ариши и её серебристого лисёнка."
+
+    img_calls: list[dict] = []
+    fail_on_format_adapt = {"active": False}
+
+    class _VarAImages:
+        def generate_image(self, *, prompt: str, reference_paths=None, aspect_ratio="1:1", resolution="1K", idempotency_prefix="story", prefer_backup=False):
+            img_calls.append({
+                "prefix": idempotency_prefix,
+                "aspect_ratio": aspect_ratio,
+                "refs": [Path(r).name for r in (reference_paths or ())],
+            })
+            if fail_on_format_adapt["active"] and idempotency_prefix.startswith("covfmt-"):
+                raise StoryImageError("temporary API timeout")
+            if aspect_ratio == "3:2":
+                return _make_sample_png(900, 600, (40, 120, 190)), "souz:gpt-image-2.5"
+            if aspect_ratio == "1:1":
+                return _make_sample_png(800, 800, (50, 135, 165)), "souz:gpt-image-2.5"
+            return _make_sample_png(750, 1000, (45, 95, 175)), "souz:gpt-image-2.5"
+
+    svc = StoryService(writer=_ContinuityWriter(), image_engine=_VarAImages())
+    uid = 9900002490
+    try:
+        contact = svc.get_or_create_contact(max_user_id=uid, name="Variant A Tester")
+        svc.grant_consent(contact["id"])
+        svc.update_contact(
+            contact["id"],
+            draft_patch={
+                "hero_name": "Ариша",
+                "gender": "girl",
+                "age_id": "4_6",
+                "style_id": "paper_cut",
+                "theme_id": "new_year",
+                "plot_id": "ny_lights",
+            },
+        )
+        # Seed a finished prior book so avoid_books + _get_user_story_history kick in
+        prior_book = svc.create_free_cover(contact=svc.get_contact_by_id(contact["id"]), photo_bytes=sample_png)
+        with get_connection() as conn:
+            conn.execute("UPDATE story_books SET status = 'done' WHERE id = ?", (prior_book["id"],))
+
+        book2 = svc.create_free_cover(contact=svc.get_contact_by_id(contact["id"]), photo_bytes=sample_png)
+        assert recorded_outline_calls[-1].get("avoid_books")
+        assert "emerald velvet coat" in book2["hero_visual"]
+        assert "tiny silver Arctic fox" in book2["hero_visual"]
+
+        svc.generate_all_pages(book2)
+        assert len(recorded_draft_calls) == 1
+        dcall = recorded_draft_calls[0]
+        assert dcall["archetype_id"] == "mystery_clues"
+        assert dcall["hero_outfit"] == "emerald velvet coat and knitted hat"
+        assert dcall["main_companion"] == "tiny silver Arctic fox"
+        assert len(dcall["plot_outline"]) == 10
+        assert dcall["avoid_books"]
+
+        # Variant A PDF checks
+        assert svc.needs_format_cover_generation(book_id=book2["id"], format_id="a4_portrait") is False
+        assert svc.needs_format_cover_generation(book_id=book2["id"], format_id="a4_landscape") is True
+
+        calls_before = len(img_calls)
+        p_port, _ = svc.ensure_pdf_for_format(book_id=book2["id"], format_id="a4_portrait")
+        assert p_port.read_bytes()[:4] == b"%PDF"
+        assert len(img_calls) == calls_before
+
+        p_land, _ = svc.ensure_pdf_for_format(book_id=book2["id"], format_id="a4_landscape")
+        assert p_land.read_bytes()[:4] == b"%PDF"
+        land_adapt = [c for c in img_calls[calls_before:] if c["prefix"].startswith("covfmt-")]
+        assert len(land_adapt) == 1
+        assert land_adapt[0]["aspect_ratio"] == "3:2"
+        assert land_adapt[0]["refs"] == ["cover.jpg"]
+        assert svc.needs_format_cover_generation(book_id=book2["id"], format_id="a4_landscape") is False
+
+        # Simulate page reroll clearing PDF cache -> cached cover_a4_landscape.jpg is reused with 0 new image calls
+        p_land.unlink()
+        with get_connection() as conn:
+            conn.execute("UPDATE story_books SET pdf_paths_json = '{}' WHERE id = ?", (book2["id"],))
+        calls_mid = len(img_calls)
+        p_land2, _ = svc.ensure_pdf_for_format(book_id=book2["id"], format_id="a4_landscape")
+        assert p_land2.is_file()
+        assert len(img_calls) == calls_mid
+
+        # Square 21x21 generates 1:1 adapted cover
+        assert svc.needs_format_cover_generation(book_id=book2["id"], format_id="square_21") is True
+        p_sq, _ = svc.ensure_pdf_for_format(book_id=book2["id"], format_id="square_21")
+        assert p_sq.read_bytes()[:4] == b"%PDF"
+        sq_adapt = [c for c in img_calls[calls_mid:] if c["prefix"].startswith("covfmt-")]
+        assert len(sq_adapt) == 1 and sq_adapt[0]["aspect_ratio"] == "1:1"
+
+        # Fail-open fallback: remove cover_a4_landscape.jpg + pdf cache and fail cover adaptation -> still builds valid PDF
+        cov_land = ss_mod._story_dir(book2["id"]) / "cover_a4_landscape.jpg"
+        cov_land.unlink()
+        p_land2.unlink()
+        with get_connection() as conn:
+            conn.execute("UPDATE story_books SET pdf_paths_json = '{}' WHERE id = ?", (book2["id"],))
+        fail_on_format_adapt["active"] = True
+        p_land_fb, _ = svc.ensure_pdf_for_format(book_id=book2["id"], format_id="a4_landscape")
+        assert p_land_fb.read_bytes()[:4] == b"%PDF"
+
+        # 3. Visual pixel verification: full-bleed landscape cover + zero red title spill in Page 12 medallion
+        red_header_cover = tmp_path / "cover_red_top.jpg"
+        im_cov = Image.new("RGB", (900, 600), (25, 110, 190))
+        for y in range(0, 200):  # top ~33% header band ("Ариша") in unmistakable red
+            for x in range(900):
+                im_cov.putpixel((x, y), (240, 20, 20))
+        im_cov.save(red_header_cover, format="JPEG", quality=92)
+
+        green_scene = tmp_path / "scene_1.png"
+        Image.new("RGB", (900, 600), (40, 165, 95)).save(green_scene, format="PNG")
+
+        out_vis_pdf = tmp_path / "visual_check.pdf"
+        build_book_pdf(
+            output_path=out_vis_pdf,
+            format_id="a4_landscape",
+            title="Ариша и Хрустальный Маяк",
+            hero_name="Ариша",
+            moral="Чуткое сердце освещает самую тёмную ночь.",
+            cover_path=red_header_cover,
+            gender="girl",
+            theme_id="new_year",
+            style_id="paper_cut",
+            age_id="4_6",
+            pages=[
+                {"scene_title": f"Глава {i}", "text": "Ариша и лисёнок шли вперёд. " * 6, "image_path": str(green_scene)}
+                for i in range(1, 11)
+            ],
+            qr_url="https://sozdaipesnu.ru/?story_id=test",
+            native_format_cover=True,
+        )
+        doc = pymupdf.open(out_vis_pdf)
+        try:
+            assert len(doc) == 12
+            p0_pix = doc[0].get_pixmap(dpi=72)
+            p0_im = Image.open(BytesIO(p0_pix.tobytes("png"))).convert("RGB")
+            # Left & right edges must be red/blue illustration, NOT cream margins
+            assert p0_im.getpixel((5, 20))[0] > 180 and p0_im.getpixel((p0_im.width - 5, 20))[0] > 180
+
+            p11_pix = doc[11].get_pixmap(dpi=72)
+            p11_im = Image.open(BytesIO(p11_pix.tobytes("png"))).convert("RGB")
+            # Page 12 medallion uses clean Page 1 illustration, never the red cover header
+            for yy in range(0, p11_im.height, 8):
+                for xx in range(0, p11_im.width, 8):
+                    r, g, b = p11_im.getpixel((xx, yy))
+                    assert not (r > 200 and g < 60 and b < 60)
+
+            # Even WITHOUT valid Page 1 image (fallback to cover_path), Page 12 medallion crops lower portion (0.36h..0.94h), skipping red top!
+            out_fb_pdf = tmp_path / "visual_fallback.pdf"
+            build_book_pdf(
+                output_path=out_fb_pdf,
+                format_id="a4_landscape",
+                title="Ариша и Хрустальный Маяк",
+                hero_name="Ариша",
+                moral="Чуткое сердце освещает самую тёмную ночь.",
+                cover_path=red_header_cover,
+                gender="girl",
+                theme_id="new_year",
+                style_id="paper_cut",
+                age_id="4_6",
+                pages=[
+                    {"scene_title": f"Глава {i}", "text": "Ариша и лисёнок шли вперёд. " * 6, "image_path": ""}
+                    for i in range(1, 11)
+                ],
+                qr_url="https://sozdaipesnu.ru/?story_id=test",
+                native_format_cover=True,
+            )
+            doc_fb = pymupdf.open(out_fb_pdf)
+            try:
+                p11_fb = Image.open(BytesIO(doc_fb[11].get_pixmap(dpi=72).tobytes("png"))).convert("RGB")
+                for yy in range(0, p11_fb.height, 8):
+                    for xx in range(0, p11_fb.width, 8):
+                        r, g, b = p11_fb.getpixel((xx, yy))
+                        assert not (r > 200 and g < 60 and b < 60)
+            finally:
+                doc_fb.close()
+        finally:
+            doc.close()
+    finally:
+        with get_connection() as conn:
+            c = conn.execute("SELECT id FROM story_contacts WHERE max_user_id = ?", (str(uid),)).fetchone()
+            if c:
+                conn.execute("DELETE FROM story_books WHERE contact_id = ?", (c["id"],))
+                conn.execute("DELETE FROM story_contacts WHERE id = ?", (c["id"],))

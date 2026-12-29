@@ -41,14 +41,28 @@ from backend.services.story_pdf_builder import (
 from backend.services.story_writer import (
     StoryPlan,
     StoryWriter,
+    build_adapted_cover_prompt,
     build_cover_prompt,
     build_page_illustration_prompt,
     fallback_song_brief,
+    pick_story_archetype,
     story_needs_critic,
 )
 from backend.settings import DATA_DIR, SITE_URL, STORY_MAX_BOT_TOKEN
 
 STORY_STORAGE_DIR = DATA_DIR / "storybooks"
+
+
+def _call_supported(fn, *args, **kwargs):
+    """Вызывает метод с только теми именованными аргументами, которые он реально принимает."""
+    try:
+        params = inspect.signature(fn).parameters
+        has_varkw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+    except (TypeError, ValueError):
+        has_varkw = True
+        params = {}
+    filtered = kwargs if has_varkw else {k: v for k, v in kwargs.items() if k in params}
+    return fn(*args, **filtered)
 
 
 def _pdf_sign_secret() -> bytes:
@@ -350,29 +364,50 @@ class StoryService:
         photo_path.write_bytes(clean_photo)
 
         if callable(getattr(type(self._writer), "draft_cover_outline", None)):
-            plan = self._writer.draft_cover_outline(
+            history = self._get_user_story_history(contact["id"], theme_id=theme_id)
+            plot = get_plot(theme_id, plot_id, exclude_plot_ids=history["used_plot_ids"])
+            arch_id = pick_story_archetype(
+                plot_id=plot.id,
+                age_id=age_id,
+                theme_id=theme_id,
+                exclude_archetypes=history["used_archetypes"],
+            )[0]
+            plan = _call_supported(
+                self._writer.draft_cover_outline,
                 hero_name=hero_name,
                 age_id=age_id,
                 theme_id=theme_id,
-                plot_id=plot_id,
+                plot_id=plot.id,
                 style_id=style_id,
                 gender=gender,
                 facts=facts,
                 custom_idea=custom_idea,
+                archetype_id=arch_id,
+                avoid_books=history["avoid_books"],
             )
         else:
-            plan = self._writer.draft_story(
+            history = self._get_user_story_history(contact["id"], theme_id=theme_id)
+            plot = get_plot(theme_id, plot_id, exclude_plot_ids=history["used_plot_ids"])
+            arch_id = pick_story_archetype(
+                plot_id=plot.id,
+                age_id=age_id,
+                theme_id=theme_id,
+                exclude_archetypes=history["used_archetypes"],
+            )[0]
+            plan = _call_supported(
+                self._writer.draft_story,
                 hero_name=hero_name,
                 age_id=age_id,
                 theme_id=theme_id,
-                plot_id=plot_id,
+                plot_id=plot.id,
                 style_id=style_id,
                 gender=gender,
                 facts=facts,
                 custom_idea=custom_idea,
+                archetype_id=arch_id,
+                avoid_books=history["avoid_books"],
             )
         age = get_age(age_id)
-        plot = get_plot(theme_id, plot_id)
         cover_prompt = build_cover_prompt(
             hero_name=hero_name,
             age_label=age.label,
@@ -385,6 +420,7 @@ class StoryService:
             title=plan.title,
         )
 
+        cover_passport: dict[str, str] = {}
         try:
             final_cover, provider, _cover_qa = self._generate_verified_page_image(
                 book_id=book_id,
@@ -396,6 +432,7 @@ class StoryService:
                 aspect_ratio="3:4",
                 ref_photo_path=photo_path,
                 expected_title=plan.title,
+                passport_out=cover_passport,
             )
         except Exception:
             _remove_file_quiet(str(photo_path))
@@ -405,6 +442,13 @@ class StoryService:
         cover_path = bdir / "cover.jpg"
         cover_path.write_bytes(final_cover)
 
+        hero_outfit = cover_passport.get("hero_outfit") or getattr(plan, "hero_outfit", "") or ""
+        main_companion = cover_passport.get("main_companion") or getattr(plan, "main_companion", "") or ""
+        hero_visual_locked = plan.hero_visual
+        if hero_outfit or main_companion:
+            parts = [p for p in (hero_outfit, f"companion: {main_companion}" if main_companion else "") if p]
+            hero_visual_locked = "; ".join(parts)[:240]
+
         now_dt = datetime.now(timezone.utc)
         now = now_dt.isoformat()
         next_nudge = (now_dt + timedelta(minutes=_NUDGE_1_DELAY_MIN)).isoformat()
@@ -412,7 +456,11 @@ class StoryService:
             "title": plan.title,
             "moral": plan.moral,
             "gender": gender,
-            "hero_visual": plan.hero_visual,
+            "hero_visual": hero_visual_locked,
+            "hero_outfit": hero_outfit,
+            "main_companion": main_companion,
+            "archetype_id": getattr(plan, "archetype_id", "") or arch_id,
+            "plot_outline": list(getattr(plan, "plot_outline", None) or []),
             "cover_scene_prompt": plan.cover_scene_prompt,
             "pages": plan.pages,
             "custom_idea": custom_idea,
@@ -451,7 +499,7 @@ class StoryService:
                     facts,
                     plan.title,
                     plan.moral,
-                    plan.hero_visual,
+                    hero_visual_locked,
                     str(photo_path),
                     str(cover_path),
                     json.dumps(story_payload, ensure_ascii=False),
@@ -501,6 +549,7 @@ class StoryService:
             scene_hint=str(story_data.get("cover_scene_prompt") or ""),
             title=book["title"],
         )
+        cover_passport: dict[str, str] = {}
         final_cover, _, _ = self._generate_verified_page_image(
             book_id=book_id,
             page_idx=0,
@@ -511,20 +560,84 @@ class StoryService:
             aspect_ratio="3:4",
             ref_photo_path=photo_path,
             expected_title=book["title"],
+            passport_out=cover_passport,
         )
-        _remove_file_quiet(str(_story_dir(book_id) / "cover_clean.jpg"))
-        cover_path = _story_dir(book_id) / "cover.jpg"
+        bdir = _story_dir(book_id)
+        _remove_file_quiet(str(bdir / "cover_clean.jpg"))
+        for fmt in PDF_FORMATS:
+            if fmt.id != "a4_portrait":
+                _remove_file_quiet(str(bdir / f"cover_{fmt.id}.jpg"))
+        cover_path = bdir / "cover.jpg"
         cover_path.write_bytes(final_cover)
+
+        hero_visual_next = str(book.get("hero_visual") or "")
+        if cover_passport:
+            if cover_passport.get("hero_outfit"):
+                story_data["hero_outfit"] = cover_passport["hero_outfit"]
+            if cover_passport.get("main_companion"):
+                story_data["main_companion"] = cover_passport["main_companion"]
+            parts = [
+                str(story_data.get("hero_outfit") or ""),
+                f"companion: {story_data['main_companion']}" if story_data.get("main_companion") else "",
+            ]
+            combined = "; ".join(p for p in parts if p)
+            if combined:
+                hero_visual_next = combined[:240]
+                story_data["hero_visual"] = hero_visual_next
         with get_connection() as conn:
             conn.execute(
                 """
                 UPDATE story_books
-                SET cover_path = ?, rerolls_used = ?, updated_at = ?
+                SET cover_path = ?, hero_visual = ?, story_json = ?, rerolls_used = ?, updated_at = ?
                 WHERE id = ?
                 """,
-                (str(cover_path), next_seed, utc_now(), book_id),
+                (str(cover_path), hero_visual_next, json.dumps(story_data, ensure_ascii=False), next_seed, utc_now(), book_id),
             )
         return self.get_book(book_id)  # type: ignore[return-value]
+
+    def _get_user_story_history(
+        self,
+        contact_id: str,
+        *,
+        theme_id: str = "",
+        exclude_book_id: str = "",
+    ) -> dict[str, Any]:
+        """Собирает прошлые сюжеты, архетипы и спутников пользователя для 100% разнообразия."""
+        used_plots: set[str] = set()
+        used_arch: list[str] = []
+        avoid_books: list[str] = []
+        with get_connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, status, theme_id, plot_id, title, story_json
+                FROM story_books
+                WHERE contact_id = ? AND id != ?
+                ORDER BY created_at DESC
+                LIMIT 10
+                """,
+                (contact_id, exclude_book_id or ""),
+            ).fetchall()
+        for row in rows:
+            st = str(row["status"] or "")
+            t_id = str(row["theme_id"] or "")
+            p_id = str(row["plot_id"] or "")
+            sdata = _load_json(row["story_json"] or "{}", {})
+            arch = str(sdata.get("archetype_id") or "").strip()
+            if arch and (st in {"done", "queued", "generating"} or len(used_arch) < 3):
+                used_arch.append(arch)
+            if theme_id and t_id == theme_id and p_id and (st in {"done", "queued", "generating"} or not used_plots):
+                used_plots.add(p_id)
+            if st in {"done", "queued", "generating"} and len(avoid_books) < 4:
+                t_title = str(row["title"] or "").strip()
+                comp = str(sdata.get("main_companion") or "").strip()
+                th_label = get_theme(t_id).label
+                desc = f"«{t_title}» ({th_label}" + (f", спутник: {comp})" if comp else ")")
+                avoid_books.append(desc)
+        return {
+            "used_plot_ids": used_plots,
+            "used_archetypes": used_arch,
+            "avoid_books": avoid_books,
+        }
 
     # ------------------------------------------------------------------
     # Оплата и дожимы (399 -> 299 -> 249 ₽)
@@ -729,7 +842,13 @@ class StoryService:
         raw_pages = list(story_data.get("pages") or [])
         fresh_draft = False
         if len(raw_pages) < STORY_PAGES_COUNT:
-            draft_kwargs: dict[str, Any] = dict(
+            history = self._get_user_story_history(
+                book["contact_id"],
+                theme_id=book["theme_id"],
+                exclude_book_id=book_id,
+            )
+            plan = _call_supported(
+                self._writer.draft_story,
                 hero_name=book["hero_name"],
                 age_id=book["age_id"],
                 theme_id=book["theme_id"],
@@ -739,14 +858,14 @@ class StoryService:
                 facts=book["facts"],
                 custom_idea=str(story_data.get("custom_idea") or ""),
                 seed_title=book["title"],
+                cover_scene_prompt=str(story_data.get("cover_scene_prompt") or ""),
+                hero_visual=str(book.get("hero_visual") or story_data.get("hero_visual") or ""),
+                archetype_id=str(story_data.get("archetype_id") or ""),
+                plot_outline=list(story_data.get("plot_outline") or []),
+                hero_outfit=str(story_data.get("hero_outfit") or ""),
+                main_companion=str(story_data.get("main_companion") or ""),
+                avoid_books=history["avoid_books"],
             )
-            draft_params = inspect.signature(self._writer.draft_story).parameters
-            has_varkw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in draft_params.values())
-            if "cover_scene_prompt" in draft_params or has_varkw:
-                draft_kwargs["cover_scene_prompt"] = str(story_data.get("cover_scene_prompt") or "")
-            if "hero_visual" in draft_params or has_varkw:
-                draft_kwargs["hero_visual"] = str(book.get("hero_visual") or story_data.get("hero_visual") or "")
-            plan = self._writer.draft_story(**draft_kwargs)
             raw_pages = plan.pages
             story_data["pages"] = raw_pages
             # Свежий текст уже написан по расширенному ТЗ — не дублируем дорогой второй проход polish_story,
@@ -1026,20 +1145,32 @@ class StoryService:
         ref_photo_path: Path | None,
         chapter_text: str,
         expected_title: str = "",
+        passport_out: dict[str, str] | None = None,
     ) -> tuple[bool, str]:
+        if passport_out is not None and expected_title:
+            fn_lock = getattr(self._writer, "inspect_cover_and_extract_lock", None)
+            if callable(fn_lock):
+                ok, defect, passport = _call_supported(
+                    fn_lock,
+                    img_bytes,
+                    expected_desc=scene_prompt,
+                    ref_photo_path=ref_photo_path,
+                    expected_title=expected_title,
+                )
+                if ok and isinstance(passport, dict):
+                    passport_out.update(passport)
+                return ok, defect
         fn = getattr(self._writer, "inspect_story_image", None)
         if not callable(fn):
             return True, ""
-        params = inspect.signature(fn).parameters
-        has_varkw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
-        kwargs: dict[str, Any] = {"expected_desc": scene_prompt}
-        if ("ref_photo_path" in params or has_varkw) and ref_photo_path is not None:
-            kwargs["ref_photo_path"] = ref_photo_path
-        if ("chapter_text" in params or has_varkw) and chapter_text:
-            kwargs["chapter_text"] = chapter_text
-        if ("expected_title" in params or has_varkw) and expected_title:
-            kwargs["expected_title"] = expected_title
-        return fn(img_bytes, **kwargs)
+        return _call_supported(
+            fn,
+            img_bytes,
+            expected_desc=scene_prompt,
+            ref_photo_path=ref_photo_path,
+            chapter_text=chapter_text,
+            expected_title=expected_title,
+        )
 
     def _generate_verified_page_image(
         self,
@@ -1055,26 +1186,22 @@ class StoryService:
         ref_photo_path: Path | None = None,
         chapter_text: str = "",
         expected_title: str = "",
+        passport_out: dict[str, str] | None = None,
     ) -> tuple[bytes, str, str]:
         """Генерирует иллюстрацию на основной gpt-image-2.5 (~0.7–1 ₽) и проверяет двухкадровым Vision QA.
 
         При замечании корректора перерисовывает ТА ЖЕ gpt-image-2.5 с точечной правкой и перепроверяет;
         nano-banana-2.1 / Kie nano-banana-2-1 включаются только как технический резерв при сбое API.
         """
-        gen_kwargs: dict[str, Any] = {
-            "prompt": full_prompt,
-            "reference_paths": refs,
-            "aspect_ratio": aspect_ratio or "3:2",
-            "resolution": "1K",
-            "idempotency_prefix": idempotency_prefix,
-        }
-        img_params = inspect.signature(self._images.generate_image).parameters
-        has_prefer_backup = "prefer_backup" in img_params or any(
-            p.kind == inspect.Parameter.VAR_KEYWORD for p in img_params.values()
+        img_bytes, provider = _call_supported(
+            self._images.generate_image,
+            prompt=full_prompt,
+            reference_paths=refs,
+            aspect_ratio=aspect_ratio or "3:2",
+            resolution="1K",
+            idempotency_prefix=idempotency_prefix,
+            prefer_backup=prefer_backup,
         )
-        if has_prefer_backup:
-            gen_kwargs["prefer_backup"] = prefer_backup
-        img_bytes, provider = self._images.generate_image(**gen_kwargs)
         qa_note = "skip"
 
         if settings.STORY_VISION_QA_ENABLED and callable(getattr(type(self._writer), "inspect_story_image", None)):
@@ -1085,6 +1212,7 @@ class StoryService:
                     ref_photo_path=ref_photo_path,
                     chapter_text=chapter_text,
                     expected_title=expected_title,
+                    passport_out=passport_out,
                 )
                 qa_note = "ok"
                 if not qa_ok:
@@ -1095,25 +1223,33 @@ class StoryService:
                         provider,
                         qa_defect,
                     )
-                    retry1_kwargs = dict(gen_kwargs)
                     title_fix = (
                         f' Fix Russian cover title to read EXACTLY "{expected_title}" cleanly on flat front cover artwork.'
                         if expected_title
                         else " Keep ZERO text/letters anywhere in the interior scene and grounded scene physics."
                     )
-                    retry1_kwargs["prompt"] = (
-                        f"{full_prompt} CRITICAL VISUAL FIX: {qa_defect}. "
-                        f"Keep exact single hero likeness/age from Reference image 1, natural skin tone, 2 normal arms.{title_fix}"
-                    )
-                    retry1_kwargs["idempotency_prefix"] = f"{idempotency_prefix}-qa"
                     try:
-                        r1_bytes, r1_prov = self._images.generate_image(**retry1_kwargs)
+                        r1_bytes, r1_prov = _call_supported(
+                            self._images.generate_image,
+                            prompt=(
+                                f"{full_prompt} CRITICAL VISUAL FIX: {qa_defect}. "
+                                f"Keep exact single hero likeness/age from Reference image 1, natural skin tone, 2 normal arms.{title_fix}"
+                            ),
+                            reference_paths=refs,
+                            aspect_ratio=aspect_ratio or "3:2",
+                            resolution="1K",
+                            idempotency_prefix=f"{idempotency_prefix}-qa",
+                            prefer_backup=prefer_backup,
+                        )
+                        if passport_out is not None:
+                            passport_out.clear()
                         r1_ok, r1_defect = self._inspect_with_context(
                             r1_bytes,
                             scene_prompt=scene_prompt,
                             ref_photo_path=ref_photo_path,
                             chapter_text=chapter_text,
                             expected_title=expected_title,
+                            passport_out=passport_out,
                         )
                         if r1_ok:
                             return r1_bytes, f"{r1_prov}+qa1", f"fixed1:{qa_defect[:60]}"
@@ -1226,6 +1362,52 @@ class StoryService:
         updated_book = self.get_book(book_id)  # type: ignore[assignment]
         return updated_book, out_img, max(0, MAX_PAGE_REROLLS_PER_BOOK - new_used)
 
+    def needs_format_cover_generation(self, *, book_id: str, format_id: str) -> bool:
+        """Возвращает True, если при первом скачивании Альбома А4 / Квадрата 21×21 нужно адаптировать обложку."""
+        fmt = get_pdf_format(format_id)
+        if fmt.id not in {"a4_landscape", "square_21"}:
+            return False
+        bdir = _story_dir(book_id)
+        if (bdir / f"book_{fmt.id}.pdf").is_file() or (bdir / "cover_clean.jpg").is_file():
+            return False
+        return not (bdir / f"cover_{fmt.id}.jpg").is_file()
+
+    def _ensure_format_cover(self, book: dict, fmt: Any, *, base_cover: Path) -> tuple[Path, bool]:
+        """Вариант А: лениво генерирует нативную обложку 3:2 или 1:1 с кэшем по референсу approve-обложки."""
+        if fmt.id not in {"a4_landscape", "square_21"}:
+            return base_cover, False
+        bdir = _story_dir(book["id"])
+        if (bdir / "cover_clean.jpg").is_file():
+            return base_cover, False
+        fmt_cover = bdir / f"cover_{fmt.id}.jpg"
+        if fmt_cover.is_file():
+            return fmt_cover, True
+        target_aspect = "3:2" if fmt.id == "a4_landscape" else "1:1"
+        adapted_prompt = build_adapted_cover_prompt(
+            title=str(book.get("title") or ""),
+            hero_name=str(book.get("hero_name") or ""),
+            style_id=str(book.get("style_id") or ""),
+            theme_id=str(book.get("theme_id") or ""),
+            target_aspect=target_aspect,
+        )
+        try:
+            adapted_bytes, _, _ = self._generate_verified_page_image(
+                book_id=book["id"],
+                page_idx=0,
+                full_prompt=adapted_prompt,
+                scene_prompt=f"{book['title']} {target_aspect} cover adaptation",
+                refs=[base_cover],
+                idempotency_prefix=f"covfmt-{book['id']}-{fmt.id}",
+                aspect_ratio=target_aspect,
+                ref_photo_path=base_cover,
+                expected_title=str(book.get("title") or ""),
+            )
+            fmt_cover.write_bytes(adapted_bytes)
+            return fmt_cover, True
+        except Exception as exc:
+            log.warning("Format cover adaptation failed book=%s fmt=%s (%s); fallback to standard cover", book["id"], fmt.id, exc)
+            return base_cover, False
+
     def ensure_pdf_for_format(self, *, book_id: str, format_id: str) -> tuple[Path, str]:
         """Собирает (или берёт из кэша) PDF выбранного формата и возвращает `(path, download_filename)`."""
         book = self.get_book(book_id)
@@ -1246,18 +1428,20 @@ class StoryService:
         if not cover_path.is_file() or not pages:
             raise ValueError("Материалы книги не найдены")
 
+        effective_cover, is_native_cover = self._ensure_format_cover(book, fmt, base_cover=cover_path)
         base = (SITE_URL or "https://sozdaipesnu.ru").rstrip("/")
         qr_url = f"{base}/?story_id={book_id}&utm_source=story_pdf&utm_medium=qr&utm_campaign=book"
         out_path = _story_dir(book_id) / f"book_{fmt.id}.pdf"
         clean_cover = _story_dir(book_id) / "cover_clean.jpg"
         story_data = _load_json(book.get("story_json") or "{}", {})
-        build_book_pdf(
+        _call_supported(
+            build_book_pdf,
             output_path=out_path,
             format_id=fmt.id,
             title=book["title"],
             hero_name=book["hero_name"],
             moral=book["moral"],
-            cover_path=cover_path,
+            cover_path=effective_cover,
             cover_clean_path=clean_cover if clean_cover.is_file() else None,
             gender=str(story_data.get("gender") or ""),
             theme_id=str(book.get("theme_id") or ""),
@@ -1265,6 +1449,7 @@ class StoryService:
             age_id=str(book.get("age_id") or ""),
             pages=pages,
             qr_url=qr_url,
+            native_format_cover=is_native_cover,
         )
         pdf_map[fmt.id] = str(out_path)
         with get_connection() as conn:

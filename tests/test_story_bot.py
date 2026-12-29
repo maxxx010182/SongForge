@@ -1090,3 +1090,62 @@ def test_v241_bot_page_reroll_flow_and_limit(tmp_path: Path, monkeypatch: pytest
         assert "использованы все 2" in api.sent[-1]["text"]
     finally:
         _cleanup_story_uid(uid)
+
+
+def test_v249_bot_variant_a_landscape_status_and_cache(tmp_path: Path, monkeypatch) -> None:
+    from backend import settings
+    from backend.database.db import get_connection, init_db
+    from backend.services import story_service as ss_mod
+    from backend.services.story_max_bot import StoryMaxBot
+    from backend.services.story_service import StoryService
+    from backend.worker import process_due_story_jobs
+
+    init_db()
+    monkeypatch.setattr(ss_mod, "STORY_STORAGE_DIR", tmp_path / "storybooks")
+    monkeypatch.setattr(settings, "STORY_VISION_QA_ENABLED", False)
+
+    uid = _uid()
+    imgs = FakeStoryImages()
+    svc = StoryService(writer=FakeWriter(), image_engine=imgs)
+    api = FakeStoryMaxApi()
+    bot = StoryMaxBot(api=api, story=svc)
+    try:
+        contact = svc.get_or_create_contact(max_user_id=uid, name="VariantA User")
+        svc.grant_consent(contact["id"])
+        svc.update_contact(
+            contact["id"],
+            draft_patch={
+                "hero_name": "Ариша",
+                "gender": "girl",
+                "age_id": "4_6",
+                "style_id": "paper_cut",
+                "theme_id": "new_year",
+                "plot_id": "ny_lights",
+            },
+        )
+        book = svc.create_free_cover(contact=svc.get_contact_by_id(contact["id"]), photo_bytes=_png_bytes())
+        book_id = book["id"]
+        svc.mark_admin_test_queued(book_id)
+        process_due_story_jobs(story_service=svc, story_bot=bot, sync=True)
+
+        # 1. Первый клик по Альбом А4 показывает сообщение адаптации обложки и вызывает 3:2
+        sent_before = len(api.sent)
+        calls_before = len(imgs.calls)
+        bot.handle_update(_cb_upd(uid, f"pdf:a4_landscape:{book_id}"))
+        new_msgs = api.sent[sent_before:]
+        assert any("Адаптирую обложку под выбранный формат" in m["text"] for m in new_msgs)
+        assert any(m.get("file_payload") for m in new_msgs)
+        assert any(c.get("aspect_ratio") == "3:2" and str(c.get("prefix", "")).startswith("covfmt-") for c in imgs.calls[calls_before:])
+
+        # 2. После сброса только кэша PDF (cover_a4_landscape.jpg сохранён) повторный клик идёт без генерации обложки
+        with get_connection() as conn:
+            conn.execute("UPDATE story_books SET pdf_paths_json = '{}' WHERE id = ?", (book_id,))
+        sent_before2 = len(api.sent)
+        calls_before2 = len(imgs.calls)
+        bot.handle_update(_cb_upd(uid, f"pdf:a4_landscape:{book_id}"))
+        new_msgs2 = api.sent[sent_before2:]
+        assert any("Собираю и отправляю ваш PDF" in m["text"] for m in new_msgs2)
+        assert not any("Адаптирую обложку" in m["text"] for m in new_msgs2)
+        assert not any(str(c.get("prefix", "")).startswith("covfmt-") for c in imgs.calls[calls_before2:])
+    finally:
+        _cleanup_story_uid(uid)

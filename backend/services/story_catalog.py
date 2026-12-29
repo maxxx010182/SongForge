@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass
+from typing import Iterable
 
 STORY_PAGES_COUNT = 10
 STORY_PDF_TOTAL_PAGES = 12  # 1 обложка + 10 глав + 1 финальная QR-страница = кратно 4 для печати
@@ -433,11 +434,18 @@ def get_theme(theme_id: str) -> StoryTheme:
     return _THEMES_BY_ID.get((theme_id or "").strip()) or STORY_THEMES[0]
 
 
-def get_plot(theme_id: str, plot_id: str) -> StoryPlot:
+def get_plot(
+    theme_id: str,
+    plot_id: str,
+    *,
+    exclude_plot_ids: Iterable[str] | None = None,
+) -> StoryPlot:
     theme = get_theme(theme_id)
     pid = (plot_id or "").strip()
     if pid == "surprise":
-        return random.choice(theme.plots)
+        excluded = {str(x).strip() for x in (exclude_plot_ids or ()) if x}
+        fresh = [p for p in theme.plots if p.id not in excluded]
+        return random.choice(fresh or theme.plots)
     for plot in theme.plots:
         if plot.id == pid:
             return plot

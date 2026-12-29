@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import inspect
 import json
+import random
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
+from typing import Iterable
 
 from backend.logger import log
 from backend.services.art_director import check_art_safety
@@ -51,18 +54,206 @@ _AGE_CRAFT_RULES: dict[str, str] = {
     ),
 }
 
-_BEAT_BLUEPRINT = (
-    "1. Уютный мир и крючок: покажи героя через личную деталь/увлечение и первый огонёк чуда.",
-    "2. Порог сказки: вход в волшебный мир через запахи, звуки и яркие краски.",
-    "3. Верный спутник: встреча с обаятельным другом (со своим характером и забавной чертой).",
-    "4. Тайна и цель: появляется важное доброе дело или загадка, ради которой стоит идти дальше.",
-    "5. Первая попытка и живой диалог: лёгкое препятствие и тёплое общение героев.",
-    "6. Ожидание и тупик: старый путь не работает — кажется, что чудо ускользает.",
-    "7. Выбор сердца: моральная дилемма! Герой осознанно выбирает доброту/честность/заботу/смелость (опираясь на деталь из анкеты).",
-    "8. Кульминация: именно добрый поступок с 7-й страницы пробуждает главное волшебство.",
-    "9. Радость и тихий инсайт: благодарность друзей и живое осознание важной правды без скучной нотации.",
-    "10. Уютный финал: возвращение домой, тёплое послевкусие чуда и ощущение защищённости.",
-)
+_STORY_ARCHETYPES: dict[str, tuple[str, str, tuple[str, ...]]] = {
+    "journey_rescue": (
+        "Большое путешествие-выручка",
+        "Дорога сквозь 3 разных уголка волшебного мира к далёкой цели или потерянному чудесному предмету.",
+        (
+            "1. Уютный старт и знак пути: бытовая деталь героя и неожиданный повод отправиться в дорогу.",
+            "2. Порог волшебного мира: переход через границу в необычную локацию с яркими запахами и звуками.",
+            "3. Тандем в действии: главный спутник (если есть на обложке — именно он!) проявляет характер и помогает в дороге.",
+            "4. Первое диво: знакомство с местным хранителем или необычным явлением мира.",
+            "5. Развилка и проверка смекалки: герои пробуют очевидный путь, но встречаются с живым препятствием.",
+            "6. Настоящая преграда: дорога перекрыта или талисман теряет силу — нужна помощь или хитрое решение.",
+            "7. Выбор доброго сердца: герой решает пожертвовать выгодой/удобством ради другого существа.",
+            "8. Развязка: именно сделанное на 7-й странице добро открывает главную дверь к цели.",
+            "9. Тёплая радость победы и живое осмысление без скучных нотаций.",
+            "10. Возвращение домой с тёплым памятным ощущением чуда.",
+        ),
+    ),
+    "mystery_clues": (
+        "Детектив-загадка",
+        "Расследование весёлой волшебной тайны: сбор 3 подсказок, ложная догадка и красивое открытие правды.",
+        (
+            "1. Странная находка или загадочное событие рядом с домом героя (вплети личную деталь).",
+            "2. Первый след: герой и спутник обнаруживают необычную подсказку и решают разгадать тайну.",
+            "3. Опрос свидетелей: забавная встреча с болтливым жителем мира, дающая вторую ниточку.",
+            "4. Поиск на местности: осмотр необычного места с деталями и живым диалогом.",
+            "5. Ложная догадка: кажется, что виноват таинственный незнакомец, но разгадка оказывается глубже.",
+            "6. Недостающий кусочек пазла: без доверия и наблюдательности улика не складывается.",
+            "7. Озарение через внимание к мелочам: герой замечает то, мимо чего все проходили мимо.",
+            "8. Раскрытие тайны: истина оказывается доброй, неожиданной и трогательной.",
+            "9. Праздник примирения и благодарность тех, кому вернули пропажу или ответ.",
+            "10. Спокойный финал дома с новой семейной историей перед сном.",
+        ),
+    ),
+    "exchange_chain": (
+        "Цепочка добрых обменов",
+        "Каждое встреченное существо просит небольшую помощь, а его скромный дар внезапно пригождается впереди.",
+        (
+            "1. Заветная мечта или важное поручение: нужно успеть к особому событию.",
+            "2. Первый перекрёсток: открывается дорога навстречу разным обитателям сказочного края.",
+            "3. Первый добрый обмен: герой бескорыстно делится смекалкой или вещью, получая странный дар.",
+            "4. Второй попутчик: смешной недотёпа в беде — дар с 3-й страницы неожиданно спасает его.",
+            "5. Необычный пейзаж и весёлый привал с диалогами героев.",
+            "6. Главный замок или река: прямо перед финишем нужна редкая вещь, которой у героя вроде бы нет.",
+            "7. Сомнение и честность: герой отдаёт последнее нужное другому, не требуя ничего взамен.",
+            "8. Волшебная мозаика: все полученные по дороге скромные дары складываются вместе и срабатывают.",
+            "9. Общий смех, угощение и радостное празднование всех друзей вместе.",
+            "10. Возвращение с ощущением, как маленькие добрые дела возвращаются сторицей.",
+        ),
+    ),
+    "craft_festival": (
+        "Чудо своими руками",
+        "Вместе со спутником герой чинит праздник, изобретает или создаёт волшебный подарок своими руками.",
+        (
+            "1. Большая подготовка: скоро важное чудо или праздник, но чего-то самого важного не хватает.",
+            "2. Мастерская или волшебный край, где рождаются удивительные вещи.",
+            "3. Первая деталь: герой и спутник добывают необычный природный материал в живой сценке.",
+            "4. Вторая деталь у чудаковатого мастера — диалог, условие-шутка и совместный труд.",
+            "5. Совместная сборка: всё уже почти готово, кипит тёплое вдохновение.",
+            "6. Досадная поломка: в последний миг творение ломается или гаснет (нужно придумать замену!).",
+            "7. Сердечная искренность вместо глянца: герой решает добавить в работу часть своей заботы/особенности.",
+            "8. Настоящее чудо: самодельное творение оживает и сияет ярче магазинного волшебства.",
+            "9. Общее восхищение и радость тех, для кого всё создавалось.",
+            "10. Тихий вечер после праздника с гордостью за свои руки и верного друга.",
+        ),
+    ),
+    "courage_heart": (
+        "Смелое сердце",
+        "Герой преодолевает внутреннюю робость или превращает личную черту/привычку в свою самую светлую силу.",
+        (
+            "1. Реальная маленькая робость или сомнение героя перед новым делом (тепло и без упрёков).",
+            "2. Волшебная ситуация, где именно сейчас очень нужен смелый шаг.",
+            "3. Забавный или подбадривающий спутник, который чуть-чуть боится сам — они поддерживают друг друга.",
+            "4. Первый робкий шаг вперёд и маленькое открытие, что страх не такой большой.",
+            "5. Новое испытание посложнее — темнота, высота или гулкое эхо.",
+            "6. Момент сомнения: хочется повернуть назад, пока никто не видит.",
+            "7. Выбор ради друга: спутнику нужна выручка — герой забывает о страхе и шагает вперёд.",
+            "8. Сила спокойного сердца: оказывается, что смелость — это не отсутствие страха, а забота о близком.",
+            "9. Лёгкость, гордость и тёплое признание всех участников приключения.",
+            "10. Уютный дом: теперь вчерашняя робость вспоминается с доброй улыбкой.",
+        ),
+    ),
+    "playful_mixup": (
+        "Озорная путаница и смекалка",
+        "Весёлая волшебная неразбериха с перепутанными правилами, юмором и изобретательной развязкой.",
+        (
+            "1. Обычное утро вдруг кувырком: в привычном мире случается смешная путаница.",
+            "2. Вход в перевёрнутый сказочный уголок, где всё работает задом наперёд.",
+            "3. Смешной диалог со спутником: попытка понять правила весёлого бедлама.",
+            "4. Первый курьёз: попытка исправить по-обычному только добавляет смешного хаоса.",
+            "5. Новая локация и встреча с озорным виновником переполоха.",
+            "6. Пик смешной путаницы: всё запуталось окончательно, время на исходе!",
+            "7. Нестандартное доброе решение: герой договаривается с озорником через игру/уважение.",
+            "8. Гармония на веселе: порядок возвращается, но мир остаётся чуть более радостным.",
+            "9. Весёлое чаепитие бывших спорщиков и дружный хохот.",
+            "10. Спокойный тёплый финал с улыбкой на лице перед сном.",
+        ),
+    ),
+    "cozy_parable": (
+        "Тихая сказка-притча",
+        "Поэтичная прогулка с мягкой интонацией на ночь или тёплой жизненной метафорой в духе Экзюпери.",
+        (
+            "1. Тихий, наполненный деталями вечер/утро и первый тонкий зов красоты.",
+            "2. Медленный вход в волшебное пространство запахов, огней и шепота природы.",
+            "3. Мудрый или трогательный спутник рядом — молчаливое понимание и тёплые реплики.",
+            "4. Маленькое чудо, мимо которого обычно пробегают в спешке.",
+            "5. Встреча и душевный разговор о том, что по-настоящему ценно.",
+            "6. Лёгкая грусть или потеря гармонии, которую хочется бережно восстановить.",
+            "7. Тихий жест доброты и внимания, сделанный не напоказ, а от души.",
+            "8. Пробуждение света: мир откликается теплом, тишиной и благодарностью.",
+            "9. Светлое внутреннее озарение — ёмкое и глубокое, как луч фонаря.",
+            "10. Уютное объятие, тихий покой и сон под мирным небом.",
+        ),
+    ),
+}
+
+_BEAT_BLUEPRINT = _STORY_ARCHETYPES["journey_rescue"][2]
+
+
+def pick_story_archetype(
+    *,
+    plot_id: str = "",
+    age_id: str = "4_6",
+    theme_id: str = "",
+    exclude_archetypes: Iterable[str] | None = None,
+) -> tuple[str, str, tuple[str, ...]]:
+    """Подбирает свежий драматургический архетип с учётом возраста и истории читателя."""
+    if age_id == "1_3":
+        pool = ["cozy_parable", "exchange_chain", "craft_festival", "journey_rescue", "playful_mixup"]
+    elif age_id == "adult":
+        pool = ["cozy_parable", "mystery_clues", "courage_heart", "exchange_chain", "playful_mixup"]
+    else:
+        pool = list(_STORY_ARCHETYPES.keys())
+
+    excluded = {str(x).strip() for x in (exclude_archetypes or ()) if x}
+    fresh = [k for k in pool if k not in excluded]
+    candidates = fresh or pool
+    seed_hash = int(hashlib.md5(f"{theme_id}:{plot_id}".encode("utf-8")).hexdigest()[:8], 16)
+    chosen = candidates[(seed_hash + random.randint(0, max(0, len(candidates) - 1))) % len(candidates)]
+    title_arch, desc_arch, beats = _STORY_ARCHETYPES[chosen]
+    return chosen, f"{title_arch}: {desc_arch}", beats
+
+
+def _ru_declension_forms(word_low: str) -> set[str]:
+    if len(word_low) < 4:
+        return {word_low} if word_low else set()
+    stem = word_low[:-1] if word_low[-1] in {"а", "я", "й", "ь"} else word_low
+    if len(stem) < 3:
+        return {word_low}
+    return {
+        word_low,
+        stem,
+        *(stem + suf for suf in ("а", "я", "е", "и", "у", "ю", "ы", "ой", "ей", "ом", "ем", "ами", "ам")),
+    }
+
+
+def _find_suspected_name_typos(
+    texts: Iterable[str],
+    hero_name: str,
+    *,
+    ignore_text: str = "",
+) -> list[str]:
+    """Ловит случайные опечатки гласных при склонении имени героя (например, «Ареше» вместо «Арише»)."""
+    first = " ".join((hero_name or "").split()).strip().split(" ")[0]
+    first_clean = re.sub(r"[^А-Яа-яЁё]", "", first)
+    if len(first_clean) < 4:
+        return []
+    first_low = first_clean.lower()
+    valid_forms = _ru_declension_forms(first_low)
+    if len(valid_forms) <= 1:
+        return []
+    ignored: set[str] = set(valid_forms)
+    for iw in re.findall(r"[А-Яа-яЁё]{3,}", ignore_text or ""):
+        ignored |= _ru_declension_forms(iw.lower())
+
+    suspected: list[str] = []
+    seen_low: set[str] = set()
+    word_re = re.compile(r"\b([А-ЯЁ][а-яё]{3,})\b")
+    for text in texts:
+        raw_t = text or ""
+        for match in word_re.finditer(raw_t):
+            word = match.group(1)
+            wlow = word.lower()
+            if wlow in ignored or wlow in seen_low or wlow[0] != first_low[0]:
+                continue
+            pos = match.start()
+            prev_chunk = raw_t[:pos].rstrip()
+            at_sentence_start = not prev_chunk or prev_chunk[-1] in ".!?\n—«\""
+            if len(wlow) <= 4 and at_sentence_start:
+                continue
+            for vform in valid_forms:
+                if len(vform) != len(wlow) or len(vform) < 4:
+                    continue
+                diffs = [i for i in range(len(wlow)) if wlow[i] != vform[i]]
+                if len(diffs) == 1 and diffs[0] >= 1:
+                    d_i = diffs[0]
+                    if d_i < len(wlow) - 1 and wlow[d_i] in "аеёиоуыэюя" and vform[d_i] in "аеёиоуыэюя":
+                        suspected.append(word)
+                        seen_low.add(wlow)
+                        break
+    return suspected
 
 
 _FEMALE_DEFAULT_NAMES = {
@@ -139,6 +330,10 @@ class StoryPlan:
     pages: list[dict[str, str]]  # [{"scene_title": ..., "text": ..., "illustration_prompt": ...}]
     cast_lock: str = ""
     song_prompt: str = ""
+    archetype_id: str = ""
+    hero_outfit: str = ""
+    main_companion: str = ""
+    plot_outline: list[str] = field(default_factory=list)
 
 
 def _cover_typography_directive(style_id: str, theme_id: str) -> str:
@@ -249,6 +444,47 @@ def build_cover_prompt(
         f"LAYOUT & DEPTH ZONES: Reserve the TOP 36–40% as deep, uncluttered high-contrast sky/canopy/twilight atmosphere softly framed at the outer upper edges with foliage, lanterns, arches, or thin golden corner borders so the title reads effortlessly; place the hero and companions in the LOWER 60% using {framing}, lush rim lighting, foreground depth leaves/sparkles, and distant glowing magical scenery. "
         f"{text_spec} "
         f"EXACT SPELLING & CLEANLINESS: Spell every Cyrillic letter EXACTLY as written above with crystal clarity; NEVER add author names, publisher logos, price badges, blurbs, extra captions, gibberish small text, or watermarks anywhere else."
+    )
+
+
+def build_adapted_cover_prompt(
+    *,
+    title: str,
+    hero_name: str,
+    style_id: str,
+    theme_id: str,
+    target_aspect: str,
+) -> str:
+    """Промпт для нативной адаптации утверждённой обложки 3:4 в Альбом 3:2 или Квадрат 1:1 (Reference image 1 = cover.jpg)."""
+    style = get_style(style_id)
+    theme = get_theme(theme_id)
+    clean_title = " ".join((title or "").split()).strip()[:80]
+    top_line, sub_line = _split_cover_title(clean_title, hero_name)
+    typo_style = _cover_typography_directive(style_id, theme_id)
+    title_block = (
+        f'EXACT CYRILLIC BOOK TITLE: Line 1: "{top_line}", Line 2 directly underneath: "{sub_line}", '
+        if sub_line
+        else f'EXACT CYRILLIC BOOK TITLE: "{top_line}", '
+    )
+    if target_aspect == "3:2":
+        layout_rule = (
+            "WIDE HORIZONTAL BOOK COVER RECOMPOSITION (3:2 landscape canvas): "
+            "Shift the hero and companion gracefully to one side (~left or right 46% of canvas) keeping safe breathing margin (~7% from edges), "
+            "and smoothly expand the enchanted sky, trees, glow, and world background horizontally across the opposite half so the full Russian book title sits large, clean, and balanced inside the calm open upper sky of the wide canvas. "
+        )
+    else:
+        layout_rule = (
+            "BALANCED SQUARE BOOK COVER RECOMPOSITION (1:1 square canvas): "
+            "Place the hero and companion cleanly in the lower ~58% center, seamlessly expand the side foliage, snow/stars, lantern light, and world environment sideways and upward so nothing is cramped or cropped, with generous calm upper sky (~35%) framing the crisp Russian title inside safe ~6% inner margins. "
+        )
+    return (
+        f"{style.prompt_rule}. "
+        f"STRAIGHT-ON FRONT-FACING EDGE-TO-EDGE FULL-BLEED COVER ARTWORK ({target_aspect} format ONLY). "
+        f"STRICT NO-MOCKUP RULE: fill 100% of canvas edge-to-edge with continuous illustration — zero white borders, zero blurred side bars, zero 3D book perspective, zero hands or wooden tables. "
+        f"STRICT CONTINUITY LOCK WITH REFERENCE IMAGE 1: Reference image 1 is the customer's approved 3:4 book cover. Preserve the EXACT same hero face, age, hair, exact outfit colors/design, exact companion character(s), lighting mood, and {style.label} artistic medium in {theme.world_hint}. "
+        f"{layout_rule}"
+        f"{title_block}rendered in {typo_style} faithfully matching the typography elegance of Reference image 1. "
+        f"Zero gibberish letters, zero extra captions or author credits anywhere else."
     )
 
 
@@ -450,8 +686,10 @@ class StoryWriter:
         facts: str = "",
         custom_idea: str = "",
         seed_title: str = "",
+        archetype_id: str = "",
+        avoid_books: list[str] | None = None,
     ) -> StoryPlan:
-        """Лёгкий быстрый шаг для бесплатной обложки (~400 токенов, <1 кр.): только название, мораль и сцена обложки."""
+        """Планирует краткий 10-шаговый сюжет, спутника, одежду и антураж обложки до её генерации (<1 кр.)."""
         clean_name = (hero_name or "").strip()[:40] or "Малыш"
         clean_facts = _clean_facts_phrase((facts or "").strip()[:400])
         clean_custom = (custom_idea or "").strip()[:400]
@@ -463,24 +701,46 @@ class StoryWriter:
         style = get_style(style_id)
         gender_label, _ = _gender_prompt_rule(gender, clean_name)
 
+        chosen_arch, arch_desc, arch_beats = (
+            (archetype_id, f"{_STORY_ARCHETYPES[archetype_id][0]}: {_STORY_ARCHETYPES[archetype_id][1]}", _STORY_ARCHETYPES[archetype_id][2])
+            if archetype_id in _STORY_ARCHETYPES
+            else pick_story_archetype(plot_id=plot.id, age_id=age_id, theme_id=theme_id)
+        )
+        avoid_line = (
+            "Прошлые книги ЭТОГО читателя (ЗАПРЕЩЕНО повторять того же зверька-спутника, артефакты и завязку!): "
+            + "; ".join(avoid_books[:4])
+            if avoid_books
+            else "нет"
+        )
+
         system = (
-            "Ты — редактор детских иллюстрированных книг. Создай только концепцию для обложки (главы напишутся после заказа). "
+            "Ты — главный редактор и арт-директор детских подарочных книг. "
+            "До рисования обложки продумай компактный, но цельный скелет всей 10-главной истории, чтобы ОБЛОЖКА уже эффектно передавала именно ЭТОТ сюжет, мир, наряд героя и главного спутника.\n"
             "Отвечай СТРОГО одним JSON-объектом без markdown-обёртки."
         )
         user_msg = (
             f"Герой: {clean_name} ({gender_label}, {age.label})\n"
             f"Мир: {theme.label} ({theme.world_hint})\n"
-            f"Сюжет: {plot.title} — {plot.summary}\n"
+            f"Выбранный сюжет: {plot.title} — {plot.summary}\n"
+            f"Сюжетный архетип ({chosen_arch}): {arch_desc}\n"
+            f"Опорный ритм 10 сцен:\n" + "\n".join(arch_beats) + "\n"
             f"Смысл: {plot.moral}\n"
             f"Стиль: {style.label}\n"
-            f"Детали/питомцы семьи: {clean_facts or 'нет'}\n"
-            f"Идея: {clean_custom or 'нет'}\n\n"
+            f"Детали/питомцы/игрушки от семьи: {clean_facts or 'не указаны'}\n"
+            f"Особая идея: {clean_custom or 'нет'}\n"
+            f"{avoid_line}\n\n"
+            "ПРАВИЛА ПРО ОБЛОЖКУ И СЮЖЕТ:\n"
+            "• Спутник (`main_companion`): если семья указала питомца/игрушку — бери именно его; если нет — придумай ОДНОГО харизматичного сказочного спутника под этот конкретный сюжет (например: снежный лисёнок, звёздный совёнок, механический щенок, дракончик-огонёк, оленёнок) — НЕ подсовывай банального рыжего котёнка по умолчанию!\n"
+            "• Для обложки (`cover_scene_prompt`) вплети ключевые знаки сюжета (например: часовня на заснеженном холме вдалеке, сияющий маяк, волшебная арка) рядом со статным портретом героя в конкретной одежде (`hero_outfit`) и его спутника. На крупном плане — СТРОГО 1 человек (сам герой); эпизодические люди/старушки могут быть в истории и как крошечный тёплый силуэт вдали или за кадром, без крупных лишних лиц рядом с героем!\n\n"
             "Верни компактный JSON:\n"
             "{\n"
-            '  "title": "Красивое книжное название на русском (2-5 слов, с именем героя)",\n'
-            '  "moral": "1 тёплая законченная фраза-мораль на русском (до 180 символов целиком!)",\n'
-            '  "hero_visual": "Brief English visual anchor: SINGLE main hero gender/age/outfit colors + optional pet/toy from user facts (NEVER add family relatives/extra humans) (20-35 words)",\n'
-            '  "cover_scene_prompt": "Focused English book cover scene featuring ONLY the single main hero (+ up to 1 favorite pet/toy if in user facts) and world atmosphere — STRICTLY NO other humans, relatives, or crowded extra plot animals on cover (20-35 words, NO text)"\n'
+            '  "title": "Яркое поэтичное книжное название на русском (2-5 слов, с именем героя)",\n'
+            '  "moral": "1 глубокая законченная фраза-мораль на русском (до 180 символов!)",\n'
+            '  "hero_outfit": "Specific English hero outfit colors/fabrics matching weather & theme (10-18 words)",\n'
+            '  "main_companion": "Single specific recurring companion species/colors/detail in English (6-14 words, or empty if story is solo)",\n'
+            '  "hero_visual": "Combined English anchor: SINGLE main hero gender/age + hero_outfit + main_companion (22-36 words)",\n'
+            '  "cover_scene_prompt": "Vibrant English front book cover scene: single main hero in hero_outfit + main_companion + distant iconic plot landmark/magic object from key_beats_10 matching the theme, NO extra close human faces, NO text (25-42 words)",\n'
+            '  "key_beats_10": ["1 короткая строка события 1-й главы", "...ровно 10 кратких строк на русском для глав 1-10"]\n'
             "}"
         )
         fallback_title = (seed_title or "").strip() or _join_hero_title(clean_name, plot.title)
@@ -489,8 +749,8 @@ class StoryWriter:
                 self._client(),
                 system,
                 user_msg,
-                max_tokens=650,
-                temperature=0.72,
+                max_tokens=1200,
+                temperature=0.76,
             )
             parsed = _parse_story_json(raw)
             if parsed:
@@ -498,17 +758,37 @@ class StoryWriter:
                 if title.startswith(f"{clean_name} и ") and title[len(f"{clean_name} и "):].lstrip().lower().startswith(("как ", "где ", "когда ", "почему ", "кто ", "что ")):
                     title = _join_hero_title(clean_name, title[len(f"{clean_name} и "):])
                 moral = _trim_sentence(str(parsed.get("moral") or "") or plot.moral, 240)
-                hero_visual = str(parsed.get("hero_visual") or "").strip() or "cozy fairytale adventurer outfit, joyful smile"
+                hero_outfit = str(parsed.get("hero_outfit") or "").strip()[:180]
+                main_companion = str(parsed.get("main_companion") or "").strip()[:180]
+                hero_visual = str(parsed.get("hero_visual") or "").strip() or (
+                    f"{hero_outfit}; companion: {main_companion}".strip("; ")
+                    or "cozy fairytale adventurer outfit, joyful smile"
+                )
                 cover_scene = str(parsed.get("cover_scene_prompt") or "").strip() or f"{plot.summary} in {theme.world_hint}"
+                raw_beats = parsed.get("key_beats_10")
+                beats_outline = (
+                    [str(b).strip()[:160] for b in raw_beats[:STORY_PAGES_COUNT] if str(b).strip()]
+                    if isinstance(raw_beats, list)
+                    else []
+                )
                 raw_pages = parsed.get("pages")
                 if isinstance(raw_pages, list) and len(raw_pages) >= STORY_PAGES_COUNT and all(str(p.get("text") or "").strip() for p in raw_pages[:STORY_PAGES_COUNT] if isinstance(p, dict)):
-                    return _normalize_plan(parsed, clean_name, theme.label, plot, seed_title, gender=gender)
+                    plan_full = _normalize_plan(parsed, clean_name, theme.label, plot, seed_title, gender=gender)
+                    plan_full.archetype_id = chosen_arch
+                    plan_full.hero_outfit = hero_outfit
+                    plan_full.main_companion = main_companion
+                    plan_full.plot_outline = beats_outline
+                    return plan_full
                 return StoryPlan(
                     title=title[:80],
                     moral=moral,
                     hero_visual=hero_visual[:240],
-                    cover_scene_prompt=cover_scene[:300],
+                    cover_scene_prompt=cover_scene[:320],
                     pages=[],
+                    archetype_id=chosen_arch,
+                    hero_outfit=hero_outfit,
+                    main_companion=main_companion,
+                    plot_outline=beats_outline,
                 )
         except Exception as exc:
             log.info("story_writer cover outline fallback used: %s", exc)
@@ -518,6 +798,7 @@ class StoryWriter:
             hero_visual="cozy colorful fairytale adventurer outfit, bright friendly expression",
             cover_scene_prompt=f"{plot.summary} in {theme.world_hint}",
             pages=[],
+            archetype_id=chosen_arch,
         )
 
     def draft_story(
@@ -534,6 +815,11 @@ class StoryWriter:
         seed_title: str = "",
         cover_scene_prompt: str = "",
         hero_visual: str = "",
+        archetype_id: str = "",
+        plot_outline: list[str] | None = None,
+        hero_outfit: str = "",
+        main_companion: str = "",
+        avoid_books: list[str] | None = None,
     ) -> StoryPlan:
         clean_name = (hero_name or "").strip()[:40] or "Малыш"
         clean_facts = _clean_facts_phrase((facts or "").strip()[:400])
@@ -545,7 +831,16 @@ class StoryWriter:
         plot = get_plot(theme_id, plot_id)
         style = get_style(style_id)
         age_craft = _AGE_CRAFT_RULES.get(age.id, age.tone)
-        beats_text = "\n".join(_BEAT_BLUEPRINT)
+        chosen_arch, arch_desc, arch_beats = (
+            (
+                archetype_id,
+                f"{_STORY_ARCHETYPES[archetype_id][0]}: {_STORY_ARCHETYPES[archetype_id][1]}",
+                _STORY_ARCHETYPES[archetype_id][2],
+            )
+            if archetype_id in _STORY_ARCHETYPES
+            else pick_story_archetype(plot_id=plot.id, age_id=age_id, theme_id=theme_id)
+        )
+        beats_text = "\n".join(arch_beats)
         gender_label, gender_rule = _gender_prompt_rule(gender, clean_name)
 
         system = (
@@ -554,44 +849,67 @@ class StoryWriter:
             "Твой стиль — живой, образный, тёплый, певучий и безупречно грамотный по-русски. "
             "Каждая страница — это настоящая литературная мини-сцена на указанное количество слов с запахами, звуками, светом и живой речью, "
             "а не короткий сухой пересказ. "
-            "Категорически избегай казённых штампов («не растерялся», «вскоре они обнаружили», «мораль сей истории»), "
-            "и всегда соблюдай точный грамматический род героя и правильные русские падежи. "
+            "ЗАПРЕЩЁННЫЕ ШТАМПЫ: «не растерялся», «вскоре они обнаружили», «мораль сей истории», «сердце наполнилось радостью», «приключения только начинались». "
+            "Внимательно проверяй безупречное написание и русские падежи имени героя (не искажай гласные в корне, например никогда не пиши «Ареше» вместо «Арише» и т.п.) и точный грамматический род. "
             "Отвечай СТРОГО одним валидным JSON-объектом без markdown-обёртки и пояснений."
         )
         cover_anchor = (cover_scene_prompt or "").strip()
         visual_hint = (hero_visual or "").strip()
+        outfit_anchor = (hero_outfit or "").strip()[:180]
+        comp_anchor = (main_companion or "").strip()[:180]
+        clean_outline = [str(b).strip()[:160] for b in (plot_outline or ()) if str(b).strip()][:STORY_PAGES_COUNT]
+        outline_block = (
+            "УТВЕРЖДЁННЫЙ ПОСТРАННЫЙ ПЛАН ИЗ ОБЛОЖКИ (обязательно раскрой каждую сцену 1–10 последовательно, без выпадений):\n"
+            + "\n".join(f"• Глава {idx}: {beat}" for idx, beat in enumerate(clean_outline, start=1))
+            + "\n\n"
+            if clean_outline
+            else ""
+        )
+        clean_avoid = [str(a).strip()[:180] for a in (avoid_books or ()) if str(a).strip()][:4]
+        avoid_block = (
+            "УНИКАЛЬНОСТЬ ДЛЯ ЭТОГО ЧИТАТЕЛЯ — НЕ ПОВТОРЯЙ мотивы, спутников и ходы из его прошлых книг: "
+            + "; ".join(clean_avoid)
+            + "\n"
+            if clean_avoid
+            else ""
+        )
         user_msg = (
             f"Имя главного героя: {clean_name}\n"
             f"Пол героя: {gender_label}\n"
-            f"ПРАВИЛО РОДА: {gender_rule}\n"
+            f"ПРАВИЛО РОДА И ИМЕНИ: {gender_rule}. Проверь каждую букву имени «{clean_name}» во всех падежах!\n"
             f"Возрастная специфика ({age.label}): {age_craft}\n"
             f"ОБЪЁМ КАЖДОЙ СТРАНИЦЫ: {age.words_per_page} (минимум {age.min_words} слов на каждой из 10 страниц! Не пиши короткие отписки по 2 строки.)\n"
             f"Мир и тема: {theme.label} ({theme.world_hint})\n"
             f"Сюжетная завязка: {plot.title} — {plot.summary}\n"
+            f"Драматургический архетип ({chosen_arch}): {arch_desc}\n"
             f"Утверждённая сцена обложки (читатель купил книгу с этой обложкой — сюжет обязан состыковаться с ней!): {cover_anchor or plot.summary}\n"
-            f"Внешность и спутники с обложки: {visual_hint or 'согласуй с деталями семьи'}\n"
+            f"Одежда героя с обложки (НЕ МЕНЯТЬ по ходу сказки!): {outfit_anchor or visual_hint or 'согласуй с погодой и обложкой'}\n"
+            f"Главный спутник с обложки (СТРОГО сохраняй ЭТОГО спутника в главах 1–10; ЗАПРЕЩЕНО в 3-й главе подменять его другим случайным зверьком!): {comp_anchor or 'если на обложке/в деталях есть спутник — веди именно его'}\n"
+            f"Общий визуальный якорь: {visual_hint or 'согласуй с обложкой и деталями семьи'}\n"
             f"Смысловой ориентир (вывод): {plot.moral}\n"
             f"Стиль иллюстраций: {style.label}\n"
             f"Личные детали/питомцы/игрушки героя от семьи (вплети органично и грамотно в правильном падеже в 1-й, 3-й и 7–8-й главах): "
             f"{clean_facts or 'не указаны — придумай тёплую бытовую деталь (вязаный шарф, фонарик, карманный талисман)'}\n"
             f"Особая идея: {clean_custom or 'нет'}\n"
+            f"{avoid_block}"
             f"Название книги (УТВЕРЖДЕНО НА ОБЛОЖКЕ, НЕ МЕНЯТЬ): {seed_title or 'придумай поэтичное сказочное название (2–5 слов) с именем героя'}\n\n"
+            f"{outline_block}"
             f"ОБЯЗАТЕЛЬНАЯ ДРАМАТУРГИЯ ПО 10 РАЗВОРОТАМ:\n{beats_text}\n\n"
             "ХУДОЖЕСТВЕННЫЕ И ЛОГИЧЕСКИЕ ПРАВИЛА:\n"
-            "• КРИТИЧНО ПРО ПИТОМЦЕВ: ВСЕ питомцы/игрушки, которых указала семья (и кто уже есть на обложке!), идут в путешествие ВМЕСТЕ с героем через главы 1–10! НИКОГДА не оставляй одного из питомцев «дома на подушке»!\n"
-            "• КРИТИЧНО ПРО ОБЛОЖКУ: если на обложке уже есть сюжетный персонаж (например, Золотая рыбка или сова), он обязан реально участвовать в истории, а не исчезать!\n"
+            "• КРИТИЧНО ПРО ПИТОМЦЕВ И СПУТНИКА: главный спутник с обложки (и все питомцы/игрушки семьи) идут в путешествие ВМЕСТЕ с героем через главы 1–10! ЗАПРЕЩЕНО оставлять их «дома» или в 3-й главе внезапно придумывать нового главного зверька вместо того, кто уже нарисован на обложке!\n"
+            "• КРИТИЧНО ПРО ЭПИЗОДИЧЕСКИХ ГЕРОЕВ: если по сюжету в одной главе встречается старушка/мастер/хранитель, чётко укажи его пол, возраст и роль, чтобы художник нарисовал именно этого персонажа рядом с героем.\n"
             "• Вставь живые короткие реплики героев — сказку будут читать вслух перед сном.\n"
-            "• Текст страницы и illustration_prompt точно совпадают по событиям (если в тексте предмет унесло ветром — в кадре он улетает, а не лежит спокойно в руках).\n\n"
+            "• Текст страницы и события чётко согласованы (если в тексте предмет унесло ветром — в сцене он улетает, а не лежит спокойно в руках).\n\n"
             "Сформируй JSON (иллюстрации распишет отдельный художник позже, пиши здесь только название, мораль, образ героя и 10 глав текста):\n"
             "{\n"
             '  "title": "Красивое книжное название (2-5 слов, с именем героя)",\n'
             '  "moral": "1 глубокая, тёплая, не банальная фраза-вывод о добре/дружбе/смелости на русском",\n'
-            '  "hero_visual": "Brief English visual anchor: hero outfit colors, gender/age + exact companions (20-35 words)",\n'
+            '  "hero_visual": "Brief English visual anchor: SINGLE hero outfit_anchor + EXACT cover main_companion (20-35 words)",\n'
             '  "cover_scene_prompt": "Brief English visual scene for book cover (20-30 words, NO text)",\n'
             '  "pages": [\n'
             "    {\n"
             '      "scene_title": "Короткий красивый заголовок главы на русском (2-4 слова)",\n'
-            f'      "text": "Полноценный литературный фрагмент ({age.words_per_page}) с именем героя, диалогом, ощущениями и строгим соблюдением рода"\n'
+            f'      "text": "Полноценный литературный фрагмент ({age.words_per_page}) с безупречным именем «{clean_name}», диалогом, ощущениями и строгим соблюдением рода"\n'
             "    }\n"
             "  ]\n"
             "}\n"
@@ -609,11 +927,17 @@ class StoryWriter:
             )
             parsed = _parse_story_json(raw)
             if parsed and len(parsed.get("pages") or []) >= STORY_PAGES_COUNT:
-                return _normalize_plan(parsed, clean_name, theme.label, plot, seed_title, gender=gender)
+                plan_norm = _normalize_plan(parsed, clean_name, theme.label, plot, seed_title, gender=gender)
+                plan_norm.archetype_id = chosen_arch
+                plan_norm.hero_outfit = outfit_anchor or str(parsed.get("hero_outfit") or "").strip()[:180]
+                plan_norm.main_companion = comp_anchor or str(parsed.get("main_companion") or "").strip()[:180]
+                if clean_outline:
+                    plan_norm.plot_outline = clean_outline
+                return plan_norm
         except Exception as exc:
             log.warning("story_writer LLM draft failed cleanly: %s", exc)
 
-        return _fallback_story_plan(
+        fb = _fallback_story_plan(
             hero_name=clean_name,
             gender=gender,
             theme_world=theme.world_hint,
@@ -621,6 +945,14 @@ class StoryWriter:
             facts=clean_facts,
             seed_title=seed_title,
         )
+        fb.archetype_id = chosen_arch
+        if outfit_anchor:
+            fb.hero_outfit = outfit_anchor
+        if comp_anchor:
+            fb.main_companion = comp_anchor
+        if clean_outline:
+            fb.plot_outline = clean_outline
+        return fb
 
     def polish_story(
         self,
@@ -709,10 +1041,20 @@ class StoryWriter:
         theme = get_theme(theme_id)
         clean_facts = _clean_facts_phrase(facts)
         gender_label, gender_rule = _gender_prompt_rule(gender, hero_name)
+        suspected_typos = _find_suspected_name_typos(
+            [str(p.get("text") or "") for p in plan.pages[:STORY_PAGES_COUNT]],
+            hero_name,
+            ignore_text=clean_facts,
+        )
+        typo_note = (
+            f" ВНИМАНИЕ НА ОПИСКИ В ИМЕНИ: слова {suspected_typos} похожи на ошибку склонения имени «{hero_name}» — обязательно исправь!"
+            if suspected_typos
+            else ""
+        )
         system = (
             "Ты — строгий литературный критик, детский психолог и корректор высшего класса. "
             "Перед печатью подарочной книги проверь и при необходимости ИСПРАВЬ всю сказку из 10 глав по 4 критериям:\n"
-            f"1) РОД И РУССКИЙ ЯЗЫК: {gender_rule} Исправь любую ошибку в окончаниях глаголов/прилагательных, падежах имени «{hero_name}» "
+            f"1) РОД И РУССКИЙ ЯЗЫК: {gender_rule} Исправь любую ошибку в окончаниях глаголов/прилагательных, падежах и буквах имени «{hero_name}»{typo_note} "
             "и корявую подстановку деталей из анкеты (никогда не оставляй «любил Есть ...» или сухие повторы).\n"
             f"2) ОБЪЁМ И РИТМ: каждая глава должна быть живой, цельной и содержать {age.words_per_page} (не менее {age.min_words} слов). "
             "Если какая-то глава короче, куцая или состоит из общих фраз («сделал шаг, понял секрет») — допиши полноценную сказочную сцену!\n"
@@ -960,7 +1302,7 @@ class StoryWriter:
             facts=clean_facts,
         )
 
-    def inspect_story_image(
+    def _run_vision_inspect(
         self,
         image_bytes: bytes,
         *,
@@ -968,24 +1310,21 @@ class StoryWriter:
         ref_photo_path: Path | None = None,
         chapter_text: str = "",
         expected_title: str = "",
-    ) -> tuple[bool, str]:
-        """Двухкадровый Vision QA критик: проверяет лицо/возраст, клонов, анатомию, орфографию обложки и утечки букв в главы.
-
-        Всегда fail-open `(True, "")` при отсутствии ключа Kie или сетевом сбое.
-        """
+        extract_lock: bool = False,
+    ) -> tuple[bool, str, dict[str, str]]:
+        """Общий двухкадровый Vision QA вызов (в т.ч. с извлечением одежды/спутника обложки за 0 лишних токенов)."""
         if not image_bytes:
-            return True, ""
-        # Если в конструктор передан офлайн/мок-клиент без vision-метода — не ходим в реальную сеть из тестов
+            return True, "", {}
         if self._llm is not None and not callable(getattr(self._llm, "complete_with_image", None)):
-            return True, ""
+            return True, "", {}
         try:
             from backend import settings
             from backend.services.kie_client import KieClient
         except Exception:
-            return True, ""
+            return True, "", {}
 
         if self._llm is None and not getattr(settings, "KIE_API_KEY", ""):
-            return True, ""
+            return True, "", {}
 
         try:
             from PIL import Image
@@ -997,7 +1336,7 @@ class StoryWriter:
                 rgb.save(buf, format="JPEG", quality=82, optimize=True)
                 jpeg_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
         except Exception:
-            return True, ""
+            return True, "", {}
 
         data_url = f"data:image/jpeg;base64,{jpeg_b64}"
         extra_urls: list[str] = []
@@ -1027,7 +1366,17 @@ class StoryWriter:
             "5) Cyrillic cover text & anti-mockup check: verify the Russian title on Image 1 spells EXACTLY "
             f'"{clean_expected_title}" without corrupted, missing, or swapped Cyrillic letters, AND confirm Image 1 is flat front cover artwork (FAIL if showing hands holding a book, wooden table, blanket, or angled 3D book mockup).'
             if is_cover
-            else "5) Unwanted text leakage: fail if large cover title words, golden ribbons/title plaques from the book cover, or garbled text captions appear anywhere on this interior illustration."
+            else (
+                "5) Unwanted text leakage: fail if large cover title words, golden ribbons/title plaques from the book cover, or garbled text captions appear anywhere on this interior illustration.\n"
+                "6) Supporting cast & scene accuracy: verify secondary characters and animals named in Chapter text match visibly "
+                "(e.g., if Chapter text describes старушка/бабушка/девочка, FAIL if drawn as a bearded old man/gnome; if Chapter text names a fox vs cat vs owl, fail if drawn as a completely wrong animal)."
+            )
+        )
+        json_schema = (
+            '{"ok": true, "hero_outfit": "exact outfit colors/garment visibly worn by hero on cover (8-16 words English)", "main_companion": "exact animal/companion species & colors visible on cover (5-12 words English, or empty)"} '
+            'OR {"ok": false, "defect": "short English fix instruction"}'
+            if (is_cover and extract_lock)
+            else '{"ok": true} OR {"ok": false, "defect": "short English fix instruction"}'
         )
         system = (
             "You are a focused Visual Quality Inspector for a printed personalized storybook. "
@@ -1038,19 +1387,19 @@ class StoryWriter:
             "3) Glaring anatomy error: a human has 3+ arms/hands, fused/mangled giant hands, unnaturally tiny stunted arms, 2 heads, or an animal has 5+ legs.\n"
             "4) Impossible scene physics: a stone well or indoor house furniture submerged inside open lake water, or a swimming fish floating high in mid-air inside dry woods.\n"
             f"{text_rule}\n"
-            "Do NOT reject artistic medium textures, normal minor outfit variations, or plot-consistent companions. Only fail unmistakable glaring defects.\n"
-            'Reply STRICTLY with one JSON object: {"ok": true} OR {"ok": false, "defect": "short English fix instruction"}'
+            "Do NOT reject artistic medium textures, normal minor background details, or plot-consistent companions. Only fail unmistakable glaring defects.\n"
+            f"Reply STRICTLY with one JSON object: {json_schema}"
         )
-        ctx_text = f" Chapter text (Russian): {' '.join((chapter_text or '').split())[:260]}." if chapter_text else ""
-        title_ask = f' Check exact Russian spelling of cover title "{clean_expected_title}".' if is_cover else " Check that zero title text/letters leaked onto scene."
+        ctx_text = f" Chapter text (Russian): {' '.join((chapter_text or '').split())[:900]}." if chapter_text else ""
+        title_ask = f' Check exact Russian spelling of cover title "{clean_expected_title}".' if is_cover else " Check that zero title text/letters leaked onto scene and cast matches Chapter text."
         user_msg = (
-            f"Scene brief: {(expected_desc or 'children storybook illustration')[:260]}.{ctx_text}{title_ask}\n"
-            "Check hero age/likeness, hero count, arms/hands, physics, and text rule. Pass unless a glaring defect exists."
+            f"Scene brief: {(expected_desc or 'children storybook illustration')[:300]}.{ctx_text}{title_ask}\n"
+            "Check hero age/likeness, hero count, arms/hands, cast/physics, and text rule. Pass unless a glaring defect exists."
         )
         models = tuple(getattr(settings, "STORY_VISION_MODELS", ()) or ("gpt-5-2", "gemini-3-pro"))
         client = self._llm if self._llm is not None else KieClient()
         call_kwargs: dict[str, object] = {
-            "max_tokens": 160,
+            "max_tokens": 220 if (is_cover and extract_lock) else 160,
             "temperature": 0.0,
             "model": "",
             "timeout": 25,
@@ -1070,11 +1419,76 @@ class StoryWriter:
                 if isinstance(parsed, dict) and "ok" in parsed:
                     if bool(parsed.get("ok")) is False:
                         defect = " ".join(str(parsed.get("defect") or "Keep exact single hero likeness/age and fix anatomy or scene physics").split())[:220]
-                        return False, defect
-                    return True, ""
+                        return False, defect, {}
+                    passport: dict[str, str] = {}
+                    outfit = " ".join(str(parsed.get("hero_outfit") or "").split()).strip()[:180]
+                    comp = " ".join(str(parsed.get("main_companion") or "").split()).strip()[:180]
+                    if outfit:
+                        passport["hero_outfit"] = outfit
+                    if comp:
+                        passport["main_companion"] = comp
+                    return True, "", passport
             except Exception as exc:
                 log.info("story Vision QA %s failed (non-blocking): %s", model_name, exc)
-        return True, ""
+        return True, "", {}
+
+    def inspect_story_image(
+        self,
+        image_bytes: bytes,
+        *,
+        expected_desc: str = "",
+        ref_photo_path: Path | None = None,
+        chapter_text: str = "",
+        expected_title: str = "",
+    ) -> tuple[bool, str]:
+        """Двухкадровый Vision QA критик: проверяет лицо/возраст, клонов, анатомию, орфографию обложки, каст и утечки букв.
+
+        Всегда fail-open `(True, "")` при отсутствии ключа Kie или сетевом сбое.
+        """
+        ok, defect, _ = self._run_vision_inspect(
+            image_bytes,
+            expected_desc=expected_desc,
+            ref_photo_path=ref_photo_path,
+            chapter_text=chapter_text,
+            expected_title=expected_title,
+            extract_lock=False,
+        )
+        return ok, defect
+
+    def inspect_cover_and_extract_lock(
+        self,
+        image_bytes: bytes,
+        *,
+        expected_desc: str = "",
+        ref_photo_path: Path | None = None,
+        expected_title: str = "",
+    ) -> tuple[bool, str, dict[str, str]]:
+        """Проверяет готовую обложку И в том же вызове считывает фактическую одежду и спутника с картинки."""
+        if (
+            type(self).inspect_story_image is not StoryWriter.inspect_story_image
+            and type(self).inspect_cover_and_extract_lock is StoryWriter.inspect_cover_and_extract_lock
+        ):
+            fn = self.inspect_story_image
+            kwargs = {
+                "expected_desc": expected_desc,
+                "ref_photo_path": ref_photo_path,
+                "expected_title": expected_title,
+            }
+            try:
+                sig = inspect.signature(fn)
+                if not any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()):
+                    kwargs = {k: v for k, v in kwargs.items() if k in sig.parameters}
+            except Exception:
+                pass
+            ok, defect = fn(image_bytes, **kwargs)
+            return ok, defect, {}
+        return self._run_vision_inspect(
+            image_bytes,
+            expected_desc=expected_desc,
+            ref_photo_path=ref_photo_path,
+            expected_title=expected_title,
+            extract_lock=True,
+        )
 
 
 def story_needs_critic(
@@ -1093,8 +1507,10 @@ def story_needs_critic(
     is_girl = _resolve_is_girl(gender, hero_name)
     if len((plan.moral or "").strip()) < 12 or len((plan.title or "").strip()) < 3:
         return True
+    page_texts: list[str] = []
     for page in plan.pages[:STORY_PAGES_COUNT]:
         text = str(page.get("text") or "").strip()
+        page_texts.append(text)
         if len(text.split()) < min_words:
             return True
         if re.search(r"\bлюбил[ао]?\s+Есть\b|\bрядом\s+был[аи]?\s+У\s+нас\s+есть\b", text, re.IGNORECASE):
@@ -1104,6 +1520,8 @@ def story_needs_critic(
             return True
         if is_girl is False and facts == "" and re.search(r"(?:^|[.!?]\s+)Она\s+(?:пошла|сказала|увидела|поняла|вернулась)\b", text):
             return True
+    if _find_suspected_name_typos(page_texts, hero_name, ignore_text=facts):
+        return True
     return False
 
 

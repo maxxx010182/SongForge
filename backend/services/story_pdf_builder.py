@@ -1171,6 +1171,7 @@ def _render_cover_page(
     hero_name: str = "",
     moral: str = "",
     decor: _BookThemeDecor | None = None,
+    native_format_cover: bool = False,
 ) -> Image.Image:
     active_decor = decor or _resolve_book_decor()
     layout = fmt.layout if fmt else "square"
@@ -1178,30 +1179,50 @@ def _render_cover_page(
     acc1 = active_decor.accent_primary
     acc2 = active_decor.accent_secondary
 
-    # Новые ИИ-обложки 3:4 уже содержат эффектную типографику без cover_clean -> бесшовный фон во всех форматах!
+    # Новые ИИ-обложки уже содержат эффектную типографику без cover_clean -> бесшовный фон во всех форматах!
     if cover_clean_img is None:
+        is_native_match = layout == "portrait" or native_format_cover
+        if is_native_match:
+            page = _create_ambient_backdrop(
+                cover_img,
+                target_w,
+                target_h,
+                decor=active_decor,
+                darken=0.0,
+            )
+            if layout == "square" and abs(cover_img.width - cover_img.height) <= max(24, int(max(cover_img.width, cover_img.height) * 0.08)):
+                return _cover_fit(cover_img, target_w, target_h).convert("RGB")
+            fitted = _fit_uncropped(cover_img, target_w, target_h).convert("RGBA")
+            fw, fh = fitted.size
+            fx = (target_w - fw) // 2
+            fy = (target_h - fh) // 2
+            edge = max(16, min(56, int(min(fw, fh) * 0.032)))
+            col_m = Image.new("L", (fw, fh), 255)
+            # Плавное растворение узких оставшихся зазоров по вертикали (A4) или горизонтали/вертикали (3:2 / 1:1)
+            for y in range(min(edge, fh // 4)):
+                t = (y + 1) / edge
+                smooth = 3 * t * t - 2 * t * t * t
+                a = max(0, min(255, int(round(255 * smooth))))
+                if fy > 2:
+                    ImageDraw.Draw(col_m).line([(0, y), (fw - 1, y)], fill=a)
+                    ImageDraw.Draw(col_m).line([(0, fh - 1 - y), (fw - 1, fh - 1 - y)], fill=a)
+            if fx > 2:
+                for x in range(min(edge, fw // 4)):
+                    t = (x + 1) / edge
+                    smooth = 3 * t * t - 2 * t * t * t
+                    a = max(0, min(255, int(round(255 * smooth))))
+                    ImageDraw.Draw(col_m).line([(x, 0), (x, fh - 1)], fill=a)
+                    ImageDraw.Draw(col_m).line([(fw - 1 - x, 0), (fw - 1 - x, fh - 1)], fill=a)
+            page.paste(fitted, (fx, fy), col_m)
+            return page.convert("RGB")
+
         page = _create_ambient_backdrop(
             cover_img,
             target_w,
             target_h,
             decor=active_decor,
-            darken=0.0 if layout == "portrait" else 0.18,
+            darken=0.18,
         )
-        if layout == "portrait":
-            fitted = _fit_uncropped(cover_img, target_w, target_h).convert("RGBA")
-            fw, fh = fitted.size
-            fx = (target_w - fw) // 2
-            fy = (target_h - fh) // 2
-            edge = max(18, min(56, int(fh * 0.032)))
-            col_m = Image.new("L", (1, fh), 255)
-            for y in range(edge):
-                t = (y + 1) / edge
-                smooth = 3 * t * t - 2 * t * t * t
-                a = max(0, min(255, int(round(255 * smooth))))
-                col_m.putpixel((0, y), a)
-                col_m.putpixel((0, fh - 1 - y), a)
-            page.paste(fitted, (fx, fy), col_m.resize((fw, fh), Image.Resampling.NEAREST))
-            return page.convert("RGB")
 
         if layout == "square":
             pad = max(24, int(min(target_w, target_h) * 0.036))
@@ -1439,6 +1460,7 @@ def _render_outro_qr_page(
     qr_url: str,
     page_num: int = 12,
     cover_clean_img: Image.Image | None = None,
+    medallion_img: Image.Image | None = None,
     decor: _BookThemeDecor | None = None,
 ) -> Image.Image:
     """Финальная 12-я страница книги: памятное посвящение, крупный QR для песни и витрина в стиле книги."""
@@ -1451,7 +1473,10 @@ def _render_outro_qr_page(
     acc1 = active_decor.accent_primary
     acc2 = active_decor.accent_secondary
 
-    # 1. Круглый памятный медальон
+    # 1. Круглый памятный медальон: берём чистую сцену 1-й главы или нижнюю портретную часть обложки без среза букв заголовка
+    med_src = medallion_img or cover_clean_img
+    if med_src is None:
+        med_src = cover_img.crop((0, int(cover_img.height * 0.36), cover_img.width, int(cover_img.height * 0.94)))
     med_d = int(min_dim * (0.24 if is_landscape else 0.18))
     if is_landscape:
         med_cx = pad + int((target_w - 2 * pad) * 0.21)
@@ -1461,7 +1486,7 @@ def _render_outro_qr_page(
         med_top = int(target_h * 0.065)
     med_x = med_cx - med_d // 2
 
-    vign = _circular_vignette(art_src, med_d)
+    vign = _circular_vignette(med_src, med_d)
     sh = Image.new("RGBA", page.size, (0, 0, 0, 0))
     ImageDraw.Draw(sh).ellipse(
         (med_x + 4, med_top + 6, med_x + med_d + 4, med_top + med_d + 6),
@@ -2077,6 +2102,7 @@ def build_book_pdf(
     theme_id: str = "",
     style_id: str = "",
     age_id: str = "",
+    native_format_cover: bool = False,
 ) -> Path:
     """Собирает 12-страничный PDF в выбранном формате с тематическим декором под мир, стиль и возраст."""
     del gender
@@ -2103,26 +2129,34 @@ def build_book_pdf(
                 hero_name=hero_name,
                 moral=moral,
                 decor=book_decor,
+                native_format_cover=native_format_cover,
             ),
         ]
 
         page_list = list(pages)
+        first_scene_rgb: Image.Image | None = None
         for idx, item in enumerate(page_list, start=1):
-            img_path = Path(str(item.get("image_path") or ""))
-            with Image.open(img_path) as scene_im:
-                scene_rgb = scene_im.convert("RGB")
-                pdf_pages.append(
-                    _render_story_page(
-                        fmt=fmt,
-                        page_num=idx,
-                        scene_title=str(item.get("scene_title") or f"Глава {idx}"),
-                        text=str(item.get("text") or ""),
-                        art_img=scene_rgb,
-                        target_w=target_w,
-                        target_h=target_h,
-                        decor=book_decor,
-                    )
+            raw_img = str(item.get("image_path") or "").strip()
+            img_path = Path(raw_img) if raw_img else None
+            if img_path is not None and img_path.is_file():
+                with Image.open(img_path) as scene_im:
+                    scene_rgb = scene_im.convert("RGB")
+                if idx == 1:
+                    first_scene_rgb = scene_rgb.copy()
+            else:
+                scene_rgb = Image.new("RGB", (900, 600), book_decor.paper_base)
+            pdf_pages.append(
+                _render_story_page(
+                    fmt=fmt,
+                    page_num=idx,
+                    scene_title=str(item.get("scene_title") or f"Глава {idx}"),
+                    text=str(item.get("text") or ""),
+                    art_img=scene_rgb,
+                    target_w=target_w,
+                    target_h=target_h,
+                    decor=book_decor,
                 )
+            )
 
         pdf_pages.append(
             _render_outro_qr_page(
@@ -2131,6 +2165,7 @@ def build_book_pdf(
                 moral=moral,
                 cover_img=cover_rgb,
                 cover_clean_img=clean_rgb,
+                medallion_img=first_scene_rgb,
                 target_w=target_w,
                 target_h=target_h,
                 qr_url=qr_url,
