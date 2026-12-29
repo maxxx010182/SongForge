@@ -161,13 +161,13 @@ def build_cover_prompt(
         "hero exploring a magical doorway framed by enchanted nature, warm joyful portrait",
     )
     framing = variants[abs(int(variation_seed)) % len(variants)]
-    detail_line = f"Personal story details to weave visually: {facts}. " if facts.strip() else ""
+    detail_line = f"Personal story objects/pets/toys to weave visually (pets, toys, props only — NO extra humans/relatives): {facts}. " if facts.strip() else ""
     extra = f"Scene focus: {scene_hint}. " if scene_hint.strip() else ""
     return (
         f"{style.prompt_rule}. "
-        f"Children's fairytale book cover artwork starring a main character keeping the recognizable face, "
-        f"hair shape, eyes, and likeness of the person in the reference photo (age group: {age_label}), "
-        f"stylized seamlessly in the {style.label} art medium ({style.short_hint}). "
+        f"Children's fairytale book cover artwork starring STRICTLY ONE main human hero keeping the recognizable face, "
+        f"hair shape, eyes, natural age, and likeness of the person in Reference image 1 (age group: {age_label}), "
+        f"stylized seamlessly in the {style.label} art medium ({style.short_hint}). NEVER add extra human characters or relatives on the cover. "
         f"Setting: {theme.world_hint}. Story theme: {plot_title}. {extra}{detail_line}"
         f"Composition: {framing}, friendly vibrant storybook atmosphere, leave subtle clean breathing room "
         f"at the bottom edge for book title typography. "
@@ -400,8 +400,8 @@ class StoryWriter:
             "{\n"
             '  "title": "Красивое книжное название на русском (2-5 слов, с именем героя)",\n'
             '  "moral": "1 тёплая законченная фраза-мораль на русском (до 180 символов целиком!)",\n'
-            '  "hero_visual": "Brief English visual anchor: single main hero gender/age/outfit colors + ONLY exact pets/toys from user facts (20-35 words)",\n'
-            '  "cover_scene_prompt": "Focused English book cover scene with ONLY the single main hero (+ up to 1 companion if in user facts) and world atmosphere — NEVER crowd unrelated extra people, birds, fish, and cats all together on the cover (20-35 words, NO text)"\n'
+            '  "hero_visual": "Brief English visual anchor: SINGLE main hero gender/age/outfit colors + optional pet/toy from user facts (NEVER add family relatives/extra humans) (20-35 words)",\n'
+            '  "cover_scene_prompt": "Focused English book cover scene featuring ONLY the single main hero (+ up to 1 favorite pet/toy if in user facts) and world atmosphere — STRICTLY NO other humans, relatives, or crowded extra plot animals on cover (20-35 words, NO text)"\n'
             "}"
         )
         fallback_title = (seed_title or "").strip() or _join_hero_title(clean_name, plot.title)
@@ -745,16 +745,16 @@ class StoryWriter:
         clean_facts = _clean_facts_phrase(facts)
         system = (
             "You are the Lead Children's Book Art Director & Storyboard Artist. "
-            "The image generator will ONLY see the original portrait photo of the SINGLE main hero (Reference 1) — NOT the cover image! "
-            "Therefore, visual continuity across all 10 scenes depends 100% on your crystal-clear English descriptions:\n"
-            f"1) Create an immutable English `cast_lock`: exact {g_word} hero age/outfit colors (e.g., cream floral knit dress & burgundy wool shawl) "
+            "The image generator receives BOTH Reference image 1 (hero portrait photo for exact face, age, and likeness) "
+            "AND Reference image 2 (approved book cover for consistent hero outfit design, exact artistic medium style, and cover pet/toy):\n"
+            f"1) Create a clear English `cast_lock`: the SINGLE {g_word} hero wearing the exact outfit from the cover "
             "PLUS exact fixed species, fur/feather color, and outfit/accessory of EVERY recurring storybook companion "
-            "(for example: `orange tabby cat wearing round gold glasses and a forest-green wool cape` — keep the EXACT same cat color and cape in every scene!).\n"
+            "(for example: `orange tabby cat wearing round gold glasses and a forest-green wool cape` — keep the EXACT same companion look across scenes!).\n"
             "2) Write 10 DISTINCT English `illustration_prompt` descriptions matching EACH Russian chapter verbatim:\n"
-            "   • STRICT HERO & CAST LOCK: Start EVERY scene naming `ONLY ONE main hero ([exact age/gender], [name])` plus ONLY the exact companions/family present in THAT chapter's Russian text. NEVER add unrequested children or duplicate heroes.\n"
-            "   • GROUNDED PHYSICS & SPATIAL STAGING (CRITICAL): Stone wells, houses, oaks, trails, and cottages MUST sit on solid dry grassy/forest ground NEXT TO water — NEVER place a brick well submerged inside lake water! "
-            "Fish/aquatic creatures MUST stay inside a pond/stream or splashing right at the water surface — NEVER float in mid-air on dry ground.\n"
-            "   • CANDID VISUAL VARIETY: Vary camera angle, distance, and action across all 10 chapters; never repeat a static front portrait.\n"
+            "   • STRICT HERO & COVER TRANSFER: Begin EVERY scene naming `ONLY ONE main hero matching Reference 1 face/age and Reference 2 outfit` plus ONLY the animals/props appearing in THAT chapter's text. New chapter creatures (owls, fish, bunnies, firebirds) can appear cleanly in their chapters without breaking the hero's outfit.\n"
+            "   • COMPLETELY NEW SCENE & CAMERA ANGLE: Replace the cover room/backdrop with a fresh plot location and dynamic angle on every page.\n"
+            "   • GROUNDED PHYSICS & SPATIAL STAGING (CRITICAL): Stone wells, houses, oaks, trails, and cottages MUST sit on solid dry grassy/forest ground NEXT TO water — NEVER submerged inside lake water! "
+            "Fish/aquatic creatures MUST stay inside water ponds/streams or splashing at the surface — NEVER float in mid-air inside dry forests.\n"
             "   • ANATOMY LIMIT: Characters hold AT MOST ONE item per scene; never combine two held props with reaching (prevents 3-arm artifacts).\n"
             "Reply STRICTLY with one valid JSON object without markdown."
         )

@@ -925,10 +925,9 @@ class StoryService:
         cover_ref = cover_clean if cover_clean.is_file() else cover_path
         has_orig = orig_photo.is_file()
         if has_orig:
-            # На всех 10 страницах отправляем ТОЛЬКО 1 чистый референс — фото героя,
-            # чтобы не затягивать толпу персонажей или кукольную текстуру с обложки.
             refs.append(orig_photo)
-        elif cover_ref.is_file():
+        if cover_ref.is_file():
+            # Передаём чистую обложку вторым референсом, чтобы сохранять наряд и стиль обложки во всех главах
             refs.append(cover_ref)
         qa_ref = orig_photo if has_orig else (cover_ref if cover_ref.is_file() else None)
 
@@ -951,8 +950,8 @@ class StoryService:
                 age_label=age.label,
                 page_num=idx,
                 cast_lock=cast_lock,
-                has_cover_ref=not has_orig and bool(refs),
-                single_cover_ref=not has_orig and bool(refs),
+                has_cover_ref=bool(cover_ref.is_file()),
+                single_cover_ref=not has_orig and bool(cover_ref.is_file()),
             )
             try:
                 img_bytes, provider, qa_note = self._generate_verified_page_image(
