@@ -1083,6 +1083,8 @@ class StoryService:
             cast_lock = directed.cast_lock or directed.hero_visual
             story_data["pages"] = raw_pages
             story_data["cast_lock"] = cast_lock
+            if getattr(directed, "supporting_visual", ""):
+                story_data["supporting_visual"] = directed.supporting_visual
             story_data["directed"] = True
             if getattr(directed, "song_prompt", "") and not story_data.get("song_prompt"):
                 story_data["song_prompt"] = directed.song_prompt
@@ -1150,6 +1152,12 @@ class StoryService:
         age = get_age(book["age_id"])
         hero_visual = str(book.get("hero_visual") or story_data.get("hero_visual") or "")
         cast_lock = str(story_data.get("cast_lock") or hero_visual)
+        supporting_ctx = " / ".join(
+            part for part in (
+                str(story_data.get("supporting_character") or "").strip(),
+                str(story_data.get("supporting_visual") or "").strip(),
+            ) if part
+        )
 
         results: list[dict] = []
         for idx, page_spec in enumerate(raw_pages[:STORY_PAGES_COUNT], start=1):
@@ -1180,6 +1188,7 @@ class StoryService:
                     aspect_ratio="3:2",
                     ref_photo_path=qa_ref,
                     chapter_text=text,
+                    supporting_character=supporting_ctx,
                 )
             except StoryImageError as exc:
                 with get_connection() as conn:
@@ -1264,6 +1273,7 @@ class StoryService:
         ref_photo_path: Path | None,
         chapter_text: str,
         expected_title: str = "",
+        supporting_character: str = "",
         passport_out: dict[str, str] | None = None,
     ) -> tuple[bool, str]:
         if passport_out is not None and expected_title:
@@ -1289,6 +1299,7 @@ class StoryService:
             ref_photo_path=ref_photo_path,
             chapter_text=chapter_text,
             expected_title=expected_title,
+            supporting_character=supporting_character,
         )
 
     def _generate_verified_page_image(
@@ -1305,6 +1316,7 @@ class StoryService:
         ref_photo_path: Path | None = None,
         chapter_text: str = "",
         expected_title: str = "",
+        supporting_character: str = "",
         passport_out: dict[str, str] | None = None,
     ) -> tuple[bytes, str, str]:
         """Генерирует иллюстрацию на основной gpt-image-2.5 (~0.7–1 ₽) и проверяет двухкадровым Vision QA.
@@ -1331,6 +1343,7 @@ class StoryService:
                     ref_photo_path=ref_photo_path,
                     chapter_text=chapter_text,
                     expected_title=expected_title,
+                    supporting_character=supporting_character,
                     passport_out=passport_out,
                 )
                 qa_note = "ok"
@@ -1368,6 +1381,7 @@ class StoryService:
                             ref_photo_path=ref_photo_path,
                             chapter_text=chapter_text,
                             expected_title=expected_title,
+                            supporting_character=supporting_character,
                             passport_out=passport_out,
                         )
                         if r1_ok:
@@ -1437,6 +1451,12 @@ class StoryService:
             f"natural balanced arms and hands, and strict match to the chapter scene."
         )
 
+        supporting_ctx = " / ".join(
+            part for part in (
+                str(story_data.get("supporting_character") or "").strip(),
+                str(story_data.get("supporting_visual") or "").strip(),
+            ) if part
+        )
         img_bytes, provider, _qa_note = self._generate_verified_page_image(
             book_id=book_id,
             page_idx=page_index,
@@ -1448,6 +1468,7 @@ class StoryService:
             prefer_backup=False,
             ref_photo_path=cover_ref if refs else None,
             chapter_text=str(existing_entry.get("text") or page_spec.get("text") or ""),
+            supporting_character=supporting_ctx,
         )
 
         out_img = bdir / f"page_{page_index:02d}.png"

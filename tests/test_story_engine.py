@@ -1458,3 +1458,177 @@ def test_v251_cover_reroll_variations_and_variant_restore(tmp_path: Path, monkey
             if c:
                 conn.execute("DELETE FROM story_books WHERE contact_id = ?", (c["id"],))
                 conn.execute("DELETE FROM story_contacts WHERE id = ?", (c["id"],))
+
+
+def test_v252_supporting_character_consistency_and_diversity(tmp_path: Path, monkeypatch) -> None:
+    import json
+    from backend import settings
+    from backend.database.db import get_connection, init_db
+    from backend.services import kie_client as kie_mod
+    from backend.services import story_service as ss_mod
+    from backend.services.story_service import StoryService
+    from backend.services.story_writer import StoryPlan, StoryWriter, _reinforce_supporting_prompt
+
+    sup_ru = "Мирон, пожилой библиотекарь-реставратор с лавандовыми усами, в чернильном жилете"
+    sup_en = "elderly white-haired librarian Miron with lavender mustache in dark ink waistcoat and round glasses"
+
+    # 1. Голое имя в дальней сцене (гл. 7 / гл. 10) автоматически получает жёсткий возрастной паспорт
+    bare_distant = _reinforce_supporting_prompt(
+        "Wide lantern garden path where Miron watches from afar beneath purple twilight.",
+        supporting_character=sup_ru,
+        supporting_visual=sup_en,
+        hero_name="Ариша",
+    )
+    assert "FIXED SUPPORTING CHARACTER LOCK" in bare_distant
+    assert "lavender mustache" in bare_distant
+    assert "NEVER draw as a child, boy, girl, or teen" in bare_distant
+
+    # 2. Если возраст и приметы уже явно описаны в сцене — лишний хвост не дублируется
+    already_rich = _reinforce_supporting_prompt(
+        "Elderly white-haired librarian Miron with lavender mustache and round glasses leans beside the glass flask.",
+        supporting_character=sup_ru,
+        supporting_visual=sup_en,
+        hero_name="Ариша",
+    )
+    assert "FIXED SUPPORTING CHARACTER LOCK" not in already_rich
+
+    # 3. Если персонаж в сцене вообще не упоминается — его паспорт туда не влезает
+    solo_scene = _reinforce_supporting_prompt(
+        "Wide shot of Arisha kneeling on spiral stone stairs with her turquoise mechanical beetle.",
+        supporting_character=sup_ru,
+        supporting_visual=sup_en,
+        hero_name="Ариша",
+    )
+    assert "Miron" not in solo_scene and "FIXED SUPPORTING CHARACTER LOCK" not in solo_scene
+
+    # 4. direct_illustrations сохраняет supporting_visual, усиливает слабые сцены и ограничивает планы у стола
+    seen_dir_sys: list[str] = []
+
+    class _DirLlm:
+        def complete(self, system_prompt, user_text, **kwargs):
+            seen_dir_sys.append(system_prompt)
+            pages = [
+                {
+                    "page": i,
+                    "illustration_prompt": (
+                        "Hero Arisha at wooden window while Miron closes the glass sash outside."
+                        if i in (7, 10)
+                        else f"Unique wide vista {i} for Arisha and beetle"
+                    ),
+                }
+                for i in range(1, 11)
+            ]
+            return json.dumps(
+                {
+                    "cast_lock": "girl Arisha in purple velvet dress, turquoise beetle",
+                    "supporting_visual": sup_en,
+                    "song_prompt": "Добрая сказочная песня про Аришу и волшебного жучка в звёздной башне.",
+                    "pages": pages,
+                },
+                ensure_ascii=False,
+            )
+
+    base_plan = StoryPlan(
+        title="Ариша и Шёпот Страниц",
+        moral="Внимание открывает скрытые смыслы.",
+        hero_visual="girl in purple velvet dress",
+        cover_scene_prompt="Arisha holding glowing silver pencil and starry book",
+        supporting_character=sup_ru,
+        pages=[
+            {"scene_title": f"Глава {i}", "text": "Ариша шла вперёд. Мирон помог ей."}
+            for i in range(1, 11)
+        ],
+    )
+    directed = StoryWriter(llm=_DirLlm()).direct_illustrations(
+        base_plan,
+        hero_name="Ариша",
+        age_id="7_9",
+        theme_id="magic_school",
+        style_id="fantasy_oil",
+        gender="girl",
+        facts="",
+    )
+    assert seen_dir_sys and "AT MOST 2 out of 10 chapters" in seen_dir_sys[0]
+    assert directed.supporting_visual == sup_en
+    assert "FIXED SUPPORTING CHARACTER LOCK" in directed.pages[6]["illustration_prompt"]
+    assert "FIXED SUPPORTING CHARACTER LOCK" in directed.pages[9]["illustration_prompt"]
+    assert "FIXED SUPPORTING CHARACTER LOCK" not in directed.pages[0]["illustration_prompt"]
+
+    # 5. Vision QA + StoryService: передают supporting_character & supporting_visual при проверке внутренних глав
+    sample_png = _make_sample_png(600, 400, (40, 70, 140))
+    seen_qa_user: list[str] = []
+    seen_qa_sys: list[str] = []
+    monkeypatch.setattr(settings, "KIE_API_KEY", "test-key")
+    monkeypatch.setattr(settings, "STORY_VISION_MODELS", ("gpt-5-2",))
+
+    def _capture_qa(self, system_prompt, user_text, image_data_url, **kwargs):
+        seen_qa_sys.append(system_prompt)
+        seen_qa_user.append(user_text)
+        return '{"ok": true}'
+
+    monkeypatch.setattr(kie_mod.KieClient, "complete_with_image", _capture_qa)
+
+    init_db()
+    monkeypatch.setattr(ss_mod, "STORY_STORAGE_DIR", tmp_path / "storybooks")
+    monkeypatch.setattr(settings, "STORY_VISION_QA_ENABLED", True)
+
+    class _FullSupportWriter(StoryWriter):
+        def draft_cover_outline(self, **kwargs):
+            return StoryPlan(
+                title="Ариша и Шёпот Страниц",
+                moral="Настоящие знания открываются тем, кто умеет слышать.",
+                hero_visual="purple velvet dress",
+                cover_scene_prompt="Arisha with silver pencil and beetle",
+                pages=[],
+                supporting_character=sup_ru,
+            )
+
+        def inspect_cover_and_extract_lock(self, image_bytes: bytes, *, expected_desc: str = "", ref_photo_path=None, expected_title: str = ""):
+            return True, "", {"hero_outfit": "purple velvet dress", "main_companion": "turquoise beetle"}
+
+        def draft_story(self, **kwargs):
+            return StoryPlan(
+                title="Ариша и Шёпот Страниц",
+                moral="Настоящие знания открываются тем, кто умеет слышать.",
+                hero_visual="purple velvet dress",
+                cover_scene_prompt="Arisha in tower",
+                supporting_character=sup_ru,
+                pages=[
+                    {
+                        "scene_title": f"Глава {i}",
+                        "text": "Ариша осторожно открыла светлую страницу. Мирон улыбнулся у окна. " + " ".join(["свет"] * 45),
+                    }
+                    for i in range(1, 11)
+                ],
+            )
+
+        def direct_illustrations(self, plan, **kwargs):
+            return directed
+
+    class _StaticImg:
+        def generate_image(self, *, prompt: str, reference_paths=None, aspect_ratio="1:1", resolution="1K", idempotency_prefix="story", prefer_backup=False):
+            return _make_sample_png(600, 800 if aspect_ratio == "3:4" else 400, (50, 90, 150)), "souz:gpt-image-2.5"
+
+    svc = StoryService(writer=_FullSupportWriter(), image_engine=_StaticImg())
+    uid = 9900002520
+    try:
+        contact = svc.get_or_create_contact(max_user_id=uid, name="Support QA Tester")
+        svc.grant_consent(contact["id"])
+        svc.update_contact(
+            contact["id"],
+            draft_patch={"hero_name": "Ариша", "gender": "girl", "age_id": "7_9", "style_id": "fantasy_oil", "theme_id": "magic_school", "plot_id": "magic_secret"},
+        )
+        b = svc.create_free_cover(contact=svc.get_contact_by_id(contact["id"]), photo_bytes=sample_png)
+        svc.generate_all_pages(b)
+        done = svc.get_book(b["id"])
+        assert done is not None
+        sdata = json.loads(done["story_json"])
+        assert sdata.get("supporting_visual") == sup_en
+        assert seen_qa_user and any("elderly white-haired librarian Miron" in msg for msg in seen_qa_user)
+        assert seen_qa_sys and any("FAIL IMMEDIATELY if an elderly/adult supporting character" in sys_p for sys_p in seen_qa_sys)
+    finally:
+        with get_connection() as conn:
+            c = conn.execute("SELECT id FROM story_contacts WHERE max_user_id = ?", (str(uid),)).fetchone()
+            if c:
+                conn.execute("DELETE FROM story_books WHERE contact_id = ?", (c["id"],))
+                conn.execute("DELETE FROM story_contacts WHERE id = ?", (c["id"],))

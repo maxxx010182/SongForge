@@ -343,14 +343,139 @@ _PAGE_SHOT_DIRECTIVES: tuple[str, ...] = (
     "1 (Opening Interior / Everyday Warmth): Medium-wide storytelling framing inside home, balcony, or cozy corner showing the hero in action with their brief details/gadgets/pets (NOT a static front passport pose).",
     "2 (Wide Establishing Discovery): Wide panoramic establishing shot — show the FULL-BODY hero and companions at ~25-35% frame scale so the grand fairytale city, sky, or enchanted landscape dominates the scene.",
     "3 (Dynamic Motion Side-Tracking): Diagonal or side-view movement in full body (running, flying, crossing a bridge or riding) — companions move independently alongside or ahead of the hero (NEVER stuck inside a chest carrier).",
-    "4 (Dramatic Low-Angle Scale): Camera placed low looking UPWARD at a towering landmark, ancient arch, tree, or floating vessel so the height feels breathtaking and monumental.",
-    "5 (Moody Atmospheric Light & Shadow): Narrow passage, twilight alley, cave, or mist with strong directional light from the hero's key artifact/device against deep shadows (express tension/focus, NOT a blank sunny smile).",
-    "6 (Over-the-Shoulder Encounter): Camera positioned behind/beside the hero's shoulder in three-quarter back view looking ahead at the new world obstacle or supporting character (hero face is secondary; reveal the world and encounter).",
+    "4 (Dramatic Low-Angle Scale): Camera placed low looking UPWARD at a towering landmark, ancient arch, tree, or floating vessel — show full-body or 3/4 distance hero against monumental height (NO desk/table chest portrait).",
+    "5 (Moody Atmospheric Light & Shadow): Narrow passage, twilight alley, cave, or mist with strong directional contrast light from the hero's key artifact/device against deep cool shadows; when text mentions extinguished lights/dark windows, keep surrounding windows dark and atmospheric (NOT a brightly lit warm room).",
+    "6 (Over-the-Shoulder Encounter): STRICT 3/4 rear or over-the-shoulder angle positioned behind/beside the hero looking ahead at the world obstacle or supporting character (hero stands/walks facing the encounter — NOT sitting front-facing at a desk; any supporting character pictured MUST carry their exact full age, gender, hair, and outfit).",
     "7 (Expressive Close-Action Choice): Medium-close candid shot focusing on hero hands, decisive compassionate action, trembling courage, or helping a companion — vivid authentic emotion on the face.",
     "8 (Grand Climax Miracle): Wide cinematic climax shot at the iconic world landmark as the cover's key artifact activates with radiant magic or rescue breakthrough.",
-    "9 (Lively World & Supporting Cast): Rich multi-character celebration or resolution shot with supporting townsfolk/creatures and saved marvel clearly separated (zero duplicate pets).",
-    "10 (Quiet Evening Resolution): Intimate warm twilight or lamp-lit evening finale at home/rooftop contrasting sharply in pose, light, and props from Chapter 1 (peaceful reflection, no cloned frame).",
+    "9 (Lively World & Supporting Cast): WIDE environmental multi-character scene showing full/3-4 figures across a grand space (NO chest-up desk pose; every supporting human anywhere in foreground or background strictly keeps their full fixed age/gender/appearance, zero duplicate pets).",
+    "10 (Quiet Evening Resolution): Intimate warm twilight or lamp-lit evening finale at home/rooftop contrasting sharply in pose, light, and props from Chapter 1 (peaceful reflection, no cloned frame, no random unfamiliar background children).",
 )
+
+
+_CYR_TO_LAT: dict[str, str] = {
+    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "yo",
+    "ж": "zh", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m",
+    "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u",
+    "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "shch",
+    "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya",
+}
+
+_SUPPORT_AGE_TRAIT_RE = re.compile(
+    r"\b(elderly|old|aged|senior|silver-haired|white-haired|gray-haired|grey-haired|"
+    r"beard|bearded|mustache|moustache|wrinkled|grandmother|grandma|grandfather|grandpa|"
+    r"middle-aged|adult|young woman|young man|пожил|старик|старуш|дедушк|бабушк|"
+    r"взросл|бород|усы|усами|седой|седая|седым)\b",
+    re.IGNORECASE,
+)
+
+_SUPPORT_ADULT_RE = re.compile(
+    r"\b(elderly|old|aged|senior|middle-aged|adult|bearded|mustache|moustache|"
+    r"grandmother|grandma|grandfather|grandpa|пожил|старик|старуш|дедушк|бабушк|"
+    r"взросл|бород|усы|усами)\b",
+    re.IGNORECASE,
+)
+
+_SUPPORT_GENERIC_STOP: frozenset[str] = frozenset({
+    "about", "after", "aged", "almost", "along", "also", "always", "and", "another",
+    "around", "adult", "because", "before", "behind", "beside", "between", "blue",
+    "bright", "brown", "calm", "character", "child", "cloak", "clothing", "coat",
+    "dark", "deep", "delicate", "early", "elderly", "emerald", "eyes", "face",
+    "facing", "fairytale", "female", "figure", "friendly", "from", "funny", "gentle",
+    "girl", "glasses", "golden", "grand", "gray", "green", "grey", "hair", "haired",
+    "hands", "hard", "having", "hero", "holding", "inside", "into", "jacket", "kind",
+    "large", "light", "little", "long", "look", "looking", "loud", "male", "man",
+    "middle", "near", "nice", "night", "old", "other", "outfit", "over", "pair",
+    "patient", "person", "purple", "quiet", "robes", "round", "senior", "short",
+    "silver", "skin", "small", "smile", "smiling", "soft", "speaking", "standing",
+    "story", "storyteller", "supporting", "sweet", "tall", "that", "their", "them",
+    "then", "there", "these", "they", "thin", "this", "through", "tiny",
+    "under", "very", "voice", "warm", "wearing", "when", "where", "which", "while",
+    "white", "wise", "with", "woman", "worn", "young",
+    "взрослый", "взрослая", "глазами", "глаза", "добрый", "добрая", "жилет", "очках",
+    "персонаж", "пожилой", "пожилая", "руками", "рядом", "седой", "седая", "сказки",
+    "усами", "усы", "человек",
+})
+
+
+def _translit_ru(text: str) -> str:
+    out: list[str] = []
+    for ch in text or "":
+        low = ch.lower()
+        out.append(_CYR_TO_LAT.get(low, low if ch.isascii() else " "))
+    return "".join(out)
+
+
+def _reinforce_supporting_prompt(
+    ill_prompt: str,
+    *,
+    supporting_character: str,
+    supporting_visual: str,
+    hero_name: str = "",
+) -> str:
+    """Гарантирует, что при упоминании встречного героя в сцене всегда присутствуют его точный возраст и приметы."""
+    clean_ill = " ".join((ill_prompt or "").split()).strip()
+    if not clean_ill:
+        return clean_ill
+    sup_ru = " ".join((supporting_character or "").split()).strip()
+    sup_en = " ".join((supporting_visual or "").split()).strip()
+    if not sup_ru and not sup_en:
+        return clean_ill
+
+    hero_low = (hero_name or "").strip().lower()
+    hero_lat = _translit_ru(hero_low).strip()
+    banned_names = {w for w in (hero_low, hero_lat) if len(w) >= 2}
+
+    triggers: set[str] = set()
+    # 1) Имена с заглавной буквы из русского паспорта (и их транслитерация)
+    for token in re.findall(r"[А-ЯЁ][а-яё]{2,}", sup_ru):
+        low = token.lower()
+        lat = _translit_ru(low).strip()
+        if low not in _SUPPORT_GENERIC_STOP and low not in banned_names and lat not in banned_names:
+            if len(low) >= 3:
+                triggers.add(low)
+            if len(lat) >= 3:
+                triggers.add(lat)
+    # 2) Имена/уникальные роли из английского паспорта supporting_visual
+    for token in re.findall(r"[A-Za-z][A-Za-z-]{2,}", sup_en):
+        low = token.lower()
+        if low in _SUPPORT_GENERIC_STOP or low in banned_names:
+            continue
+        if token[0].isupper() or len(low) >= 5:
+            triggers.add(low)
+
+    if not triggers:
+        return clean_ill
+
+    low_ill = clean_ill.lower()
+    mentioned = any(re.search(rf"\b{re.escape(trig)}\b", low_ill) for trig in triggers)
+    if not mentioned:
+        return clean_ill
+
+    anchor = sup_en or _translit_ru(sup_ru)
+    anchor = " ".join(anchor.split()).strip()[:200]
+    if not anchor:
+        return clean_ill
+
+    # Если возрастной/лицевой маркер уже явно прописан и хотя бы 2 детали из якоря на месте — ничего лишнего не клеим
+    has_age_in_ill = bool(_SUPPORT_AGE_TRAIT_RE.search(clean_ill))
+    anchor_words = [
+        w for w in re.findall(r"[a-z]{4,}", anchor.lower())
+        if w not in {"their", "with", "from", "that", "this", "character"}
+    ]
+    matched_traits = sum(1 for w in set(anchor_words) if re.search(rf"\b{re.escape(w)}\b", low_ill))
+    if has_age_in_ill and matched_traits >= 2:
+        return clean_ill
+
+    age_guard = (
+        "STRICTLY keep exact adult/elderly age & face — NEVER draw as a child, boy, girl, or teen"
+        if _SUPPORT_ADULT_RE.search(f"{sup_en} {sup_ru}")
+        else "STRICTLY match exact age, gender, face, and outfit"
+    )
+    return (
+        f"{clean_ill} FIXED SUPPORTING CHARACTER LOCK (even if distant or framed in a doorway/window, "
+        f"{age_guard}): {anchor}."
+    )
 
 
 def _detect_user_pet_species(facts: str, custom_idea: str = "") -> list[tuple[str, tuple[str, ...]]]:
@@ -401,6 +526,7 @@ class StoryPlan:
     key_artifact: str = ""
     world_landmark: str = ""
     supporting_character: str = ""
+    supporting_visual: str = ""
 
 
 def _cover_typography_directive(style_id: str, theme_id: str) -> str:
@@ -809,7 +935,7 @@ class StoryWriter:
             '  "main_companion": "Exact English species/colors/accessories of ALL recurring companions (8-22 words, or empty if solo)",\n'
             '  "key_artifact": "Конкретный предмет-ключ с обложки (рус. описание + коротко in English в скобках, 10-20 слов)",\n'
             '  "world_landmark": "Главное место цели на фоне обложки и в кульминации (10-18 слов)",\n'
-            '  "supporting_character": "1 яркий встречный герой середины сказки (роль, характер, внешний вид, 10-18 слов)",\n'
+            '  "supporting_character": "1 яркий встречный герой сказки (имя + пол и точный возраст + яркая внешность по-русски и кратко по-английски, напр.: Мирон, пожилой усатый библиотекарь в жилете / elderly silver-haired librarian Miron with lavender mustache in vest, 14-24 слова)",\n'
             '  "hero_visual": "Combined English anchor: SINGLE main hero gender/age + hero_outfit + main_companion (22-40 words)",\n'
             '  "cover_scene_prompt": "Cinematic English movie-poster front cover composition: single main hero in hero_outfit using/holding key_artifact + main_companion + distant dramatic world_landmark matching plot, NO extra close human faces, NO text (30-48 words)",\n'
             '  "key_beats_10": ["1-я гл: локация, деталь брифа и завязка", "...ровно 10 насыщенных сюжетных строк для глав 1-10 с разными локациями"]\n'
@@ -991,6 +1117,7 @@ class StoryWriter:
             "• КРИТИЧНО ПРО ПИТОМЦЕВ И СПУТНИКА: ВСЕ питомцы/игрушки с обложки и из анкеты участвуют вместе с героем свободно и живо (крадутся, приносят предмет, находят скрытую дверь, подбадривают) — НЕ запирай питомца в сумку-переноску на груди!\n"
             "• КРИТИЧНО ПРО СЦЕНЫ: каждая новая глава (1–10) меняет обстановку, действие рук и свет — избегай однообразной ходьбы по лестницам/улицам на 4 главы подряд и не повторяй за столом в финале (гл. 10) точную сцену старта (гл. 1)!\n"
             "• КРИТИЧНО ПРО ЭПИЗОДИЧЕСКИХ ГЕРОЕВ: если по сюжету встречается персонаж (хранитель, старушка, мастер), чётко назови его пол, возраст и роль, чтобы художник нарисовал именно этого персонажа рядом с героем.\n"
+            "• БЕЗ ПУТАНИЦЫ В СЧЁТЕ И В ДЕЙСТВИИ РУК: не ставь нестыкующихся порядковых номеров найденных предметов («Третья страница» в 5-й главе после 3 уже найденных) — пиши естественно («очередная страница», «новая подсказка»), и давай в сцене одно главное наглядное действие рук.\n"
             "• Вставь живые короткие реплики героев и тёплую притчевую мораль без пафосных нотаций («да, я молодец!»).\n"
             "• Текст страницы и события чётко согласованы (если в тексте предмет унесло ветром — в сцене он улетает, а не лежит спокойно в руках).\n\n"
             "Сформируй JSON (иллюстрации распишет отдельный художник позже, пиши здесь только название, мораль, образ героя и 10 глав текста):\n"
@@ -1280,9 +1407,9 @@ class StoryWriter:
             f"1) Create a concise English `cast_lock`: SINGLE {g_word} hero in cover outfit + exact fixed breed/colors/accessories of recurring companions from the story "
             "(zero rooms or poses inside `cast_lock`).\n"
             "2) Write 10 VIVID, SCENE-SPECIFIC English `illustration_prompt` paragraphs (55–80 words each) strictly following BOTH each Russian chapter text AND the 10-shot camera blueprint below:\n"
-            "   • STRICT ANTI-CLONE COMPOSITION RULE: NEVER line up hero + pets in a static waist-up front portrait staring at the camera! Follow the chapter's assigned shot scale & angle (wide full-body landscape 25-35% hero height, low-angle upward shot, over-the-shoulder view, dramatic shadow-and-light passage, close hand/action moment).\n"
-            "   • EXACT STORY ACTION, PROPS & CHARACTERS: Describe what the hero's hands are doing (drawing in glowing sketchbook/phone, holding artifact, grabbing harness, opening locked hatch), exact species/positions of active companions (moving freely — running ahead, peering up, curling nearby — NO chest pet-carrier bags!), AND any chapter supporting character or marvel (clearly described so nobody looks like a duplicate of the hero's pet!).\n"
-            "   • EXACT SETTING, WEATHER & LIGHTING: Match the chapter's mood and environment faithfully (narrow shadowy passage with dim echoes, rainy twilight rooftops, icy glass tower pinnacle, warm lamp-lit room — NEVER recycle the same sunny peach sunset castle on all 10 pages).\n"
+            "   • STRICT ANTI-CLONE COMPOSITION & VARIETY GUARD: NEVER line up hero + pets in a static waist-up front portrait staring at the camera! Follow the chapter's assigned shot scale & angle (wide full-body landscape 25-35% hero height, low-angle upward shot, over-the-shoulder view, dramatic shadow-and-light passage, close hand/action moment). Limit desk/table/lectern scenes to AT MOST 2 out of 10 chapters across the entire book — vary postures (kneeling, climbing, running, reaching upward, sitting on floor/bench, looking from behind).\n"
+            "   • EXACT STORY ACTION, PROPS & SUPPORTING CHARACTER CONSISTENCY: Describe what the hero's hands are doing (drawing in glowing sketchbook/phone, holding artifact, grabbing harness, opening locked hatch) and exact species/positions of active companions (moving freely — NO chest pet-carrier bags!). Whenever ANY supporting character appears ANYWHERE in the scene (foreground OR distant path/window/doorway), ALWAYS spell out their FULL fixed age, gender, hair, and outfit in THAT chapter's `illustration_prompt` (e.g., `'elderly white-haired librarian Miron with lavender mustache in dark vest'`), NEVER bare name `'Miron'` or bare role alone. Strictly NEVER add unmentioned random children or teenagers in the background!\n"
+            "   • EXACT SETTING, WEATHER & LIGHTING: Match the chapter's mood and environment faithfully; when text mentions extinguished lamps, dark windows, shadows, or blackout twilight, render dim chiaroscuro darkness and dark windows around a small focal light — NEVER recycle bright sunlit or warmly lit studio rooms on dark scenes.\n"
             "   • GROUNDED PHYSICS & ANATOMY: Houses/wells stand on dry ground next to water; fish stay in water; AT MOST ONE held item per hand/scene.\n"
             "Reply STRICTLY with one valid JSON object without markdown."
         )
@@ -1310,6 +1437,7 @@ class StoryWriter:
             "Return JSON strictly:\n"
             "{\n"
             '  "cast_lock": "Concise English outfit + exact recurring companions look ONLY (zero backdrops/poses)",\n'
+            '  "supporting_visual": "Exact fixed English visual passport for supporting_character (age, gender, hair/beard/glasses, outfit — e.g. \'elderly white-haired librarian Miron with lavender mustache in dark ink waistcoat\', 8-18 words, or empty if none)",\n'
             '  "song_prompt": "Готовое описание песни/колыбельной для Suno на русском (250-400 симв.: имя/пол героя, питомцы, название и настроение сказки)",\n'
             '  "pages": [\n'
             '    {"page": 1, "illustration_prompt": "Detailed 55-80 word English visual brief matching shot #1, exact action, props, companions in motion, exact setting, time-of-day lighting, and authentic emotion, NO text"}\n'
@@ -1329,11 +1457,18 @@ class StoryWriter:
             new_pages = parsed.get("pages") if isinstance(parsed, dict) else None
             if isinstance(new_pages, list) and len(new_pages) >= STORY_PAGES_COUNT:
                 cast_lock = str(parsed.get("cast_lock") or plan.hero_visual).strip()[:280]
+                supporting_visual = " ".join(str(parsed.get("supporting_visual") or "").split()).strip()[:200]
                 song_prompt = " ".join(str(parsed.get("song_prompt") or "").split()).strip(" \"'«»")[:900]
                 directed: list[dict[str, str]] = []
                 for idx, orig in enumerate(plan.pages[:STORY_PAGES_COUNT]):
                     item = new_pages[idx] if isinstance(new_pages[idx], dict) else {}
                     ill = str(item.get("illustration_prompt") or orig.get("illustration_prompt") or "").strip()
+                    ill = _reinforce_supporting_prompt(
+                        ill,
+                        supporting_character=plan.supporting_character,
+                        supporting_visual=supporting_visual,
+                        hero_name=hero_name,
+                    )
                     directed.append(
                         {
                             "scene_title": orig.get("scene_title", f"Глава {idx + 1}"),
@@ -1356,6 +1491,7 @@ class StoryWriter:
                     key_artifact=plan.key_artifact,
                     world_landmark=plan.world_landmark,
                     supporting_character=plan.supporting_character,
+                    supporting_visual=supporting_visual,
                 )
         except Exception as exc:
             log.info("story_writer direct_illustrations fallback used: %s", exc)
@@ -1426,6 +1562,7 @@ class StoryWriter:
         ref_photo_path: Path | None = None,
         chapter_text: str = "",
         expected_title: str = "",
+        supporting_character: str = "",
         extract_lock: bool = False,
     ) -> tuple[bool, str, dict[str, str]]:
         """Общий двухкадровый Vision QA вызов (в т.ч. с извлечением одежды/спутника обложки за 0 лишних токенов)."""
@@ -1484,9 +1621,9 @@ class StoryWriter:
             if is_cover
             else (
                 "5) Unwanted text leakage: fail if large cover title words, golden ribbons/title plaques from the book cover, or garbled text captions appear anywhere on this interior illustration.\n"
-                "6) Supporting cast & scene accuracy: verify secondary characters and animals named in Chapter text match visibly "
-                "(e.g., if Chapter text describes старушка/бабушка/девочка, FAIL if drawn as a bearded old man/gnome; if Chapter text names an owl vs dragon vs fox, fail if drawn as a duplicate of the hero's own pet).\n"
-                "7) Scene fidelity check: fail ONLY if the lighting/setting blatantly contradicts the Scene brief (e.g., brief calls for a dark narrow passage/alley or wide distant city shot, yet the image is a bright sunny balcony cover portrait clone)."
+                "6) Supporting cast & scene accuracy: verify ANY secondary person or animal appearing ANYWHERE in frame (foreground OR distant background/path/window) strictly matches both Chapter text and Story supporting character profile: "
+                "FAIL IMMEDIATELY if an elderly/adult supporting character (e.g., old librarian Miron / старушка / мастер) is rendered as a young boy, girl, or teen, if an unmentioned random child/teen appears in the background, or if a creature is drawn as a duplicate of the hero's own pet.\n"
+                "7) Scene fidelity check: fail ONLY if the lighting/setting blatantly contradicts the Scene brief (e.g., brief calls for a dark narrow passage/alley, extinguished lights/dark windows, or wide distant city shot, yet the image is a bright sunny balcony cover portrait clone or brightly lit daytime room)."
             )
         )
         json_schema = (
@@ -1508,9 +1645,15 @@ class StoryWriter:
             f"Reply STRICTLY with one JSON object: {json_schema}"
         )
         ctx_text = f" Chapter text (Russian): {' '.join((chapter_text or '').split())[:900]}." if chapter_text else ""
-        title_ask = f' Check exact Russian spelling of cover title "{clean_expected_title}".' if is_cover else " Check that zero title text/letters leaked onto scene and cast matches Chapter text."
+        clean_support = " ".join((supporting_character or "").split()).strip()[:260]
+        support_ctx = (
+            f" Story supporting character profile (if ANY second human appears in foreground, background path, or window, verify exact age/gender/features match this profile): {clean_support}."
+            if (clean_support and not is_cover)
+            else ""
+        )
+        title_ask = f' Check exact Russian spelling of cover title "{clean_expected_title}".' if is_cover else " Check that zero title text/letters leaked onto scene, background/window figures match supporting profile, and cast matches Chapter text."
         user_msg = (
-            f"Scene brief: {(expected_desc or 'children storybook illustration')[:300]}.{ctx_text}{title_ask}\n"
+            f"Scene brief: {(expected_desc or 'children storybook illustration')[:300]}.{support_ctx}{ctx_text}{title_ask}\n"
             "Check hero age/likeness, hero count, arms/hands, cast/physics, and text rule. Pass unless a glaring defect exists."
         )
         models = tuple(getattr(settings, "STORY_VISION_MODELS", ()) or ("gpt-5-2", "gemini-3-pro"))
@@ -1557,6 +1700,7 @@ class StoryWriter:
         ref_photo_path: Path | None = None,
         chapter_text: str = "",
         expected_title: str = "",
+        supporting_character: str = "",
     ) -> tuple[bool, str]:
         """Двухкадровый Vision QA критик: проверяет лицо/возраст, клонов, анатомию, орфографию обложки, каст и утечки букв.
 
@@ -1568,6 +1712,7 @@ class StoryWriter:
             ref_photo_path=ref_photo_path,
             chapter_text=chapter_text,
             expected_title=expected_title,
+            supporting_character=supporting_character,
             extract_lock=False,
         )
         return ok, defect
