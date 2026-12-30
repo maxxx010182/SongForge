@@ -1346,3 +1346,115 @@ def test_v250_no_duplicate_pet_victim_gadgets_allowed_and_scene_first_prompts() 
     assert "Старый мастер-часовщик" in seen_director_user[0]
     assert directed.key_artifact == "Светящийся скетчбук с экраном"
     assert len(directed.pages) == 10 and "Distinct shot 5" in directed.pages[4]["illustration_prompt"]
+
+
+def test_v251_cover_reroll_variations_and_variant_restore(tmp_path: Path, monkeypatch) -> None:
+    import json
+    from backend import settings
+    from backend.database.db import get_connection, init_db
+    from backend.services import story_service as ss_mod
+    from backend.services.story_service import StoryService
+    from backend.services.story_writer import StoryPlan, StoryWriter, build_cover_prompt
+
+    # 1. Разные variation_seed дают заметно отличающиеся позы/ракурсы и явную директиву отличий
+    p0 = build_cover_prompt(hero_name="Ариша", age_label="4-6 лет", style_id="fantasy_oil", theme_id="new_year", plot_title="Тайна", facts="", variation_seed=0)
+    p1 = build_cover_prompt(hero_name="Ариша", age_label="4-6 лет", style_id="fantasy_oil", theme_id="new_year", plot_title="Тайна", facts="", variation_seed=1)
+    p2 = build_cover_prompt(hero_name="Ариша", age_label="4-6 лет", style_id="fantasy_oil", theme_id="new_year", plot_title="Тайна", facts="", variation_seed=2)
+    assert "FRESH COVER ALTERNATIVE" not in p0
+    assert "FRESH COVER ALTERNATIVE #2" in p1 and "DYNAMIC ACTION ALTERNATIVE" in p1
+    assert "FRESH COVER ALTERNATIVE #3" in p2 and "CINEMATIC FRAMED ARCH ALTERNATIVE" in p2
+
+    # 2. StoryService: 3 разные обложки сохраняются в cover_v0/v1/v2, select_cover_variant возвращает №1 без траты токенов
+    init_db()
+    monkeypatch.setattr(ss_mod, "STORY_STORAGE_DIR", tmp_path / "storybooks")
+    monkeypatch.setattr(settings, "STORY_VISION_QA_ENABLED", True)
+
+    bytes_by_idx = {
+        0: _make_sample_png(600, 800, (35, 85, 195)),
+        1: _make_sample_png(600, 800, (195, 45, 55)),
+        2: _make_sample_png(600, 800, (210, 165, 45)),
+    }
+    passports = [
+        {"hero_outfit": "blue velvet coat", "main_companion": "snowy white owl"},
+        {"hero_outfit": "scarlet wool poncho", "main_companion": "ginger fox"},
+        {"hero_outfit": "gold star cape", "main_companion": "little glowing dragon"},
+    ]
+    img_calls: list[str] = []
+
+    class _VarWriter(StoryWriter):
+        def draft_cover_outline(self, **kwargs):
+            return StoryPlan(
+                title="Ариша и Тайна Маяка",
+                moral="Светлое сердце находит путь даже сквозь метель.",
+                hero_visual="blue velvet coat",
+                cover_scene_prompt="girl in enchanted winter city",
+                pages=[],
+                hero_outfit="blue velvet coat",
+                main_companion="snowy white owl",
+            )
+
+        def inspect_cover_and_extract_lock(self, image_bytes: bytes, *, expected_desc: str = "", ref_photo_path=None, expected_title: str = ""):
+            from PIL import Image
+            from io import BytesIO
+            with Image.open(BytesIO(image_bytes)) as im:
+                px = im.getpixel((10, 10))
+            if px[0] > 180 and px[1] > 140:
+                return True, "", dict(passports[2])
+            if px[0] > 170:
+                return True, "", dict(passports[1])
+            return True, "", dict(passports[0])
+
+    class _VarImages:
+        def generate_image(self, *, prompt: str, reference_paths=None, aspect_ratio="1:1", resolution="1K", idempotency_prefix="story", prefer_backup=False):
+            img_calls.append(idempotency_prefix)
+            if idempotency_prefix.startswith("cov-"):
+                return bytes_by_idx[0], "souz:gpt-image-2.5"
+            if idempotency_prefix.endswith("-1"):
+                return bytes_by_idx[1], "souz:gpt-image-2.5"
+            return bytes_by_idx[2], "souz:gpt-image-2.5"
+
+    svc = StoryService(writer=_VarWriter(), image_engine=_VarImages())
+    uid = 9900002510
+    try:
+        contact = svc.get_or_create_contact(max_user_id=uid, name="Cover Switch Tester")
+        svc.grant_consent(contact["id"])
+        svc.update_contact(
+            contact["id"],
+            draft_patch={"hero_name": "Ариша", "gender": "girl", "age_id": "4_6", "style_id": "fantasy_oil", "theme_id": "new_year", "plot_id": "ny_lights"},
+        )
+        b0 = svc.create_free_cover(contact=svc.get_contact_by_id(contact["id"]), photo_bytes=bytes_by_idx[0])
+        book_id = b0["id"]
+        assert Path(b0["cover_path"]).read_bytes() == bytes_by_idx[0]
+        assert (ss_mod._story_dir(book_id) / "cover_v0.jpg").read_bytes() == bytes_by_idx[0]
+
+        b1 = svc.reroll_cover(contact_id=contact["id"], book_id=book_id)
+        assert Path(b1["cover_path"]).read_bytes() == bytes_by_idx[1]
+        assert "scarlet wool poncho" in b1["hero_visual"]
+
+        b2 = svc.reroll_cover(contact_id=contact["id"], book_id=book_id)
+        assert Path(b2["cover_path"]).read_bytes() == bytes_by_idx[2]
+        assert "gold star cape" in b2["hero_visual"]
+
+        # Возвращаемся к 1-й обложке с 0 вызовами генератора картинок!
+        calls_before = len(img_calls)
+        b_restored = svc.select_cover_variant(contact_id=contact["id"], book_id=book_id, variant_idx=0)
+        assert len(img_calls) == calls_before
+        assert Path(b_restored["cover_path"]).read_bytes() == bytes_by_idx[0]
+        assert "blue velvet coat" in b_restored["hero_visual"]
+        assert "snowy white owl" in b_restored["hero_visual"]
+        sdata = json.loads(b_restored["story_json"])
+        assert sdata["active_cover_idx"] == 0
+        assert len(sdata["cover_variants"]) == 3
+
+        with pytest.raises(ValueError, match="не найден"):
+            svc.select_cover_variant(contact_id=contact["id"], book_id=book_id, variant_idx=9)
+        with get_connection() as conn:
+            conn.execute("UPDATE story_books SET status = 'done' WHERE id = ?", (book_id,))
+        with pytest.raises(ValueError, match="до оплаты"):
+            svc.select_cover_variant(contact_id=contact["id"], book_id=book_id, variant_idx=1)
+    finally:
+        with get_connection() as conn:
+            c = conn.execute("SELECT id FROM story_contacts WHERE max_user_id = ?", (str(uid),)).fetchone()
+            if c:
+                conn.execute("DELETE FROM story_books WHERE contact_id = ?", (c["id"],))
+                conn.execute("DELETE FROM story_contacts WHERE id = ?", (c["id"],))

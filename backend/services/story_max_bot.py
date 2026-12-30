@@ -556,13 +556,42 @@ class StoryMaxBot:
         price = int(book.get("price_rub") or 399)
         pkg = f"story_{price}" if price in {399, 299, 249} else "story_399"
         rerolls_left = max(0, MAX_REROLLS_PER_BOOK - int(book.get("rerolls_used") or 0))
+
+        story_data: dict = {}
+        try:
+            parsed_sj = json.loads(book.get("story_json") or "{}")
+            if isinstance(parsed_sj, dict):
+                story_data = parsed_sj
+        except (ValueError, TypeError):
+            pass
+        variants = [
+            v for v in (story_data.get("cover_variants") or [])
+            if isinstance(v, dict) and Path(str(v.get("path") or "")).is_file()
+        ]
+        active_idx = int(story_data.get("active_cover_idx") or 0)
+        has_multi = len(variants) > 1
+        buy_label = (
+            f"✨ Создать сказку (обл. №{active_idx + 1}) — {price} ₽"
+            if has_multi
+            else f"✨ Создать сказку — {price} ₽"
+        )
+
         row2: list[dict] = []
         if rerolls_left > 0:
             row2.append(_cb_btn(f"🔄 Другая обложка ({rerolls_left})", f"reroll:{book['id']}"))
         row2.append(_cb_btn("✏️ Изменить анкету", "edit_quiz"))
         buttons = [
-            [_cb_btn(f"✨ Создать сказку — {price} ₽", f"buy:{pkg}:{book['id']}", intent="positive")],
+            [_cb_btn(buy_label, f"buy:{pkg}:{book['id']}", intent="positive")],
         ]
+        if has_multi:
+            pick_row = [
+                _cb_btn(
+                    f"{'✅' if int(v.get('idx', -1)) == active_idx else '🖼'} Обложка {int(v.get('idx', 0)) + 1}",
+                    f"cov_pick:{book['id']}:{int(v.get('idx', 0))}",
+                )
+                for v in variants
+            ]
+            buttons.append(pick_row)
         if _is_story_admin(contact.get("max_user_id") or ""):
             buttons.append([_cb_btn("🧪 Бесплатный тест (админ)", f"admin_free_test:{book['id']}")])
         buttons.extend(
@@ -571,12 +600,18 @@ class StoryMaxBot:
                 [_cb_btn("🏠 Меню", "menu"), _cb_btn("💬 Поддержка", "support:ask")],
             ]
         )
+        pick_note = (
+            f"\n🎨 Выбрана обложка №{active_idx + 1} из {len(variants)} — можно переключиться на любой прошлый вариант кнопками ниже."
+            if has_multi
+            else ""
+        )
         self._send(
             contact,
             f"📖 {book['title']}\n\n"
             f"«{book['moral']}»\n\n"
             "Это обложка вашей книги. В полной версии — 12 страниц для печати "
-            "(обложка, 10 иллюстрированных глав и финальная QR-страница для песни) + все 3 формата PDF бесплатно (обложка адаптируется под каждый формат).",
+            "(обложка, 10 иллюстрированных глав и финальная QR-страница для песни) + все 3 формата PDF бесплатно (обложка адаптируется под каждый формат)."
+            f"{pick_note}",
             buttons,
             image_payload=img_payload,
         )
@@ -688,6 +723,19 @@ class StoryMaxBot:
         if payload.startswith("reroll:"):
             book_id = payload.split(":", 1)[1]
             self._handle_reroll(contact, book_id)
+            return
+        if payload.startswith("cov_pick:"):
+            parts = payload.split(":", 2)
+            if len(parts) == 3 and parts[2].isdigit():
+                try:
+                    book = self.story.select_cover_variant(
+                        contact_id=contact["id"],
+                        book_id=parts[1],
+                        variant_idx=int(parts[2]),
+                    )
+                    self._send_cover_offer(contact, book)
+                except ValueError as exc:
+                    self._send(contact, str(exc), [[_cb_btn("🏠 Меню", "menu")]])
             return
         if payload.startswith("buy:"):
             parts = payload.split(":", 2)

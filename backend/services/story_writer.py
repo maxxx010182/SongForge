@@ -476,12 +476,19 @@ def build_cover_prompt(
     """Промпт для полноформатной обложки 3:4 с выразительным ИИ-заголовком (без хардкода чужих предметов)."""
     style = get_style(style_id)
     theme = get_theme(theme_id)
+    seed_n = abs(int(variation_seed))
     variants = (
         "hero in charismatic three-quarter movie-poster pose full of wonder and courage, actively interacting with the key story artifact described in the scene below while gazing toward the horizon adventure",
-        "hero in dynamic confident storytelling pose with flowing garments and vivid curiosity, framed smoothly beside companion(s) against the distant enchanted story landmark",
-        "hero framed gracefully inside a luminous world vista, expressive emotion and motion connecting hero, companion(s), and key story prop naturally",
+        "DYNAMIC ACTION ALTERNATIVE: hero captured mid-stride or joyful motion from a fresh side-diagonal camera angle toward the distant world landmark, cloak swirling, companions running/leaping actively beside hero under bright golden morning dawn or starlit rim lighting (NOT static front center chest portrait)",
+        "CINEMATIC FRAMED ARCH ALTERNATIVE: dramatic slightly low-angle wide vista framing the hero and companions through a magical archway, ornate balcony, or snowy forest gate with rich depth, fresh hand gesture with the key artifact, contrasting twilight-amber sky mood, and rearranged companion positions",
     )
-    framing = variants[abs(int(variation_seed)) % len(variants)]
+    framing = variants[seed_n % len(variants)]
+    reroll_directive = (
+        f"FRESH COVER ALTERNATIVE #{seed_n + 1} (MUST LOOK NOTICEABLY DIFFERENT FROM PREVIOUS VERSION): "
+        "radically change camera angle, hero body rotation/pose, arm gesture, companion placement on left/right, lighting mood, and secondary outfit accent colors while keeping Reference 1 facial likeness and the story theme. "
+        if seed_n > 0
+        else ""
+    )
     detail_line = (
         f"Personal family pets/hobbies/props to weave organically beside hero (ONLY keep listed count/species — NEVER duplicate the same pet twice or add random relatives): {facts}. "
         if facts.strip()
@@ -507,7 +514,7 @@ def build_cover_prompt(
         f"STRAIGHT-ON FRONT-FACING, EDGE-TO-EDGE FULL-BLEED VERTICAL CHILDREN'S HARDCOVER BOOK COVER ARTWORK (3:4 portrait front cover image ONLY). "
         f"STRICT NO-MOCKUP RULE: fill 100% of the canvas cleanly with the cover illustration itself — strictly NO angled book photography, NO wooden table, NO blanket, NO cloth, NO human hands holding a book, NO book spine, NO spiral rings, NO extra pages. "
         f"HERO LIKENESS: Star STRICTLY ONE main human hero keeping the recognizable face, hair shape, eyes, natural skin tone, and exact age group ({age_label}) from Reference image 1, dressed harmoniously in a storybook outfit matching the {style.label} medium ({style.short_hint}), never as a raw photo cutout. NEVER clone the hero or add close extra human faces beside the hero. "
-        f"Setting: {theme.world_hint}. Story theme: {plot_title}. {extra}{detail_line}"
+        f"Setting: {theme.world_hint}. Story theme: {plot_title}. {reroll_directive}{extra}{detail_line}"
         f"LAYOUT & DEPTH ZONES: Reserve the TOP 36–40% as deep, uncluttered high-contrast sky/canopy/twilight atmosphere softly framed at the outer upper edges with foliage, arches, or thin golden corner borders so the title reads effortlessly; place the hero and companions in the LOWER 60% using {framing}, lush rim lighting, foreground depth, and distant iconic story landmark from the scene prompt. "
         f"{text_spec} "
         f"EXACT SPELLING & CLEANLINESS: Spell every Cyrillic letter EXACTLY as written above with crystal clarity; NEVER add author names, publisher logos, price badges, blurbs, extra captions, gibberish small text, or watermarks anywhere else."

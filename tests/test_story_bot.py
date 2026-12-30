@@ -1166,3 +1166,67 @@ def test_v249_bot_variant_a_landscape_status_and_cache(tmp_path: Path, monkeypat
                 smb_mod._IN_FLIGHT_PDF.discard((book_id, "square_21"))
     finally:
         _cleanup_story_uid(uid)
+
+
+def test_v251_bot_switch_cover_variants_before_purchase(tmp_path: Path, monkeypatch) -> None:
+    from backend import settings
+    from backend.database.db import init_db
+    from backend.services import story_service as ss_mod
+    from backend.services.story_max_bot import StoryMaxBot
+    from backend.services.story_service import StoryService
+
+    init_db()
+    monkeypatch.setattr(ss_mod, "STORY_STORAGE_DIR", tmp_path / "storybooks")
+    monkeypatch.setattr(settings, "STORY_VISION_QA_ENABLED", False)
+
+    uid = _uid()
+    imgs = FakeStoryImages()
+    svc = StoryService(writer=FakeWriter(), image_engine=imgs)
+    api = FakeStoryMaxApi()
+    bot = StoryMaxBot(api=api, story=svc)
+    try:
+        contact = svc.get_or_create_contact(max_user_id=uid, name="CoverPick User")
+        svc.grant_consent(contact["id"])
+        svc.update_contact(
+            contact["id"],
+            draft_patch={
+                "hero_name": "Ариша",
+                "gender": "girl",
+                "age_id": "4_6",
+                "style_id": "fantasy_oil",
+                "theme_id": "new_year",
+                "plot_id": "ny_lights",
+            },
+        )
+        book = svc.create_free_cover(contact=svc.get_contact_by_id(contact["id"]), photo_bytes=_png_bytes())
+        book_id = book["id"]
+        v0_bytes = (ss_mod._story_dir(book_id) / "cover_v0.jpg").read_bytes()
+
+        # При 1 варианте кнопок выбора вариантов ещё нет
+        bot.handle_update(_cb_upd(uid, "menu"))
+        bot._send_cover_offer(svc.get_contact_by_id(contact["id"]), svc.get_book(book_id))
+        btns_single = [b["text"] for row in api.sent[-1]["buttons"] for b in row]
+        assert "✨ Создать сказку — 399 ₽" in btns_single
+        assert not any("Обложка 1" in t for t in btns_single)
+
+        # Перерисовываем обложку (2 варианта) -> появляются кнопки переключения на №1 и №2
+        bot.handle_update(_cb_upd(uid, f"reroll:{book_id}"))
+        msg2 = api.sent[-1]
+        assert "Выбрана обложка №2 из 2" in msg2["text"]
+        btns2 = [b["text"] for row in msg2["buttons"] for b in row]
+        assert "✨ Создать сказку (обл. №2) — 399 ₽" in btns2
+        assert "🖼 Обложка 1" in btns2 and "✅ Обложка 2" in btns2
+        assert (ss_mod._story_dir(book_id) / "cover.jpg").read_bytes() != v0_bytes
+
+        # Возвращаемся к 1-й обложке через кнопку -> мгновенное переключение с 0 новых генераций
+        calls_before = len(imgs.calls)
+        bot.handle_update(_cb_upd(uid, f"cov_pick:{book_id}:0"))
+        assert len(imgs.calls) == calls_before
+        msg_back = api.sent[-1]
+        assert "Выбрана обложка №1 из 2" in msg_back["text"]
+        btns_back = [b["text"] for row in msg_back["buttons"] for b in row]
+        assert "✨ Создать сказку (обл. №1) — 399 ₽" in btns_back
+        assert "✅ Обложка 1" in btns_back and "🖼 Обложка 2" in btns_back
+        assert (ss_mod._story_dir(book_id) / "cover.jpg").read_bytes() == v0_bytes
+    finally:
+        _cleanup_story_uid(uid)

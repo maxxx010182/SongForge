@@ -439,6 +439,8 @@ class StoryService:
             raise
 
         _remove_file_quiet(str(bdir / "cover_clean.jpg"))
+        v0_path = bdir / "cover_v0.jpg"
+        v0_path.write_bytes(final_cover)
         cover_path = bdir / "cover.jpg"
         cover_path.write_bytes(final_cover)
 
@@ -468,6 +470,17 @@ class StoryService:
             "pages": plan.pages,
             "custom_idea": custom_idea,
             "cover_provider": provider,
+            "cover_variants": [
+                {
+                    "idx": 0,
+                    "path": str(v0_path),
+                    "hero_outfit": hero_outfit,
+                    "main_companion": main_companion,
+                    "hero_visual": hero_visual_locked,
+                    "provider": provider,
+                }
+            ],
+            "active_cover_idx": 0,
         }
 
         with get_connection() as conn:
@@ -552,8 +565,26 @@ class StoryService:
             scene_hint=str(story_data.get("cover_scene_prompt") or ""),
             title=book["title"],
         )
+        bdir = _story_dir(book_id)
+        cover_path = bdir / "cover.jpg"
+        variants = list(story_data.get("cover_variants") or [])
+        if not variants and cover_path.is_file():
+            v0_path = bdir / "cover_v0.jpg"
+            if not v0_path.is_file():
+                v0_path.write_bytes(cover_path.read_bytes())
+            variants.append(
+                {
+                    "idx": 0,
+                    "path": str(v0_path),
+                    "hero_outfit": str(story_data.get("hero_outfit") or ""),
+                    "main_companion": str(story_data.get("main_companion") or ""),
+                    "hero_visual": str(book.get("hero_visual") or story_data.get("hero_visual") or ""),
+                    "provider": str(story_data.get("cover_provider") or ""),
+                }
+            )
+
         cover_passport: dict[str, str] = {}
-        final_cover, _, _ = self._generate_verified_page_image(
+        final_cover, prov_reroll, _ = self._generate_verified_page_image(
             book_id=book_id,
             page_idx=0,
             full_prompt=cover_prompt,
@@ -565,12 +596,12 @@ class StoryService:
             expected_title=book["title"],
             passport_out=cover_passport,
         )
-        bdir = _story_dir(book_id)
         _remove_file_quiet(str(bdir / "cover_clean.jpg"))
         for fmt in PDF_FORMATS:
             if fmt.id != "a4_portrait":
                 _remove_file_quiet(str(bdir / f"cover_{fmt.id}.jpg"))
-        cover_path = bdir / "cover.jpg"
+        v_next_path = bdir / f"cover_v{next_seed}.jpg"
+        v_next_path.write_bytes(final_cover)
         cover_path.write_bytes(final_cover)
 
         hero_visual_next = str(book.get("hero_visual") or "")
@@ -587,6 +618,21 @@ class StoryService:
             if combined:
                 hero_visual_next = combined[:240]
                 story_data["hero_visual"] = hero_visual_next
+
+        variants = [v for v in variants if isinstance(v, dict) and int(v.get("idx", -1)) != next_seed]
+        variants.append(
+            {
+                "idx": next_seed,
+                "path": str(v_next_path),
+                "hero_outfit": str(story_data.get("hero_outfit") or ""),
+                "main_companion": str(story_data.get("main_companion") or ""),
+                "hero_visual": hero_visual_next,
+                "provider": prov_reroll,
+            }
+        )
+        variants.sort(key=lambda v: int(v.get("idx", 0)))
+        story_data["cover_variants"] = variants
+        story_data["active_cover_idx"] = next_seed
         with get_connection() as conn:
             conn.execute(
                 """
@@ -595,6 +641,49 @@ class StoryService:
                 WHERE id = ?
                 """,
                 (str(cover_path), hero_visual_next, json.dumps(story_data, ensure_ascii=False), next_seed, utc_now(), book_id),
+            )
+        return self.get_book(book_id)  # type: ignore[return-value]
+
+    def select_cover_variant(self, *, contact_id: str, book_id: str, variant_idx: int) -> dict:
+        """Мгновенно переключает активную обложку книги на любой из ранее созданных вариантов (0, 1, 2)."""
+        book = self.get_book(book_id)
+        if not book or book["contact_id"] != contact_id:
+            raise ValueError("Книга не найдена")
+        if book["status"] != "cover_ready":
+            raise ValueError("Выбрать другую обложку можно только до оплаты")
+
+        story_data = _load_json(book.get("story_json") or "{}", {})
+        variants = [v for v in (story_data.get("cover_variants") or []) if isinstance(v, dict)]
+        chosen = next((v for v in variants if int(v.get("idx", -1)) == int(variant_idx)), None)
+        bdir = _story_dir(book_id)
+        v_path = Path(str((chosen or {}).get("path") or (bdir / f"cover_v{int(variant_idx)}.jpg")))
+        if not v_path.is_file():
+            raise ValueError("Этот вариант обложки не найден")
+
+        cover_path = bdir / "cover.jpg"
+        cover_path.write_bytes(v_path.read_bytes())
+        _remove_file_quiet(str(bdir / "cover_clean.jpg"))
+        for fmt in PDF_FORMATS:
+            if fmt.id != "a4_portrait":
+                _remove_file_quiet(str(bdir / f"cover_{fmt.id}.jpg"))
+
+        hero_visual_next = str((chosen or {}).get("hero_visual") or book.get("hero_visual") or "")
+        if chosen:
+            if "hero_outfit" in chosen:
+                story_data["hero_outfit"] = str(chosen.get("hero_outfit") or "")
+            if "main_companion" in chosen:
+                story_data["main_companion"] = str(chosen.get("main_companion") or "")
+            story_data["hero_visual"] = hero_visual_next
+        story_data["active_cover_idx"] = int(variant_idx)
+
+        with get_connection() as conn:
+            conn.execute(
+                """
+                UPDATE story_books
+                SET cover_path = ?, hero_visual = ?, story_json = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (str(cover_path), hero_visual_next, json.dumps(story_data, ensure_ascii=False), utc_now(), book_id),
             )
         return self.get_book(book_id)  # type: ignore[return-value]
 
