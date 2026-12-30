@@ -1632,3 +1632,107 @@ def test_v252_supporting_character_consistency_and_diversity(tmp_path: Path, mon
             if c:
                 conn.execute("DELETE FROM story_books WHERE contact_id = ?", (c["id"],))
                 conn.execute("DELETE FROM story_contacts WHERE id = ?", (c["id"],))
+
+
+def test_v253_cover_no_leaked_creatures_season_and_clone_rules(monkeypatch) -> None:
+    from backend import settings
+    from backend.services import kie_client as kie_mod
+    from backend.services.story_catalog import get_theme
+    from backend.services.story_writer import (
+        StoryPlan,
+        StoryWriter,
+        build_adapted_cover_prompt,
+        build_cover_prompt,
+    )
+
+    # 1. Темы не навязывают лишних существ (жар-птица, филин, единорог, мишка, попугай и т.д.) через world_hint
+    assert "жар-птиц" not in get_theme("ru_folk").world_hint.lower()
+    assert "филин" not in get_theme("magic_school").world_hint.lower()
+    assert "единорог" not in get_theme("fairies").world_hint.lower()
+    assert "попуга" not in get_theme("pirates").world_hint.lower()
+    assert "мишк" not in get_theme("toys").world_hint.lower()
+
+    # 2. build_cover_prompt при scene_hint ставит сюжетную сцену во главу угла и запрещает случайных птиц/животных
+    cov_prompt = build_cover_prompt(
+        hero_name="Мариша",
+        age_label="4-6 лет",
+        style_id="clay",
+        theme_id="ru_folk",
+        plot_title="Секрет зеркального озера",
+        facts="ёжик Пушок",
+        scene_hint="smiling little girl in turquoise coat holding glowing shell beside small silver-tipped hedgehog and golden fish leaping in lake",
+        title="Мариша и Смех Золотой Рыбки",
+    )
+    assert "golden fish" in cov_prompt
+    assert "MAIN POSTER STORY SCENE" in cov_prompt
+    assert "NEVER inject unrelated stock birds" in cov_prompt
+    assert "жар-птиц" not in cov_prompt.lower()
+    assert cov_prompt.index("MAIN POSTER STORY SCENE") < cov_prompt.index("Story world flavor:")
+
+    adapted = build_adapted_cover_prompt(
+        title="Мариша и Смех Золотой Рыбки",
+        hero_name="Мариша",
+        style_id="clay",
+        theme_id="ru_folk",
+        target_aspect="3:2",
+    )
+    assert "жар-птиц" not in adapted.lower()
+    assert "world atmosphere" in adapted
+
+    # 3. draft_story, direct_illustrations и Vision QA несут правила про сезон/окна, запрет клонов и анти-спойлер Гл. 1
+    seen_draft_user: list[str] = []
+    seen_dir_sys: list[str] = []
+
+    class _RuleProbeLlm:
+        def complete(self, system_prompt, user_text, **kwargs):
+            if "MANDATORY 10-SHOT CAMERA" in user_text:
+                seen_dir_sys.append(system_prompt)
+                return json.dumps(
+                    {
+                        "cast_lock": "girl Marisha in turquoise coat",
+                        "supporting_visual": "",
+                        "song_prompt": "Добрая летняя сказка.",
+                        "pages": [{"page": i, "illustration_prompt": f"Summer scene {i}"} for i in range(1, 11)],
+                    },
+                    ensure_ascii=False,
+                )
+            seen_draft_user.append(user_text)
+            return json.dumps(
+                {
+                    "title": "Мариша и Смех Золотой Рыбки",
+                    "moral": "Цени друзей рядом.",
+                    "hero_visual": "turquoise coat",
+                    "cover_scene_prompt": "girl at lake",
+                    "pages": [{"scene_title": f"Глава {i}", "text": " ".join(["лето"] * 45)} for i in range(1, 11)],
+                },
+                ensure_ascii=False,
+            )
+
+    w = StoryWriter(llm=_RuleProbeLlm())
+    plan = w.draft_story(
+        hero_name="Мариша",
+        age_id="4_6",
+        theme_id="ru_folk",
+        plot_id="rf_pike",
+        style_id="clay",
+        gender="girl",
+    )
+    assert seen_draft_user and "тысячу зеркальных копий или двойников" in seen_draft_user[0]
+    w.direct_illustrations(plan, hero_name="Мариша", age_id="4_6", theme_id="ru_folk", style_id="clay", gender="girl")
+    assert seen_dir_sys and "EXACT SETTING, WEATHER, SEASON & LIGHTING" in seen_dir_sys[0]
+    assert "summer home scene NEVER accidentally draws snowdrifts" in seen_dir_sys[0]
+    assert "NEVER inside opening Chapter 1" in seen_dir_sys[0]
+
+    seen_qa_sys: list[str] = []
+    monkeypatch.setattr(settings, "KIE_API_KEY", "test-key")
+    monkeypatch.setattr(settings, "STORY_VISION_MODELS", ("gpt-5-2",))
+    monkeypatch.setattr(
+        kie_mod.KieClient,
+        "complete_with_image",
+        lambda self, sys_p, u_msg, img, **kw: seen_qa_sys.append(sys_p) or '{"ok": true}',
+    )
+    sample_png = _make_sample_png(400, 300, (40, 110, 140))
+    ok, _ = StoryWriter().inspect_story_image(sample_png, expected_desc="palace hall", chapter_text="Глава")
+    assert ok is True
+    assert seen_qa_sys and "foreground, middle-ground crowd, or background" in seen_qa_sys[0]
+

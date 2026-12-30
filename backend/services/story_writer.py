@@ -620,7 +620,12 @@ def build_cover_prompt(
         if facts.strip()
         else ""
     )
-    extra = f"MAIN POSTER STORY SCENE & KEY ARTIFACT (MUST FEATURE PROMINENTLY): {scene_hint}. " if scene_hint.strip() else ""
+    extra = f"MAIN POSTER STORY SCENE & KEY ARTIFACT (TOP PRIORITY — MATCH THIS EXACT PLOT): {scene_hint}. " if scene_hint.strip() else ""
+    setting_line = (
+        f"Story world flavor: {theme.label} — {plot_title}. STRICT COVER CAST DISCIPLINE: depict ONLY the characters, creatures, and objects belonging to the story scene above and family details below — NEVER inject unrelated stock birds, firebirds, owls, fairies, unicorns, or extra animals! "
+        if scene_hint.strip()
+        else f"Setting: {theme.world_hint}. Story theme: {plot_title}. "
+    )
     book_title = " ".join((title or f"{hero_name} и {plot_title}").split()).strip()[:80]
     top_line, sub_line = _split_cover_title(book_title, hero_name)
     typo_style = _cover_typography_directive(style_id, theme_id)
@@ -640,7 +645,7 @@ def build_cover_prompt(
         f"STRAIGHT-ON FRONT-FACING, EDGE-TO-EDGE FULL-BLEED VERTICAL CHILDREN'S HARDCOVER BOOK COVER ARTWORK (3:4 portrait front cover image ONLY). "
         f"STRICT NO-MOCKUP RULE: fill 100% of the canvas cleanly with the cover illustration itself — strictly NO angled book photography, NO wooden table, NO blanket, NO cloth, NO human hands holding a book, NO book spine, NO spiral rings, NO extra pages. "
         f"HERO LIKENESS: Star STRICTLY ONE main human hero keeping the recognizable face, hair shape, eyes, natural skin tone, and exact age group ({age_label}) from Reference image 1, dressed harmoniously in a storybook outfit matching the {style.label} medium ({style.short_hint}), never as a raw photo cutout. NEVER clone the hero or add close extra human faces beside the hero. "
-        f"Setting: {theme.world_hint}. Story theme: {plot_title}. {reroll_directive}{extra}{detail_line}"
+        f"{reroll_directive}{extra}{setting_line}{detail_line}"
         f"LAYOUT & DEPTH ZONES: Reserve the TOP 36–40% as deep, uncluttered high-contrast sky/canopy/twilight atmosphere softly framed at the outer upper edges with foliage, arches, or thin golden corner borders so the title reads effortlessly; place the hero and companions in the LOWER 60% using {framing}, lush rim lighting, foreground depth, and distant iconic story landmark from the scene prompt. "
         f"{text_spec} "
         f"EXACT SPELLING & CLEANLINESS: Spell every Cyrillic letter EXACTLY as written above with crystal clarity; NEVER add author names, publisher logos, price badges, blurbs, extra captions, gibberish small text, or watermarks anywhere else."
@@ -681,7 +686,7 @@ def build_adapted_cover_prompt(
         f"{style.prompt_rule}. "
         f"STRAIGHT-ON FRONT-FACING EDGE-TO-EDGE FULL-BLEED COVER ARTWORK ({target_aspect} format ONLY). "
         f"STRICT NO-MOCKUP RULE: fill 100% of canvas edge-to-edge with continuous illustration — zero white borders, zero blurred side bars, zero 3D book perspective, zero hands or wooden tables. "
-        f"STRICT CONTINUITY LOCK WITH REFERENCE IMAGE 1: Reference image 1 is the customer's approved 3:4 book cover. Preserve the EXACT same hero face, age, hair, exact outfit colors/design, exact companion character(s), lighting mood, and {style.label} artistic medium in {theme.world_hint}. "
+        f"STRICT CONTINUITY LOCK WITH REFERENCE IMAGE 1: Reference image 1 is the customer's approved 3:4 book cover. Preserve the EXACT same hero face, age, hair, exact outfit colors/design, exact companion character(s), lighting mood, and {style.label} artistic medium in the same storybook world atmosphere ({theme.label}). "
         f"{layout_rule}"
         f"{title_block}rendered in {typo_style} faithfully matching the typography elegance of Reference image 1. "
         f"Zero gibberish letters, zero extra captions or author credits anywhere else."
@@ -922,11 +927,11 @@ class StoryWriter:
             f"Особая идея: {clean_custom or 'нет'}\n"
             f"{avoid_line}\n\n"
             "ПРАВИЛА ДЛЯ ОБЛОЖКИ-КИНОАФИШИ И СЮЖЕТА:\n"
-            "• Спутники (`main_companion`): перечисли ВСЕХ указанных семьёй питомцев/игрушек с их породами/цветами (напр. `striped tabby cat + blue-eyed husky with blue bandana`); если семья никого не указала — придумай ОДНОГО харизматичного спутника под сюжет (снежный совёнок, механический жук, дракончик-огонёк, оленёнок), НЕ подсовывай банального рыжего кота по умолчанию.\n"
+            "• Спутники и существа (`main_companion` и обложка): перечисли ВСЕХ указанных семьёй питомцев/игрушек с их породами/цветами (напр. `striped tabby cat + blue-eyed husky with blue bandana`); если семья никого не указала — придумай ОДНОГО харизматичного спутника под сюжет (снежный совёнок, механический жук, ёжик, дракончик-огонёк, оленёнок), НЕ подсовывай банального рыжего кота по умолчанию. На обложке (`cover_scene_prompt`) показывай ТОЛЬКО реальных существ/артефакт ЭТОГО сюжета и заголовка (если сказка про Золотую рыбку — в воде/на фоне Золотая рыбка, НЕ добавляй в небо случайную Жар-птицу или лишних зверей для декорации!).\n"
             f"{pet_rule_line}"
             "• Ключевой предмет (`key_artifact`) и место (`world_landmark`): придумай 1 главный предмет/гаджет в действии (например, светящийся скетчбук с ожившими линиями, смартфон с небесной картой, звёздный ключик, фонарь-компас — то, что реально сработает в завязке и кульминации!) и 1 грандиозное место вдали на обложке (`world_landmark`). Ничего лишнего на обложке не рисуй, если этого нет в сценарии!\n"
             "• `cover_scene_prompt`: поставь на обложку-кинопостер героя в конкретной одежде (`hero_outfit`) + его спутников (`main_companion`) + сам `key_artifact` в руках/рядом + на заднем плане `world_landmark`. На крупном плане — СТРОГО 1 человек (сам герой); `supporting_character` на крупном плане обложки НЕ рисуется.\n"
-            "• В `key_beats_10` избегай скучных переходов «6 глав идём и боимся» — в каждой главе новая конкретная локация, действие, загадка, встреча с `supporting_character` и живая роль `key_artifact` и питомцев (питомцы бегут/действуют сами, НИКАКИХ сумок-переносок на груди!).\n\n"
+            "• В `key_beats_10` избегай скучных переходов «6 глав идём и боимся» и сюжетов с «тысячей зеркальных копий/клонов» — в каждой главе новая конкретная локация, действие, честная загадка (без путаницы нумерации вроде «третья загадка» без первой и второй), встреча с `supporting_character` и живая роль `key_artifact` и питомцев (питомцы бегут/действуют сами, НИКАКИХ сумок-переносок на груди!).\n\n"
             "Верни компактный JSON:\n"
             "{\n"
             '  "title": "Яркое поэтичное книжное название на русском (2-5 слов, с именем героя)",\n'
@@ -1117,7 +1122,7 @@ class StoryWriter:
             "• КРИТИЧНО ПРО ПИТОМЦЕВ И СПУТНИКА: ВСЕ питомцы/игрушки с обложки и из анкеты участвуют вместе с героем свободно и живо (крадутся, приносят предмет, находят скрытую дверь, подбадривают) — НЕ запирай питомца в сумку-переноску на груди!\n"
             "• КРИТИЧНО ПРО СЦЕНЫ: каждая новая глава (1–10) меняет обстановку, действие рук и свет — избегай однообразной ходьбы по лестницам/улицам на 4 главы подряд и не повторяй за столом в финале (гл. 10) точную сцену старта (гл. 1)!\n"
             "• КРИТИЧНО ПРО ЭПИЗОДИЧЕСКИХ ГЕРОЕВ: если по сюжету встречается персонаж (хранитель, старушка, мастер), чётко назови его пол, возраст и роль, чтобы художник нарисовал именно этого персонажа рядом с героем.\n"
-            "• БЕЗ ПУТАНИЦЫ В СЧЁТЕ И В ДЕЙСТВИИ РУК: не ставь нестыкующихся порядковых номеров найденных предметов («Третья страница» в 5-й главе после 3 уже найденных) — пиши естественно («очередная страница», «новая подсказка»), и давай в сцене одно главное наглядное действие рук.\n"
+            "• БЕЗ ПУТАНИЦЫ В СЧЁТЕ, КЛОНАХ И ДЕЙСТВИИ РУК: никогда не придумывай «множество/тысячу зеркальных копий или двойников» (художник размножит самого героя!); не ставь нестыкующихся порядковых номеров найденных предметов или загадок («третья загадка», «третья страница», если предыдущие 1 и 2 не были чётко названы по номерам раньше) — пиши естественно («очередная страница», «новая загадка»); в одном абзаце давай одно главное наглядное действие рук.\n"
             "• Вставь живые короткие реплики героев и тёплую притчевую мораль без пафосных нотаций («да, я молодец!»).\n"
             "• Текст страницы и события чётко согласованы (если в тексте предмет унесло ветром — в сцене он улетает, а не лежит спокойно в руках).\n\n"
             "Сформируй JSON (иллюстрации распишет отдельный художник позже, пиши здесь только название, мораль, образ героя и 10 глав текста):\n"
@@ -1289,7 +1294,7 @@ class StoryWriter:
             f"2) ОБЪЁМ И РИТМ: каждая глава должна быть живой, цельной и содержать {age.words_per_page} (не менее {age.min_words} слов). "
             "Если какая-то глава короче, куцая или состоит из общих фраз — допиши полноценную сказочную сцену!\n"
             f"3) СВЯЗНОСТЬ И АНТИ-ДВОЙНИК: завязка (1–2) -> детали семьи и спутники (1–3) -> препятствие/встречный персонаж (4–6) -> "
-            f"выбор героя (7) -> кульминация (8) -> тёплый финал (9–10). Все питомцы семьи действуют живо (не в переноске на груди всю книгу!).{pet_rule}{art_note} Гаджеты/хобби из брифа (например, телефон) СОХРАНЯЙ органично!\n"
+            f"выбор героя (7) -> кульминация (8) -> тёплый финал (9–10). Все питомцы семьи действуют живо (не в переноске на груди всю книгу!).{pet_rule}{art_note} Гаджеты/хобби из брифа (например, телефон) СОХРАНЯЙ органично! Проверь, чтобы порядковые номера загадок/находок («вторая», «третья») строго сходились с прошлыми главами или замени их на нейтральные («новая загадка», «очередная страница»).\n"
             "4) НАЗВАНИЕ И МОРАЛЬ: если название книги уже утверждено — СОХРАНИ его без изменений! Мораль — 1 цельная законченная фраза (до 180 символов), без обрыва слов.\n"
             "Отвечай СТРОГО одним валидным JSON-объектом."
         )
@@ -1408,8 +1413,8 @@ class StoryWriter:
             "(zero rooms or poses inside `cast_lock`).\n"
             "2) Write 10 VIVID, SCENE-SPECIFIC English `illustration_prompt` paragraphs (55–80 words each) strictly following BOTH each Russian chapter text AND the 10-shot camera blueprint below:\n"
             "   • STRICT ANTI-CLONE COMPOSITION & VARIETY GUARD: NEVER line up hero + pets in a static waist-up front portrait staring at the camera! Follow the chapter's assigned shot scale & angle (wide full-body landscape 25-35% hero height, low-angle upward shot, over-the-shoulder view, dramatic shadow-and-light passage, close hand/action moment). Limit desk/table/lectern scenes to AT MOST 2 out of 10 chapters across the entire book — vary postures (kneeling, climbing, running, reaching upward, sitting on floor/bench, looking from behind).\n"
-            "   • EXACT STORY ACTION, PROPS & SUPPORTING CHARACTER CONSISTENCY: Describe what the hero's hands are doing (drawing in glowing sketchbook/phone, holding artifact, grabbing harness, opening locked hatch) and exact species/positions of active companions (moving freely — NO chest pet-carrier bags!). Whenever ANY supporting character appears ANYWHERE in the scene (foreground OR distant path/window/doorway), ALWAYS spell out their FULL fixed age, gender, hair, and outfit in THAT chapter's `illustration_prompt` (e.g., `'elderly white-haired librarian Miron with lavender mustache in dark vest'`), NEVER bare name `'Miron'` or bare role alone. Strictly NEVER add unmentioned random children or teenagers in the background!\n"
-            "   • EXACT SETTING, WEATHER & LIGHTING: Match the chapter's mood and environment faithfully; when text mentions extinguished lamps, dark windows, shadows, or blackout twilight, render dim chiaroscuro darkness and dark windows around a small focal light — NEVER recycle bright sunlit or warmly lit studio rooms on dark scenes.\n"
+            "   • EXACT STORY ACTION, PROPS & SUPPORTING CHARACTER CONSISTENCY: Describe what the hero's hands are doing (drawing in glowing sketchbook/phone, holding artifact, grabbing harness, opening locked hatch) and exact species/positions of active companions (moving freely — NO chest pet-carrier bags!). Place `supporting_character` mainly in chapters where they appear in the Russian text (at most a subtle tiny distant world background cameo if genuinely motivated — STRICTLY NEVER inside opening Chapter 1 indoor home scenes or unrelated rooms before they meet!). Whenever ANY supporting character appears ANYWHERE in the scene (foreground OR distant path/window/doorway), ALWAYS spell out their FULL fixed age, gender, hair, and outfit in THAT chapter's `illustration_prompt` (e.g., `'elderly white-haired librarian Miron with lavender mustache in dark vest'`), NEVER bare name `'Miron'` or bare role alone. Strictly NEVER invent unmentioned random children/teenagers in background or describe 'thousands of clones/copies of hero'!\n"
+            "   • EXACT SETTING, WEATHER, SEASON & LIGHTING: Match the chapter's mood, season, and environment faithfully! Explicitly specify what season/weather shows OUTSIDE any indoor windows/doorways matching THIS chapter text (e.g., `'lush green summer birch trees outside after rain'`, `'golden autumn woods'`, or `'snowy winter eaves'`) so a summer home scene NEVER accidentally draws snowdrifts outside — keep the cover's season UNLESS the Russian chapter text explicitly calls for winter/snow or a seasonal time-skip, in which case shift clearly to that new season! When text mentions extinguished lamps, dark windows, shadows, or blackout twilight, render dim chiaroscuro darkness and dark windows around a small focal light — NEVER recycle bright sunlit or warmly lit studio rooms on dark scenes.\n"
             "   • GROUNDED PHYSICS & ANATOMY: Houses/wells stand on dry ground next to water; fish stay in water; AT MOST ONE held item per hand/scene.\n"
             "Reply STRICTLY with one valid JSON object without markdown."
         )
@@ -1637,7 +1642,7 @@ class StoryWriter:
             f"{ref_intro} Report ONLY unmistakable glaring defects:\n"
             "1) Hero identity, age & doll break: the main hero turned into a completely wrong age (e.g. adult from Image 2 shrunk into a small child doll), "
             "or became a yellow-skinned/plastic mannequin instead of natural illustrated human features matching Image 2 (artistic watercolor/clay/knit styling of clothes/scenery IS normal!).\n"
-            "2) Unintended hero duplicate: two identical copies/clones of the main hero standing side-by-side in the same foreground (ignore mirror/water reflections).\n"
+            "2) Unintended hero clones: two or more identical copies/clones of the main hero appearing anywhere in the frame (foreground, middle-ground crowd, or background — ignore ONLY at most ONE realistic reflection inside a single mirror or water surface).\n"
             "3) Glaring anatomy error: a human has 3+ arms/hands, fused/mangled giant hands, unnaturally tiny stunted arms, 2 heads, or an animal has 5+ legs.\n"
             "4) Impossible scene physics: a stone well or indoor house furniture submerged inside open lake water, or a swimming fish floating high in mid-air inside dry woods.\n"
             f"{text_rule}\n"
