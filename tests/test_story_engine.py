@@ -1105,41 +1105,37 @@ def test_v249_pre_cover_outline_vision_lock_continuity_variant_a_and_medallion(t
         assert len(dcall["plot_outline"]) == 10
         assert dcall["avoid_books"]
 
-        # Variant A PDF checks
+        # Фоновая подготовка Варианта А внутри generate_all_pages: 3:2 и 1:1 обложки уже сгенерированы и закэшированы
+        prebuilt_adapt = [c for c in img_calls if c["prefix"].startswith("covfmt-")]
+        assert {c["aspect_ratio"] for c in prebuilt_adapt} == {"3:2", "1:1"}
+        assert all(c["refs"] == ["cover.jpg"] for c in prebuilt_adapt)
         assert svc.needs_format_cover_generation(book_id=book2["id"], format_id="a4_portrait") is False
-        assert svc.needs_format_cover_generation(book_id=book2["id"], format_id="a4_landscape") is True
+        assert svc.needs_format_cover_generation(book_id=book2["id"], format_id="a4_landscape") is False
+        assert svc.needs_format_cover_generation(book_id=book2["id"], format_id="square_21") is False
 
         calls_before = len(img_calls)
         p_port, _ = svc.ensure_pdf_for_format(book_id=book2["id"], format_id="a4_portrait")
+        p_land, _ = svc.ensure_pdf_for_format(book_id=book2["id"], format_id="a4_landscape")
+        p_sq, _ = svc.ensure_pdf_for_format(book_id=book2["id"], format_id="square_21")
         assert p_port.read_bytes()[:4] == b"%PDF"
+        assert p_land.read_bytes()[:4] == b"%PDF"
+        assert p_sq.read_bytes()[:4] == b"%PDF"
         assert len(img_calls) == calls_before
 
-        p_land, _ = svc.ensure_pdf_for_format(book_id=book2["id"], format_id="a4_landscape")
-        assert p_land.read_bytes()[:4] == b"%PDF"
-        land_adapt = [c for c in img_calls[calls_before:] if c["prefix"].startswith("covfmt-")]
-        assert len(land_adapt) == 1
-        assert land_adapt[0]["aspect_ratio"] == "3:2"
-        assert land_adapt[0]["refs"] == ["cover.jpg"]
-        assert svc.needs_format_cover_generation(book_id=book2["id"], format_id="a4_landscape") is False
-
-        # Simulate page reroll clearing PDF cache -> cached cover_a4_landscape.jpg is reused with 0 new image calls
+        # Обратная совместимость для старых книг (без cover_a4_landscape.jpg): ленивая адаптация по клику + кэш
+        cov_land = ss_mod._story_dir(book2["id"]) / "cover_a4_landscape.jpg"
+        cov_land.unlink()
         p_land.unlink()
         with get_connection() as conn:
             conn.execute("UPDATE story_books SET pdf_paths_json = '{}' WHERE id = ?", (book2["id"],))
-        calls_mid = len(img_calls)
+        assert svc.needs_format_cover_generation(book_id=book2["id"], format_id="a4_landscape") is True
         p_land2, _ = svc.ensure_pdf_for_format(book_id=book2["id"], format_id="a4_landscape")
         assert p_land2.is_file()
-        assert len(img_calls) == calls_mid
-
-        # Square 21x21 generates 1:1 adapted cover
-        assert svc.needs_format_cover_generation(book_id=book2["id"], format_id="square_21") is True
-        p_sq, _ = svc.ensure_pdf_for_format(book_id=book2["id"], format_id="square_21")
-        assert p_sq.read_bytes()[:4] == b"%PDF"
-        sq_adapt = [c for c in img_calls[calls_mid:] if c["prefix"].startswith("covfmt-")]
-        assert len(sq_adapt) == 1 and sq_adapt[0]["aspect_ratio"] == "1:1"
+        assert svc.needs_format_cover_generation(book_id=book2["id"], format_id="a4_landscape") is False
+        lazy_adapt = [c for c in img_calls[calls_before:] if c["prefix"].startswith("covfmt-")]
+        assert len(lazy_adapt) == 1 and lazy_adapt[0]["aspect_ratio"] == "3:2"
 
         # Fail-open fallback: remove cover_a4_landscape.jpg + pdf cache and fail cover adaptation -> still builds valid PDF
-        cov_land = ss_mod._story_dir(book2["id"]) / "cover_a4_landscape.jpg"
         cov_land.unlink()
         p_land2.unlink()
         with get_connection() as conn:
@@ -1231,3 +1227,122 @@ def test_v249_pre_cover_outline_vision_lock_continuity_variant_a_and_medallion(t
             if c:
                 conn.execute("DELETE FROM story_books WHERE contact_id = ?", (c["id"],))
                 conn.execute("DELETE FROM story_contacts WHERE id = ?", (c["id"],))
+
+
+def test_v250_no_duplicate_pet_victim_gadgets_allowed_and_scene_first_prompts() -> None:
+    import json
+    from backend.services.story_writer import (
+        StoryPlan,
+        StoryWriter,
+        _pet_exclusion_rule,
+        build_cover_prompt,
+        build_page_illustration_prompt,
+        story_needs_critic,
+    )
+
+    facts_with_phone_and_pets = "Любит зависать в телефоне, есть кошка Буся и хаски Буран"
+    rule = _pet_exclusion_rule(facts_with_phone_and_pets)
+    assert "кошки/котята" in rule and "собаки/щенки" in rule
+
+    # 1. Гаджет из брифа (телефон) разрешён и НЕ вызывает лишнего критика
+    clean_phone_plan = StoryPlan(
+        title="Ариша и Небесный Дирижабль",
+        moral="Живой рисунок объединяет сердца быстрее любых чудес.",
+        hero_visual="girl in lavender cloak with tabby cat and husky",
+        cover_scene_prompt="girl holding glowing smartphone sketch near airship tower",
+        pages=[
+            {
+                "scene_title": f"Глава {i}",
+                "text": (
+                    "Ариша достала любимый телефон, нарисовала светящуюся карту на экране, а кошка Буся и пёс Буран помогли открыть башню. "
+                    + " ".join(["слово"] * 50)
+                ),
+                "illustration_prompt": "scene",
+            }
+            for i in range(1, 11)
+        ],
+    )
+    assert story_needs_critic(clean_phone_plan, age_id="4_6", gender="girl", hero_name="Ариша", facts=facts_with_phone_and_pets) is False
+
+    # 2. Но появление чужого котёнка при наличии кошки в брифе запускает критика (защита от второй кошки в кадре)
+    dup_pet_plan = StoryPlan(
+        title=clean_phone_plan.title,
+        moral=clean_phone_plan.moral,
+        hero_visual=clean_phone_plan.hero_visual,
+        cover_scene_prompt=clean_phone_plan.cover_scene_prompt,
+        pages=[
+            {
+                "scene_title": "Глава 2",
+                "text": "В башне сидел испуганный серый котёнок, и Ариша с Бусей побежали его спасать. " + " ".join(["слово"] * 50),
+                "illustration_prompt": "scene",
+            }
+            for _ in range(10)
+        ],
+    )
+    assert story_needs_critic(dup_pet_plan, age_id="4_6", gender="girl", hero_name="Ариша", facts=facts_with_phone_and_pets) is True
+
+    # 3. Обложка не хардкодит лишний фонарь и выводит сюжетный scene_hint в главный постер-фокус
+    cov_prompt = build_cover_prompt(
+        hero_name="Ариша",
+        age_label="4-6 лет",
+        style_id="fantasy_oil",
+        theme_id="superhero",
+        plot_title="Зов башни",
+        facts=facts_with_phone_and_pets,
+        variation_seed=0,
+        scene_hint="girl holding glowing star sketchbook tablet, airship tower gleaming behind clouds",
+        title="Ариша и Храброе Сердце",
+    )
+    assert "holding a warm glowing lantern" not in cov_prompt
+    assert "MAIN POSTER STORY SCENE & KEY ARTIFACT" in cov_prompt
+    assert "glowing star sketchbook tablet" in cov_prompt
+
+    # 4. Внутренняя иллюстрация идёт в порядке Scene-First: сначала детальная сцена главы, затем сжатый Reference Lock
+    pg_prompt = build_page_illustration_prompt(
+        scene_prompt="Wide distant establishing shot inside dark echo alley between towers, girl shining glowing screen upward, husky sniffing steps",
+        hero_visual="girl in purple cloak, cat, husky",
+        style_id="fantasy_oil",
+        age_label="4-6 лет",
+        page_num=5,
+        cast_lock="girl in purple star cloak, brown tabby cat, husky in blue bandana",
+        has_cover_ref=True,
+    )
+    assert pg_prompt.index("SCENE TO ILLUSTRATE") < pg_prompt.index("REFERENCE LOCK:")
+
+    # 5. direct_illustrations передаёт 10-шаговую режиссёрскую раскадровку и key_artifact в LLM
+    seen_director_user: list[str] = []
+
+    class _FakeDirLlm:
+        def complete(self, system_prompt, user_text, **kwargs):
+            seen_director_user.append(user_text)
+            return json.dumps(
+                {
+                    "cast_lock": "girl in purple star cloak, brown tabby cat, husky in blue bandana",
+                    "song_prompt": "Светлая сказочная песня о смелой Арише, Бусе и Буране у дирижабля.",
+                    "pages": [
+                        {"page": i, "illustration_prompt": f"Distinct shot {i} matching chapter event and light"}
+                        for i in range(1, 11)
+                    ],
+                },
+                ensure_ascii=False,
+            )
+
+    clean_phone_plan.key_artifact = "Светящийся скетчбук с экраном"
+    clean_phone_plan.world_landmark = "Серебряный маяк с дирижаблем"
+    clean_phone_plan.supporting_character = "Старый мастер-часовщик в зелёном переднике"
+    dir_writer = StoryWriter(llm=_FakeDirLlm())
+    directed = dir_writer.direct_illustrations(
+        clean_phone_plan,
+        hero_name="Ариша",
+        age_id="4_6",
+        theme_id="superhero",
+        style_id="fantasy_oil",
+        gender="girl",
+        facts=facts_with_phone_and_pets,
+    )
+    assert seen_director_user and "MANDATORY 10-SHOT CAMERA & LIGHTING BLUEPRINT" in seen_director_user[0]
+    assert "Светящийся скетчбук с экраном" in seen_director_user[0]
+    assert "Серебряный маяк с дирижаблем" in seen_director_user[0]
+    assert "Старый мастер-часовщик" in seen_director_user[0]
+    assert directed.key_artifact == "Светящийся скетчбук с экраном"
+    assert len(directed.pages) == 10 and "Distinct shot 5" in directed.pages[4]["illustration_prompt"]

@@ -461,6 +461,9 @@ class StoryService:
             "main_companion": main_companion,
             "archetype_id": getattr(plan, "archetype_id", "") or arch_id,
             "plot_outline": list(getattr(plan, "plot_outline", None) or []),
+            "key_artifact": getattr(plan, "key_artifact", "") or "",
+            "world_landmark": getattr(plan, "world_landmark", "") or "",
+            "supporting_character": getattr(plan, "supporting_character", "") or "",
             "cover_scene_prompt": plan.cover_scene_prompt,
             "pages": plan.pages,
             "custom_idea": custom_idea,
@@ -864,6 +867,9 @@ class StoryService:
                 plot_outline=list(story_data.get("plot_outline") or []),
                 hero_outfit=str(story_data.get("hero_outfit") or ""),
                 main_companion=str(story_data.get("main_companion") or ""),
+                key_artifact=str(story_data.get("key_artifact") or ""),
+                world_landmark=str(story_data.get("world_landmark") or ""),
+                supporting_character=str(story_data.get("supporting_character") or ""),
                 avoid_books=history["avoid_books"],
             )
             raw_pages = plan.pages
@@ -927,13 +933,15 @@ class StoryService:
                 cover_scene_prompt=str(story_data.get("cover_scene_prompt") or ""),
                 pages=raw_pages,
             )
-            checked = self._writer.critique_and_fix_story(
+            checked = _call_supported(
+                self._writer.critique_and_fix_story,
                 plan_to_check,
                 hero_name=book["hero_name"],
                 age_id=book["age_id"],
                 theme_id=book["theme_id"],
                 gender=gender,
                 facts=book["facts"],
+                key_artifact=str(story_data.get("key_artifact") or ""),
             )
             raw_pages = checked.pages
             story_data["pages"] = raw_pages
@@ -965,6 +973,13 @@ class StoryService:
                 hero_visual=str(book.get("hero_visual") or story_data.get("hero_visual") or ""),
                 cover_scene_prompt=str(story_data.get("cover_scene_prompt") or ""),
                 pages=raw_pages,
+                archetype_id=str(story_data.get("archetype_id") or ""),
+                hero_outfit=str(story_data.get("hero_outfit") or ""),
+                main_companion=str(story_data.get("main_companion") or ""),
+                plot_outline=list(story_data.get("plot_outline") or []),
+                key_artifact=str(story_data.get("key_artifact") or ""),
+                world_landmark=str(story_data.get("world_landmark") or ""),
+                supporting_character=str(story_data.get("supporting_character") or ""),
             )
             directed = self._writer.direct_illustrations(
                 plan_to_direct,
@@ -1119,6 +1134,21 @@ class StoryService:
                     on_progress(idx, STORY_PAGES_COUNT)
                 except Exception:
                     log.debug("on_progress hook failed", exc_info=True)
+
+        # Готовим адаптации обложек 3:2 и 1:1 заранее в фоне, пока книга собирается,
+        # чтобы кнопки «Альбом А4» и «Квадрат» отдавали PDF за секунды без зависаний.
+        if cover_ref.is_file():
+            book_snap = dict(book)
+            book_snap["pages_json"] = json.dumps(results, ensure_ascii=False)
+            for extra_fmt_id in ("a4_landscape", "square_21"):
+                try:
+                    self._ensure_format_cover(
+                        book_snap,
+                        get_pdf_format(extra_fmt_id),
+                        base_cover=cover_ref,
+                    )
+                except Exception as fmt_exc:
+                    log.warning("Worker format cover prebuild skipped book=%s fmt=%s: %s", book_id, extra_fmt_id, fmt_exc)
 
         # 152-ФЗ: оригинальное фото ребёнка больше не нужно после создания всей книги
         _remove_file_quiet(str(orig_photo))

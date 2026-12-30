@@ -1128,24 +1128,41 @@ def test_v249_bot_variant_a_landscape_status_and_cache(tmp_path: Path, monkeypat
         svc.mark_admin_test_queued(book_id)
         process_due_story_jobs(story_service=svc, story_bot=bot, sync=True)
 
-        # 1. Первый клик по Альбом А4 показывает сообщение адаптации обложки и вызывает 3:2
+        # 1. Воркер уже заранее подготовил обложки 3:2 и 1:1 — первый клик по Альбому А4 отдаёт PDF мгновенно с 0 новых картинок!
+        assert svc.needs_format_cover_generation(book_id=book_id, format_id="a4_landscape") is False
         sent_before = len(api.sent)
         calls_before = len(imgs.calls)
         bot.handle_update(_cb_upd(uid, f"pdf:a4_landscape:{book_id}"))
         new_msgs = api.sent[sent_before:]
-        assert any("Адаптирую обложку под выбранный формат" in m["text"] for m in new_msgs)
+        assert any("Собираю и отправляю ваш PDF" in m["text"] for m in new_msgs)
+        assert not any("Адаптирую обложку" in m["text"] for m in new_msgs)
         assert any(m.get("file_payload") for m in new_msgs)
-        assert any(c.get("aspect_ratio") == "3:2" and str(c.get("prefix", "")).startswith("covfmt-") for c in imgs.calls[calls_before:])
+        assert not any(str(c.get("prefix", "")).startswith("covfmt-") for c in imgs.calls[calls_before:])
 
-        # 2. После сброса только кэша PDF (cover_a4_landscape.jpg сохранён) повторный клик идёт без генерации обложки
+        # 2. Если обложки формата и PDF ещё нет (имитация старой книги), клик адаптирует обложку 3:2 лениво по запросу
+        (ss_mod._story_dir(book_id) / "cover_a4_landscape.jpg").unlink(missing_ok=True)
+        (ss_mod._story_dir(book_id) / "book_a4_landscape.pdf").unlink(missing_ok=True)
         with get_connection() as conn:
             conn.execute("UPDATE story_books SET pdf_paths_json = '{}' WHERE id = ?", (book_id,))
+        assert svc.needs_format_cover_generation(book_id=book_id, format_id="a4_landscape") is True
         sent_before2 = len(api.sent)
         calls_before2 = len(imgs.calls)
         bot.handle_update(_cb_upd(uid, f"pdf:a4_landscape:{book_id}"))
         new_msgs2 = api.sent[sent_before2:]
-        assert any("Собираю и отправляю ваш PDF" in m["text"] for m in new_msgs2)
-        assert not any("Адаптирую обложку" in m["text"] for m in new_msgs2)
-        assert not any(str(c.get("prefix", "")).startswith("covfmt-") for c in imgs.calls[calls_before2:])
+        assert any("Адаптирую обложку под выбранный формат" in m["text"] for m in new_msgs2)
+        assert any(c.get("aspect_ratio") == "3:2" and str(c.get("prefix", "")).startswith("covfmt-") for c in imgs.calls[calls_before2:])
+
+        # 3. Защита _IN_FLIGHT_PDF: параллельный повторный клик того же формата не запускает второй рендер
+        from backend.services import story_max_bot as smb_mod
+        with smb_mod._SEEN_LOCK:
+            smb_mod._IN_FLIGHT_PDF.add((book_id, "square_21"))
+        try:
+            sent_before3 = len(api.sent)
+            bot.handle_update(_cb_upd(uid, f"pdf:square_21:{book_id}"))
+            assert "Уже собираю и отправляю этот PDF" in api.sent[-1]["text"]
+            assert len(api.sent) == sent_before3 + 1
+        finally:
+            with smb_mod._SEEN_LOCK:
+                smb_mod._IN_FLIGHT_PDF.discard((book_id, "square_21"))
     finally:
         _cleanup_story_uid(uid)

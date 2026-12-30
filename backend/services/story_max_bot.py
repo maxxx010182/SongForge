@@ -72,6 +72,7 @@ STAGE_SUPPORT_PREFIX = "support:"
 _SEEN_LOCK = threading.Lock()
 _SEEN_UPDATES: dict[str, float] = {}
 _IN_FLIGHT_CONTACTS: set[str] = set()
+_IN_FLIGHT_PDF: set[tuple[str, str]] = set()
 
 
 def _seen_update_once(key: str) -> bool:
@@ -973,70 +974,80 @@ class StoryMaxBot:
         if not book or book["contact_id"] != contact["id"] or book["status"] != "done":
             self._send(contact, "Книга ещё не готова.")
             return
-        needs_cov = callable(getattr(self.story, "needs_format_cover_generation", None)) and self.story.needs_format_cover_generation(
-            book_id=book_id,
-            format_id=fmt_id,
-        )
-        self._send(
-            contact,
-            (
-                "🎨 Адаптирую обложку под выбранный формат и собираю PDF… Обычно это 15–30 секунд."
-                if needs_cov
-                else "📄 Собираю и отправляю ваш PDF…"
-            ),
-        )
+        pdf_key = (book_id, fmt_id)
+        with _SEEN_LOCK:
+            if pdf_key in _IN_FLIGHT_PDF:
+                self._send(contact, "⏳ Уже собираю и отправляю этот PDF — подождите 5–15 секунд…")
+                return
+            _IN_FLIGHT_PDF.add(pdf_key)
         try:
-            pdf_path, filename = self.story.ensure_pdf_for_format(book_id=book_id, format_id=fmt_id)
-            raw = pdf_path.read_bytes()
-        except Exception as exc:
-            log.exception("PDF build failed book=%s fmt=%s", book_id, fmt_id)
-            self._send(contact, f"Не удалось собрать PDF: {exc}")
-            return
-
-        sig = sign_story_pdf(book_id, fmt_id)
-        site = (SITE_URL or "https://sozdaipesnu.ru").rstrip("/")
-        dl_url = f"{site}/api/story-pdf/{book_id}/{fmt_id}?sig={sig}"
-        rerolls_left = max(0, MAX_PAGE_REROLLS_PER_BOOK - int(book.get("page_rerolls_used") or 0))
-        after_rows = [
-            [_link_btn("🎵 Песня или колыбельная к этой сказке", self._studio_song_url(book_id))],
-            [
-                _cb_btn("📐 Другие форматы PDF", f"open_book:{book_id}"),
-                _cb_btn("📖 Новая сказка", "new_story"),
-            ],
-        ]
-        if rerolls_left > 0:
-            after_rows.append(
-                [_cb_btn(f"🎨 Заменить иллюстрацию (осталось {rerolls_left})", f"reroll_menu:{book_id}")]
+            needs_cov = callable(getattr(self.story, "needs_format_cover_generation", None)) and self.story.needs_format_cover_generation(
+                book_id=book_id,
+                format_id=fmt_id,
             )
-        after_rows.append(
-            [
-                _cb_btn("🏠 Меню", "menu"),
-                _cb_btn("💬 Поддержка", "support:ask"),
-            ]
-        )
-
-        payload = self.api.upload_file_bytes(filename, raw, content_type="application/pdf")
-        sent = None
-        if payload:
-            sent = self.api.send_file(
-                user_id=contact["max_user_id"],
-                text=(
-                    f"📖 «{book['title']}» ({filename})\n\n"
-                    "Приятного чтения! Вы можете скачать другой формат, создать песню к этой сказке или вернуться в меню:"
-                ),
-                file_payload=payload,
-                buttons=after_rows,
-            )
-        if not sent:
             self._send(
                 contact,
-                f"📖 «{book['title']}» ({filename}) готова!\n\n"
-                "MAX не прикрепил файл напрямую в чат — скачайте PDF по защищённой ссылке:",
-                [
-                    [_link_btn(f"📥 Скачать PDF ({filename})", dl_url)],
-                    *after_rows,
-                ],
+                (
+                    "🎨 Адаптирую обложку под выбранный формат и собираю PDF… Обычно это 15–30 секунд."
+                    if needs_cov
+                    else "📄 Собираю и отправляю ваш PDF…"
+                ),
             )
+            try:
+                pdf_path, filename = self.story.ensure_pdf_for_format(book_id=book_id, format_id=fmt_id)
+                raw = pdf_path.read_bytes()
+            except Exception as exc:
+                log.exception("PDF build failed book=%s fmt=%s", book_id, fmt_id)
+                self._send(contact, f"Не удалось собрать PDF: {exc}")
+                return
+
+            sig = sign_story_pdf(book_id, fmt_id)
+            site = (SITE_URL or "https://sozdaipesnu.ru").rstrip("/")
+            dl_url = f"{site}/api/story-pdf/{book_id}/{fmt_id}?sig={sig}"
+            rerolls_left = max(0, MAX_PAGE_REROLLS_PER_BOOK - int(book.get("page_rerolls_used") or 0))
+            after_rows = [
+                [_link_btn("🎵 Песня или колыбельная к этой сказке", self._studio_song_url(book_id))],
+                [
+                    _cb_btn("📐 Другие форматы PDF", f"open_book:{book_id}"),
+                    _cb_btn("📖 Новая сказка", "new_story"),
+                ],
+            ]
+            if rerolls_left > 0:
+                after_rows.append(
+                    [_cb_btn(f"🎨 Заменить иллюстрацию (осталось {rerolls_left})", f"reroll_menu:{book_id}")]
+                )
+            after_rows.append(
+                [
+                    _cb_btn("🏠 Меню", "menu"),
+                    _cb_btn("💬 Поддержка", "support:ask"),
+                ]
+            )
+
+            payload = self.api.upload_file_bytes(filename, raw, content_type="application/pdf")
+            sent = None
+            if payload:
+                sent = self.api.send_file(
+                    user_id=contact["max_user_id"],
+                    text=(
+                        f"📖 «{book['title']}» ({filename})\n\n"
+                        "Приятного чтения! Вы можете скачать другой формат, создать песню к этой сказке или вернуться в меню:"
+                    ),
+                    file_payload=payload,
+                    buttons=after_rows,
+                )
+            if not sent:
+                self._send(
+                    contact,
+                    f"📖 «{book['title']}» ({filename}) готова!\n\n"
+                    "MAX не прикрепил файл напрямую в чат — скачайте PDF по защищённой ссылке:",
+                    [
+                        [_link_btn(f"📥 Скачать PDF ({filename})", dl_url)],
+                        *after_rows,
+                    ],
+                )
+        finally:
+            with _SEEN_LOCK:
+                _IN_FLIGHT_PDF.discard(pdf_key)
 
     # ------------------------------------------------------------------
     # Уведомления после оплаты, прогресс, доставка форматов и дожимы

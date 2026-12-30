@@ -2118,6 +2118,8 @@ def build_book_pdf(
 
     with Image.open(cover_path) as cov:
         cover_rgb = cov.convert("RGB")
+        cover_rgb_outro = cover_rgb.copy()
+        cover_rgb_outro.thumbnail((960, 960))
         pdf_pages: list[Image.Image] = [
             _render_cover_page(
                 cover_rgb,
@@ -2132,47 +2134,56 @@ def build_book_pdf(
                 native_format_cover=native_format_cover,
             ),
         ]
+        cover_rgb.close()
 
-        page_list = list(pages)
-        first_scene_rgb: Image.Image | None = None
-        for idx, item in enumerate(page_list, start=1):
-            raw_img = str(item.get("image_path") or "").strip()
-            img_path = Path(raw_img) if raw_img else None
-            if img_path is not None and img_path.is_file():
-                with Image.open(img_path) as scene_im:
-                    scene_rgb = scene_im.convert("RGB")
-                if idx == 1:
-                    first_scene_rgb = scene_rgb.copy()
-            else:
-                scene_rgb = Image.new("RGB", (900, 600), book_decor.paper_base)
-            pdf_pages.append(
-                _render_story_page(
-                    fmt=fmt,
-                    page_num=idx,
-                    scene_title=str(item.get("scene_title") or f"Глава {idx}"),
-                    text=str(item.get("text") or ""),
-                    art_img=scene_rgb,
-                    target_w=target_w,
-                    target_h=target_h,
-                    decor=book_decor,
-                )
-            )
-
+    page_list = list(pages)
+    first_scene_rgb: Image.Image | None = None
+    for idx, item in enumerate(page_list, start=1):
+        raw_img = str(item.get("image_path") or "").strip()
+        img_path = Path(raw_img) if raw_img else None
+        if img_path is not None and img_path.is_file():
+            with Image.open(img_path) as scene_im:
+                scene_rgb = scene_im.convert("RGB")
+            if idx == 1:
+                first_scene_rgb = scene_rgb.copy()
+                first_scene_rgb.thumbnail((960, 960))
+        else:
+            scene_rgb = Image.new("RGB", (900, 600), book_decor.paper_base)
         pdf_pages.append(
-            _render_outro_qr_page(
-                title=title,
-                hero_name=hero_name,
-                moral=moral,
-                cover_img=cover_rgb,
-                cover_clean_img=clean_rgb,
-                medallion_img=first_scene_rgb,
+            _render_story_page(
+                fmt=fmt,
+                page_num=idx,
+                scene_title=str(item.get("scene_title") or f"Глава {idx}"),
+                text=str(item.get("text") or ""),
+                art_img=scene_rgb,
                 target_w=target_w,
                 target_h=target_h,
-                qr_url=qr_url,
-                page_num=len(pdf_pages) + 1,
                 decor=book_decor,
             )
         )
+        scene_rgb.close()
+
+    pdf_pages.append(
+        _render_outro_qr_page(
+            title=title,
+            hero_name=hero_name,
+            moral=moral,
+            cover_img=cover_rgb_outro,
+            cover_clean_img=clean_rgb,
+            medallion_img=first_scene_rgb,
+            target_w=target_w,
+            target_h=target_h,
+            qr_url=qr_url,
+            page_num=len(pdf_pages) + 1,
+            decor=book_decor,
+        )
+    )
+    for aux in (cover_rgb_outro, clean_rgb, first_scene_rgb):
+        if aux is not None:
+            try:
+                aux.close()
+            except Exception:
+                pass
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     pdf_pages[0].save(

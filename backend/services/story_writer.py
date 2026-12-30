@@ -311,6 +311,70 @@ def _gender_prompt_rule(gender: str, hero_name: str = "") -> tuple[str, str]:
     )
 
 
+_PET_SPECIES_GROUPS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "кошки/котята",
+        ("кошк", "котик", "котён", "котен", "кот ", "кота", "коту", "котом", "коте", "кошеч", "кис"),
+        ("котёнок", "котёнк", "котенк", "котенок", "бродячий кот", "чужая кошка"),
+    ),
+    (
+        "собаки/щенки",
+        ("собак", "щенок", "щенк", "пёс", "пес", "пса", "псу", "псом", "хаски", "корги", "овчар", "мопс", "шпиц", "лабрад", "терьер", "пудел"),
+        ("щенок", "щенк", "бездомный пёс", "потерянный пёс"),
+    ),
+    (
+        "кролики/зайцы",
+        ("зайц", "заяц", "зайч", "кролик", "крольч"),
+        ("зайчонок", "зайчонк", "крольчонок"),
+    ),
+    (
+        "лисы",
+        ("лис", "лисён", "лисен", "лисиц"),
+        ("лисёнок", "лисенок", "лисёнк"),
+    ),
+    (
+        "совы/птицы",
+        ("сов", "филин", "попуг", "вороб", "синиц", "птич", "птиц"),
+        ("птенец", "совёнок", "совенок", "потерянная птичка"),
+    ),
+)
+
+_PAGE_SHOT_DIRECTIVES: tuple[str, ...] = (
+    "1 (Opening Interior / Everyday Warmth): Medium-wide storytelling framing inside home, balcony, or cozy corner showing the hero in action with their brief details/gadgets/pets (NOT a static front passport pose).",
+    "2 (Wide Establishing Discovery): Wide panoramic establishing shot — show the FULL-BODY hero and companions at ~25-35% frame scale so the grand fairytale city, sky, or enchanted landscape dominates the scene.",
+    "3 (Dynamic Motion Side-Tracking): Diagonal or side-view movement in full body (running, flying, crossing a bridge or riding) — companions move independently alongside or ahead of the hero (NEVER stuck inside a chest carrier).",
+    "4 (Dramatic Low-Angle Scale): Camera placed low looking UPWARD at a towering landmark, ancient arch, tree, or floating vessel so the height feels breathtaking and monumental.",
+    "5 (Moody Atmospheric Light & Shadow): Narrow passage, twilight alley, cave, or mist with strong directional light from the hero's key artifact/device against deep shadows (express tension/focus, NOT a blank sunny smile).",
+    "6 (Over-the-Shoulder Encounter): Camera positioned behind/beside the hero's shoulder in three-quarter back view looking ahead at the new world obstacle or supporting character (hero face is secondary; reveal the world and encounter).",
+    "7 (Expressive Close-Action Choice): Medium-close candid shot focusing on hero hands, decisive compassionate action, trembling courage, or helping a companion — vivid authentic emotion on the face.",
+    "8 (Grand Climax Miracle): Wide cinematic climax shot at the iconic world landmark as the cover's key artifact activates with radiant magic or rescue breakthrough.",
+    "9 (Lively World & Supporting Cast): Rich multi-character celebration or resolution shot with supporting townsfolk/creatures and saved marvel clearly separated (zero duplicate pets).",
+    "10 (Quiet Evening Resolution): Intimate warm twilight or lamp-lit evening finale at home/rooftop contrasting sharply in pose, light, and props from Chapter 1 (peaceful reflection, no cloned frame).",
+)
+
+
+def _detect_user_pet_species(facts: str, custom_idea: str = "") -> list[tuple[str, tuple[str, ...]]]:
+    blob = f" {(facts or '').lower()} {(custom_idea or '').lower()} "
+    matched: list[tuple[str, tuple[str, ...]]] = []
+    for label, triggers, danger_stems in _PET_SPECIES_GROUPS:
+        if any(tok in blob for tok in triggers):
+            matched.append((label, danger_stems))
+    return matched
+
+
+def _pet_exclusion_rule(facts: str, custom_idea: str = "") -> str:
+    found = _detect_user_pet_species(facts, custom_idea)
+    if not found:
+        return ""
+    labels = ", ".join(lbl for lbl, _ in found)
+    return (
+        f"ЗАПРЕТ ДВОЙНИКА-ЖЕРТВЫ: у семьи уже есть питомец ({labels}). "
+        f"СТРОГО ЗАПРЕЩЕНО делать целью спасения, пропажей или новым случайным встречным другое животное ЭТОГО ЖЕ вида "
+        "(никаких вторых безымянных котят/кошек или вторых щенков/собак в башнях, клетках или на руках!). "
+        "Если в завязке упоминается подобный зверёк — замени объект спасения на заколдованный предмет, звёздного дракончика, небесного совёнка, голос часов или заснувший дирижабль!"
+    )
+
+
 def _join_hero_title(hero_name: str, plot_title: str) -> str:
     tail = (plot_title or "").strip()
     if not tail:
@@ -334,6 +398,9 @@ class StoryPlan:
     hero_outfit: str = ""
     main_companion: str = ""
     plot_outline: list[str] = field(default_factory=list)
+    key_artifact: str = ""
+    world_landmark: str = ""
+    supporting_character: str = ""
 
 
 def _cover_typography_directive(style_id: str, theme_id: str) -> str:
@@ -406,21 +473,21 @@ def build_cover_prompt(
     scene_hint: str = "",
     title: str = "",
 ) -> str:
-    """Промпт для полноформатной обложки 3:4 с выразительным ИИ-заголовком (без мокапа, стола и рук)."""
+    """Промпт для полноформатной обложки 3:4 с выразительным ИИ-заголовком (без хардкода чужих предметов)."""
     style = get_style(style_id)
     theme = get_theme(theme_id)
     variants = (
-        "hero smiling brightly in wonder, holding a warm glowing lantern or story object and looking upward toward the magical light",
-        "hero in dynamic three-quarter storytelling pose looking joyfully toward a distant enchanted vista, warm expressive lighting",
-        "hero framed gracefully inside a glowing enchanted doorway or nature arch, looking radiant and full of curiosity",
+        "hero in charismatic three-quarter movie-poster pose full of wonder and courage, actively interacting with the key story artifact described in the scene below while gazing toward the horizon adventure",
+        "hero in dynamic confident storytelling pose with flowing garments and vivid curiosity, framed smoothly beside companion(s) against the distant enchanted story landmark",
+        "hero framed gracefully inside a luminous world vista, expressive emotion and motion connecting hero, companion(s), and key story prop naturally",
     )
     framing = variants[abs(int(variation_seed)) % len(variants)]
     detail_line = (
-        f"Personal story pets/toys/props to include warmly beside the hero (pets, toys, props ONLY — NO extra humans/relatives): {facts}. "
+        f"Personal family pets/hobbies/props to weave organically beside hero (ONLY keep listed count/species — NEVER duplicate the same pet twice or add random relatives): {facts}. "
         if facts.strip()
         else ""
     )
-    extra = f"Scene focus: {scene_hint}. " if scene_hint.strip() else ""
+    extra = f"MAIN POSTER STORY SCENE & KEY ARTIFACT (MUST FEATURE PROMINENTLY): {scene_hint}. " if scene_hint.strip() else ""
     book_title = " ".join((title or f"{hero_name} и {plot_title}").split()).strip()[:80]
     top_line, sub_line = _split_cover_title(book_title, hero_name)
     typo_style = _cover_typography_directive(style_id, theme_id)
@@ -439,9 +506,9 @@ def build_cover_prompt(
         f"{style.prompt_rule}. "
         f"STRAIGHT-ON FRONT-FACING, EDGE-TO-EDGE FULL-BLEED VERTICAL CHILDREN'S HARDCOVER BOOK COVER ARTWORK (3:4 portrait front cover image ONLY). "
         f"STRICT NO-MOCKUP RULE: fill 100% of the canvas cleanly with the cover illustration itself — strictly NO angled book photography, NO wooden table, NO blanket, NO cloth, NO human hands holding a book, NO book spine, NO spiral rings, NO extra pages. "
-        f"HERO LIKENESS: Star STRICTLY ONE main human hero keeping the recognizable face, hair shape, eyes, natural skin tone, and exact age group ({age_label}) from Reference image 1, dressed harmoniously in a storybook outfit matching the {style.label} medium ({style.short_hint}), never as a raw photo cutout. NEVER clone the hero or add extra humans/relatives. "
+        f"HERO LIKENESS: Star STRICTLY ONE main human hero keeping the recognizable face, hair shape, eyes, natural skin tone, and exact age group ({age_label}) from Reference image 1, dressed harmoniously in a storybook outfit matching the {style.label} medium ({style.short_hint}), never as a raw photo cutout. NEVER clone the hero or add close extra human faces beside the hero. "
         f"Setting: {theme.world_hint}. Story theme: {plot_title}. {extra}{detail_line}"
-        f"LAYOUT & DEPTH ZONES: Reserve the TOP 36–40% as deep, uncluttered high-contrast sky/canopy/twilight atmosphere softly framed at the outer upper edges with foliage, lanterns, arches, or thin golden corner borders so the title reads effortlessly; place the hero and companions in the LOWER 60% using {framing}, lush rim lighting, foreground depth leaves/sparkles, and distant glowing magical scenery. "
+        f"LAYOUT & DEPTH ZONES: Reserve the TOP 36–40% as deep, uncluttered high-contrast sky/canopy/twilight atmosphere softly framed at the outer upper edges with foliage, arches, or thin golden corner borders so the title reads effortlessly; place the hero and companions in the LOWER 60% using {framing}, lush rim lighting, foreground depth, and distant iconic story landmark from the scene prompt. "
         f"{text_spec} "
         f"EXACT SPELLING & CLEANLINESS: Spell every Cyrillic letter EXACTLY as written above with crystal clarity; NEVER add author names, publisher logos, price badges, blurbs, extra captions, gibberish small text, or watermarks anywhere else."
     )
@@ -499,47 +566,36 @@ def build_page_illustration_prompt(
     has_cover_ref: bool = True,
     single_cover_ref: bool = False,
 ) -> str:
-    """Единый промпт для разворота 3:2: слева/справа сюжет с героем, противоположная сторона — светлая воздушная зона под текст."""
+    """Scene-First промпт для разворота 3:2: сначала детальная сцена и ракурс главы, затем сжатая привязка к референсам."""
     style = get_style(style_id)
     cast_desc = (cast_lock or hero_visual or "").strip()
-    visual_anchor = (
-        f"Recurring characters cast to preserve: {cast_desc}. " if cast_desc else ""
-    )
     text_side = "right" if (int(page_num) % 2 == 1) else "left"
     action_side = "left" if text_side == "right" else "right"
     if has_cover_ref and single_cover_ref:
         ref_rules = (
-            "REFERENCE ROLES (STRICT): Reference image 1 is ONLY for keeping the hero's recognizable face, hair, "
-            f"outfit design, art style, and cover companions (age group: {age_label}). "
-            "ANTI-TEXT REFERENCE LOCK: Reference image 1 has Russian book title typography on it — COMPLETELY IGNORE and NEVER copy ANY letters, words, ribbons, crowns above titles, or corner border frames onto this scene! "
-            "COMPLETELY IGNORE AND REPLACE the cover backdrop and any extra secondary creature NOT named in NEW LOCATION & ACTION below. "
+            f"REFERENCE LOCK: Reference image 1 is ONLY for keeping the hero's recognizable face/age ({age_label}), outfit, art style ({style.label}), "
+            "and matching cover companions, freely changing pose, camera angle, scale, lighting, and location to the scene above. "
+            "ANTI-TEXT REFERENCE LOCK: NEVER copy cover title letters, ribbons, or frames; COMPLETELY IGNORE AND REPLACE the cover room/backdrop with the scene above."
         )
     elif has_cover_ref:
         ref_rules = (
-            "REFERENCE ROLES (STRICT): Reference image 1 is ONLY for the hero's recognizable face, eyes, natural age proportions, and hair shape "
-            f"(age group: {age_label}). Reference image 2 is ONLY for consistent outfit design, artistic style, and companions that ACTUALLY belong in THIS scene. "
-            "ANTI-TEXT REFERENCE LOCK: Reference image 2 is a finished book cover with golden Russian title text — STRICTLY NEVER copy ANY text, letters, ribbons, or decorative title plaques from Reference image 2! "
-            "CRITICAL SCENE & CAST RULE: COMPLETELY IGNORE AND REPLACE the cover room/backdrop and any extra secondary cover creature NOT explicitly named in NEW LOCATION & ACTION below! "
+            f"REFERENCE LOCK: Keep hero face/age ({age_label}) from Reference 1 and outfit/art medium ({style.label}) from Reference 2, "
+            "freely changing pose, camera angle, scale (including wide full-body or over-the-shoulder shots!), lighting, and location to match the scene above. "
+            "ANTI-TEXT REFERENCE LOCK: Reference image 2 has title text — NEVER copy cover title text/ribbons/frames; COMPLETELY IGNORE AND REPLACE the cover room/backdrop and pose."
         )
     else:
         ref_rules = (
-            "REFERENCE ROLE (STRICT): Reference image 1 is ONLY for keeping the single main hero's recognizable face, eyes, hair shape, "
-            f"natural skin tone, and exact age group ({age_label}). "
-            "Render STRICTLY ONE main hero matching Reference image 1 (NEVER duplicate/clone the hero, NEVER turn an adult into a child doll or yellow toy puppet). "
-            "ALL outfit details, companions, animals, props, and scenery come strictly from the descriptions below. "
+            f"REFERENCE LOCK: Keep SINGLE main hero face/age ({age_label}) from Reference 1 in {style.label} medium; "
+            "all outfit, lighting, setting, and action come from the scene above."
         )
+    cast_line = f" Cast anchor: {cast_desc}." if cast_desc else ""
     return (
-        f"{style.prompt_rule}. "
-        f"Wide full-bleed horizontal children's storybook spread illustration (3:2 aspect ratio) for chapter {page_num} of 10. "
-        f"{ref_rules}{visual_anchor}"
-        f"NEW LOCATION, CAMERA ANGLE & ACTION: {scene_prompt}. "
-        f"BOOK SPREAD COMPOSITION ZONES (CRITICAL): Stage the hero and primary storytelling action inside the {action_side.upper()} ~58% of the canvas with vivid depth and candid emotion (never a stiff passport stare). "
-        f"Across the {text_side.upper()} ~42% of the frame, fade seamlessly (zero hard dividing line!) into a soft, luminous airy expanse of sunlit sky, pastel clouds, sunlit snow mist, or pale parchment glow with gentle botanical/starry corner framing ONLY at the extreme outer top/bottom edges — leaving clean bright negative space in the {text_side} middle for printed story typography. "
-        f"ANATOMY & PROP SAFETY: Every human character must have strictly TWO arms and TWO natural hands of realistic length and size "
-        f"(NEVER 3 arms, extra limbs, or stunted/disproportionate tiny arms); animals have 4 natural paws; "
-        f"hold AT MOST ONE object at a time (never combine multiple held props with reaching). "
-        f"Art medium fidelity: keep character and background united in the {style.label} medium ({style.short_hint}), never a raw photo cutout. "
-        f"CRITICAL RULE: ZERO text, NO letters, NO words, NO numbers, NO speech bubbles, NO watermarks anywhere in the image."
+        f"{style.prompt_rule}. Full-bleed horizontal storybook spread illustration (3:2 aspect ratio), chapter {page_num} of 10. "
+        f"SCENE TO ILLUSTRATE (TOP PRIORITY — MATCH EVERY STORY DETAIL, PROPS & MOOD): {scene_prompt}. "
+        f"SPREAD COMPOSITION: Place main storytelling action on the {action_side.upper()} ~58% of the canvas; "
+        f"fade naturally across the {text_side.upper()} ~42% into calm airy atmosphere matching this scene's lighting/sky/walls (zero text box line) so printed text stays readable. "
+        f"{ref_rules}{cast_line} "
+        f"ANATOMY & CLEANLINESS: Strict 2 human arms/hands, 4 animal legs, hold AT MOST ONE prop; character faces in natural illustrated style (no raw photo cutout); ZERO text, NO letters, NO words, NO speech bubbles."
     )
 
 
@@ -713,9 +769,12 @@ class StoryWriter:
             else "нет"
         )
 
+        pet_rule = _pet_exclusion_rule(clean_facts, clean_custom)
+        pet_rule_line = f"• {pet_rule}\n" if pet_rule else ""
+
         system = (
-            "Ты — главный редактор и арт-директор детских подарочных книг. "
-            "До рисования обложки продумай компактный, но цельный скелет всей 10-главной истории, чтобы ОБЛОЖКА уже эффектно передавала именно ЭТОТ сюжет, мир, наряд героя и главного спутника.\n"
+            "Ты — шоураннер и главный арт-директор бестселлеров детских книг и анимации. "
+            "До рисования обложки продумай захватывающий 10-главный сценарий с чёткой притчевой идеей, ключевым магическим предметом (`key_artifact`), главным ориентиром мира (`world_landmark`) и ярким встречным героем, чтобы ОБЛОЖКА выглядела как кинопостер именно к ЭТОЙ истории — и ни одна обещанная деталь с обложки потом не пропала!\n"
             "Отвечай СТРОГО одним JSON-объектом без markdown-обёртки."
         )
         user_msg = (
@@ -726,21 +785,27 @@ class StoryWriter:
             f"Опорный ритм 10 сцен:\n" + "\n".join(arch_beats) + "\n"
             f"Смысл: {plot.moral}\n"
             f"Стиль: {style.label}\n"
-            f"Детали/питомцы/игрушки от семьи: {clean_facts or 'не указаны'}\n"
+            f"Детали/питомцы/хобби/гаджеты от семьи (ВСЁ из этого разрешено и ценно — вплетай органично!): {clean_facts or 'не указаны'}\n"
             f"Особая идея: {clean_custom or 'нет'}\n"
             f"{avoid_line}\n\n"
-            "ПРАВИЛА ПРО ОБЛОЖКУ И СЮЖЕТ:\n"
-            "• Спутник (`main_companion`): если семья указала питомца/игрушку — бери именно его; если нет — придумай ОДНОГО харизматичного сказочного спутника под этот конкретный сюжет (например: снежный лисёнок, звёздный совёнок, механический щенок, дракончик-огонёк, оленёнок) — НЕ подсовывай банального рыжего котёнка по умолчанию!\n"
-            "• Для обложки (`cover_scene_prompt`) вплети ключевые знаки сюжета (например: часовня на заснеженном холме вдалеке, сияющий маяк, волшебная арка) рядом со статным портретом героя в конкретной одежде (`hero_outfit`) и его спутника. На крупном плане — СТРОГО 1 человек (сам герой); эпизодические люди/старушки могут быть в истории и как крошечный тёплый силуэт вдали или за кадром, без крупных лишних лиц рядом с героем!\n\n"
+            "ПРАВИЛА ДЛЯ ОБЛОЖКИ-КИНОАФИШИ И СЮЖЕТА:\n"
+            "• Спутники (`main_companion`): перечисли ВСЕХ указанных семьёй питомцев/игрушек с их породами/цветами (напр. `striped tabby cat + blue-eyed husky with blue bandana`); если семья никого не указала — придумай ОДНОГО харизматичного спутника под сюжет (снежный совёнок, механический жук, дракончик-огонёк, оленёнок), НЕ подсовывай банального рыжего кота по умолчанию.\n"
+            f"{pet_rule_line}"
+            "• Ключевой предмет (`key_artifact`) и место (`world_landmark`): придумай 1 главный предмет/гаджет в действии (например, светящийся скетчбук с ожившими линиями, смартфон с небесной картой, звёздный ключик, фонарь-компас — то, что реально сработает в завязке и кульминации!) и 1 грандиозное место вдали на обложке (`world_landmark`). Ничего лишнего на обложке не рисуй, если этого нет в сценарии!\n"
+            "• `cover_scene_prompt`: поставь на обложку-кинопостер героя в конкретной одежде (`hero_outfit`) + его спутников (`main_companion`) + сам `key_artifact` в руках/рядом + на заднем плане `world_landmark`. На крупном плане — СТРОГО 1 человек (сам герой); `supporting_character` на крупном плане обложки НЕ рисуется.\n"
+            "• В `key_beats_10` избегай скучных переходов «6 глав идём и боимся» — в каждой главе новая конкретная локация, действие, загадка, встреча с `supporting_character` и живая роль `key_artifact` и питомцев (питомцы бегут/действуют сами, НИКАКИХ сумок-переносок на груди!).\n\n"
             "Верни компактный JSON:\n"
             "{\n"
             '  "title": "Яркое поэтичное книжное название на русском (2-5 слов, с именем героя)",\n'
-            '  "moral": "1 глубокая законченная фраза-мораль на русском (до 180 символов!)",\n'
+            '  "moral": "1 глубокая законченная притчевая мысль-вывод на русском (до 180 символов!)",\n'
             '  "hero_outfit": "Specific English hero outfit colors/fabrics matching weather & theme (10-18 words)",\n'
-            '  "main_companion": "Single specific recurring companion species/colors/detail in English (6-14 words, or empty if story is solo)",\n'
-            '  "hero_visual": "Combined English anchor: SINGLE main hero gender/age + hero_outfit + main_companion (22-36 words)",\n'
-            '  "cover_scene_prompt": "Vibrant English front book cover scene: single main hero in hero_outfit + main_companion + distant iconic plot landmark/magic object from key_beats_10 matching the theme, NO extra close human faces, NO text (25-42 words)",\n'
-            '  "key_beats_10": ["1 короткая строка события 1-й главы", "...ровно 10 кратких строк на русском для глав 1-10"]\n'
+            '  "main_companion": "Exact English species/colors/accessories of ALL recurring companions (8-22 words, or empty if solo)",\n'
+            '  "key_artifact": "Конкретный предмет-ключ с обложки (рус. описание + коротко in English в скобках, 10-20 слов)",\n'
+            '  "world_landmark": "Главное место цели на фоне обложки и в кульминации (10-18 слов)",\n'
+            '  "supporting_character": "1 яркий встречный герой середины сказки (роль, характер, внешний вид, 10-18 слов)",\n'
+            '  "hero_visual": "Combined English anchor: SINGLE main hero gender/age + hero_outfit + main_companion (22-40 words)",\n'
+            '  "cover_scene_prompt": "Cinematic English movie-poster front cover composition: single main hero in hero_outfit using/holding key_artifact + main_companion + distant dramatic world_landmark matching plot, NO extra close human faces, NO text (30-48 words)",\n'
+            '  "key_beats_10": ["1-я гл: локация, деталь брифа и завязка", "...ровно 10 насыщенных сюжетных строк для глав 1-10 с разными локациями"]\n'
             "}"
         )
         fallback_title = (seed_title or "").strip() or _join_hero_title(clean_name, plot.title)
@@ -749,7 +814,7 @@ class StoryWriter:
                 self._client(),
                 system,
                 user_msg,
-                max_tokens=1200,
+                max_tokens=1500,
                 temperature=0.76,
             )
             parsed = _parse_story_json(raw)
@@ -760,6 +825,9 @@ class StoryWriter:
                 moral = _trim_sentence(str(parsed.get("moral") or "") or plot.moral, 240)
                 hero_outfit = str(parsed.get("hero_outfit") or "").strip()[:180]
                 main_companion = str(parsed.get("main_companion") or "").strip()[:180]
+                key_artifact = str(parsed.get("key_artifact") or "").strip()[:180]
+                world_landmark = str(parsed.get("world_landmark") or "").strip()[:180]
+                supporting_character = str(parsed.get("supporting_character") or "").strip()[:180]
                 hero_visual = str(parsed.get("hero_visual") or "").strip() or (
                     f"{hero_outfit}; companion: {main_companion}".strip("; ")
                     or "cozy fairytale adventurer outfit, joyful smile"
@@ -767,7 +835,7 @@ class StoryWriter:
                 cover_scene = str(parsed.get("cover_scene_prompt") or "").strip() or f"{plot.summary} in {theme.world_hint}"
                 raw_beats = parsed.get("key_beats_10")
                 beats_outline = (
-                    [str(b).strip()[:160] for b in raw_beats[:STORY_PAGES_COUNT] if str(b).strip()]
+                    [str(b).strip()[:180] for b in raw_beats[:STORY_PAGES_COUNT] if str(b).strip()]
                     if isinstance(raw_beats, list)
                     else []
                 )
@@ -778,17 +846,23 @@ class StoryWriter:
                     plan_full.hero_outfit = hero_outfit
                     plan_full.main_companion = main_companion
                     plan_full.plot_outline = beats_outline
+                    plan_full.key_artifact = key_artifact
+                    plan_full.world_landmark = world_landmark
+                    plan_full.supporting_character = supporting_character
                     return plan_full
                 return StoryPlan(
                     title=title[:80],
                     moral=moral,
                     hero_visual=hero_visual[:240],
-                    cover_scene_prompt=cover_scene[:320],
+                    cover_scene_prompt=cover_scene[:360],
                     pages=[],
                     archetype_id=chosen_arch,
                     hero_outfit=hero_outfit,
                     main_companion=main_companion,
                     plot_outline=beats_outline,
+                    key_artifact=key_artifact,
+                    world_landmark=world_landmark,
+                    supporting_character=supporting_character,
                 )
         except Exception as exc:
             log.info("story_writer cover outline fallback used: %s", exc)
@@ -819,6 +893,9 @@ class StoryWriter:
         plot_outline: list[str] | None = None,
         hero_outfit: str = "",
         main_companion: str = "",
+        key_artifact: str = "",
+        world_landmark: str = "",
+        supporting_character: str = "",
         avoid_books: list[str] | None = None,
     ) -> StoryPlan:
         clean_name = (hero_name or "").strip()[:40] or "Малыш"
@@ -857,7 +934,11 @@ class StoryWriter:
         visual_hint = (hero_visual or "").strip()
         outfit_anchor = (hero_outfit or "").strip()[:180]
         comp_anchor = (main_companion or "").strip()[:180]
-        clean_outline = [str(b).strip()[:160] for b in (plot_outline or ()) if str(b).strip()][:STORY_PAGES_COUNT]
+        artifact_anchor = (key_artifact or "").strip()[:180]
+        landmark_anchor = (world_landmark or "").strip()[:180]
+        support_anchor = (supporting_character or "").strip()[:180]
+        pet_ban = _pet_exclusion_rule(clean_facts, clean_custom)
+        clean_outline = [str(b).strip()[:180] for b in (plot_outline or ()) if str(b).strip()][:STORY_PAGES_COUNT]
         outline_block = (
             "УТВЕРЖДЁННЫЙ ПОСТРАННЫЙ ПЛАН ИЗ ОБЛОЖКИ (обязательно раскрой каждую сцену 1–10 последовательно, без выпадений):\n"
             + "\n".join(f"• Глава {idx}: {beat}" for idx, beat in enumerate(clean_outline, start=1))
@@ -882,13 +963,16 @@ class StoryWriter:
             f"Мир и тема: {theme.label} ({theme.world_hint})\n"
             f"Сюжетная завязка: {plot.title} — {plot.summary}\n"
             f"Драматургический архетип ({chosen_arch}): {arch_desc}\n"
-            f"Утверждённая сцена обложки (читатель купил книгу с этой обложкой — сюжет обязан состыковаться с ней!): {cover_anchor or plot.summary}\n"
+            f"Утверждённая сцена обложки (читатель купил книгу с этой обложкой — все детали обложки ОБЯЗАНЫ ожить в сказке!): {cover_anchor or plot.summary}\n"
+            f"Ключевой предмет/артефакт с обложки (ОБЯЗАТЕЛЬНО работает в главах 1–2, 5–6 и кульминации 8!): {artifact_anchor or 'ключевой предмет с обложки'}\n"
+            f"Главное место-ориентир с обложки (доберитесь сюда в гл. 7–9!): {landmark_anchor or 'главная точка мира'}\n"
+            f"Встречный персонаж середины истории (гл. 4–6, живой характер и диалог!): {support_anchor or 'яркий местный житель/хранитель'}\n"
             f"Одежда героя с обложки (НЕ МЕНЯТЬ по ходу сказки!): {outfit_anchor or visual_hint or 'согласуй с погодой и обложкой'}\n"
-            f"Главный спутник с обложки (СТРОГО сохраняй ЭТОГО спутника в главах 1–10; ЗАПРЕЩЕНО в 3-й главе подменять его другим случайным зверьком!): {comp_anchor or 'если на обложке/в деталях есть спутник — веди именно его'}\n"
+            f"Главные спутники с обложки (СТРОГО сохраняй ЭТИХ спутников в главах 1–10; НЕ сажай питомца в сумку-переноску на груди — пусть свободно бегает, прыгает, выслеживает, действует!): {comp_anchor or 'если на обложке/в деталях есть спутники — веди именно их'}\n"
             f"Общий визуальный якорь: {visual_hint or 'согласуй с обложкой и деталями семьи'}\n"
             f"Смысловой ориентир (вывод): {plot.moral}\n"
             f"Стиль иллюстраций: {style.label}\n"
-            f"Личные детали/питомцы/игрушки героя от семьи (вплети органично и грамотно в правильном падеже в 1-й, 3-й и 7–8-й главах): "
+            f"Личные детали, хобби, гаджеты (телефон и т.п.) и питомцы от семьи — ВСЁ ПОЛНОСТЬЮ РАЗРЕШЕНО, органично вплети в завязку, середину и развязку: "
             f"{clean_facts or 'не указаны — придумай тёплую бытовую деталь (вязаный шарф, фонарик, карманный талисман)'}\n"
             f"Особая идея: {clean_custom or 'нет'}\n"
             f"{avoid_block}"
@@ -896,9 +980,11 @@ class StoryWriter:
             f"{outline_block}"
             f"ОБЯЗАТЕЛЬНАЯ ДРАМАТУРГИЯ ПО 10 РАЗВОРОТАМ:\n{beats_text}\n\n"
             "ХУДОЖЕСТВЕННЫЕ И ЛОГИЧЕСКИЕ ПРАВИЛА:\n"
-            "• КРИТИЧНО ПРО ПИТОМЦЕВ И СПУТНИКА: главный спутник с обложки (и все питомцы/игрушки семьи) идут в путешествие ВМЕСТЕ с героем через главы 1–10! ЗАПРЕЩЕНО оставлять их «дома» или в 3-й главе внезапно придумывать нового главного зверька вместо того, кто уже нарисован на обложке!\n"
-            "• КРИТИЧНО ПРО ЭПИЗОДИЧЕСКИХ ГЕРОЕВ: если по сюжету в одной главе встречается старушка/мастер/хранитель, чётко укажи его пол, возраст и роль, чтобы художник нарисовал именно этого персонажа рядом с героем.\n"
-            "• Вставь живые короткие реплики героев — сказку будут читать вслух перед сном.\n"
+            f"{('• ' + pet_ban + chr(10)) if pet_ban else ''}"
+            "• КРИТИЧНО ПРО ПИТОМЦЕВ И СПУТНИКА: ВСЕ питомцы/игрушки с обложки и из анкеты участвуют вместе с героем свободно и живо (крадутся, приносят предмет, находят скрытую дверь, подбадривают) — НЕ запирай питомца в сумку-переноску на груди!\n"
+            "• КРИТИЧНО ПРО СЦЕНЫ: каждая новая глава (1–10) меняет обстановку, действие рук и свет — избегай однообразной ходьбы по лестницам/улицам на 4 главы подряд и не повторяй за столом в финале (гл. 10) точную сцену старта (гл. 1)!\n"
+            "• КРИТИЧНО ПРО ЭПИЗОДИЧЕСКИХ ГЕРОЕВ: если по сюжету встречается персонаж (хранитель, старушка, мастер), чётко назови его пол, возраст и роль, чтобы художник нарисовал именно этого персонажа рядом с героем.\n"
+            "• Вставь живые короткие реплики героев и тёплую притчевую мораль без пафосных нотаций («да, я молодец!»).\n"
             "• Текст страницы и события чётко согласованы (если в тексте предмет унесло ветром — в сцене он улетает, а не лежит спокойно в руках).\n\n"
             "Сформируй JSON (иллюстрации распишет отдельный художник позже, пиши здесь только название, мораль, образ героя и 10 глав текста):\n"
             "{\n"
@@ -931,6 +1017,9 @@ class StoryWriter:
                 plan_norm.archetype_id = chosen_arch
                 plan_norm.hero_outfit = outfit_anchor or str(parsed.get("hero_outfit") or "").strip()[:180]
                 plan_norm.main_companion = comp_anchor or str(parsed.get("main_companion") or "").strip()[:180]
+                plan_norm.key_artifact = artifact_anchor
+                plan_norm.world_landmark = landmark_anchor
+                plan_norm.supporting_character = support_anchor
                 if clean_outline:
                     plan_norm.plot_outline = clean_outline
                 return plan_norm
@@ -950,6 +1039,9 @@ class StoryWriter:
             fb.hero_outfit = outfit_anchor
         if comp_anchor:
             fb.main_companion = comp_anchor
+        fb.key_artifact = artifact_anchor
+        fb.world_landmark = landmark_anchor
+        fb.supporting_character = support_anchor
         if clean_outline:
             fb.plot_outline = clean_outline
         return fb
@@ -1035,8 +1127,9 @@ class StoryWriter:
         theme_id: str,
         gender: str = "",
         facts: str = "",
+        key_artifact: str = "",
     ) -> StoryPlan:
-        """Финальный агент-критик: проверяет род/склонения, полноту объёма, связность сюжета и мораль."""
+        """Финальный агент-критик: проверяет род/склонения, объём, отсутствие двойников питомцев, артефакт обложки и мораль."""
         age = get_age(age_id)
         theme = get_theme(theme_id)
         clean_facts = _clean_facts_phrase(facts)
@@ -1051,16 +1144,18 @@ class StoryWriter:
             if suspected_typos
             else ""
         )
+        pet_ban = _pet_exclusion_rule(clean_facts)
+        pet_rule = f" {pet_ban}" if pet_ban else ""
+        art_note = f" Ключевой предмет с обложки ({key_artifact}) обязан реально работать в сюжете!" if key_artifact else ""
         system = (
             "Ты — строгий литературный критик, детский психолог и корректор высшего класса. "
             "Перед печатью подарочной книги проверь и при необходимости ИСПРАВЬ всю сказку из 10 глав по 4 критериям:\n"
             f"1) РОД И РУССКИЙ ЯЗЫК: {gender_rule} Исправь любую ошибку в окончаниях глаголов/прилагательных, падежах и буквах имени «{hero_name}»{typo_note} "
             "и корявую подстановку деталей из анкеты (никогда не оставляй «любил Есть ...» или сухие повторы).\n"
             f"2) ОБЪЁМ И РИТМ: каждая глава должна быть живой, цельной и содержать {age.words_per_page} (не менее {age.min_words} слов). "
-            "Если какая-то глава короче, куцая или состоит из общих фраз («сделал шаг, понял секрет») — допиши полноценную сказочную сцену!\n"
-            "3) СВЯЗНОСТЬ И СЮЖЕТ: завязка (1–2) -> спутники/детали семьи (1–3) -> препятствие и тупик (5–6) -> "
-            "добрый выбор героя (7) -> кульминация (8) -> тёплое завершение и смысл (9–10). Все питомцы семьи должны участвовать в истории, а не пропадать и не сидеть дома. "
-            "Если в тексте говорится, что герой потерял предмет или кого-то нет рядом — сюжет должен быть логичным.\n"
+            "Если какая-то глава короче, куцая или состоит из общих фраз — допиши полноценную сказочную сцену!\n"
+            f"3) СВЯЗНОСТЬ И АНТИ-ДВОЙНИК: завязка (1–2) -> детали семьи и спутники (1–3) -> препятствие/встречный персонаж (4–6) -> "
+            f"выбор героя (7) -> кульминация (8) -> тёплый финал (9–10). Все питомцы семьи действуют живо (не в переноске на груди всю книгу!).{pet_rule}{art_note} Гаджеты/хобби из брифа (например, телефон) СОХРАНЯЙ органично!\n"
             "4) НАЗВАНИЕ И МОРАЛЬ: если название книги уже утверждено — СОХРАНИ его без изменений! Мораль — 1 цельная законченная фраза (до 180 символов), без обрыва слов.\n"
             "Отвечай СТРОГО одним валидным JSON-объектом."
         )
@@ -1141,6 +1236,13 @@ class StoryWriter:
                         pages=merged,
                         cast_lock=plan.cast_lock,
                         song_prompt=plan.song_prompt,
+                        archetype_id=plan.archetype_id,
+                        hero_outfit=plan.hero_outfit,
+                        main_companion=plan.main_companion,
+                        plot_outline=list(plan.plot_outline or []),
+                        key_artifact=plan.key_artifact,
+                        world_landmark=plan.world_landmark,
+                        supporting_character=plan.supporting_character,
                     )
         except Exception as exc:
             log.info("story_writer critic skipped cleanly: %s", exc)
@@ -1157,27 +1259,24 @@ class StoryWriter:
         gender: str = "",
         facts: str = "",
     ) -> StoryPlan:
-        """Отдельный агент «Художник-иллюстратор»: 10 разных локаций и ракурсов без клонирования фона обложки."""
+        """Режиссёрская раскадровка: 10 живых сюжетных сцен с конкретными деталями главы, разными планами, светом и эмоциями."""
         age = get_age(age_id)
         theme = get_theme(theme_id)
         style = get_style(style_id)
         is_girl = _resolve_is_girl(gender, hero_name)
         g_word = "girl" if is_girl is True else ("boy" if is_girl is False else "child")
         clean_facts = _clean_facts_phrase(facts)
+        shots_text = "\n".join(_PAGE_SHOT_DIRECTIVES)
         system = (
-            "You are the Lead Children's Book Art Director & Storyboard Artist. "
-            "The image generator receives BOTH Reference image 1 (hero portrait photo for exact face, age, and likeness) "
-            "AND Reference image 2 (approved book cover for consistent hero outfit design, exact artistic medium style, and cover pet/toy):\n"
-            f"1) Create a clear English `cast_lock`: the SINGLE {g_word} hero wearing the exact outfit from the cover "
-            "PLUS exact fixed species, fur/feather color, and outfit/accessory of EVERY recurring storybook companion "
-            "(for example: `orange tabby cat wearing round gold glasses and a forest-green wool cape` — keep the EXACT same companion look across scenes!).\n"
-            "2) Write 10 DISTINCT English `illustration_prompt` descriptions matching EACH Russian chapter verbatim:\n"
-            "   • STRICT HERO & COVER TRANSFER: Begin EVERY scene naming `ONLY ONE main hero matching Reference 1 face/age and Reference 2 outfit` plus ONLY the animals/props appearing in THAT chapter's text. New chapter creatures (owls, fish, bunnies, firebirds) can appear cleanly in their chapters without breaking the hero's outfit.\n"
-            "   • COMPLETELY NEW SCENE & CAMERA ANGLE: Replace the cover room/backdrop with a fresh plot location and dynamic angle on every page.\n"
-            "   • GROUNDED PHYSICS & SPATIAL STAGING (CRITICAL): Stone wells, houses, oaks, trails, and cottages MUST sit on solid dry grassy/forest ground NEXT TO water — NEVER submerged inside lake water! "
-            "Fish/aquatic creatures MUST stay inside water ponds/streams or splashing at the surface — NEVER float in mid-air inside dry forests.\n"
-            "   • ANATOMY LIMIT: Characters hold AT MOST ONE item per scene; never combine two held props with reaching (prevents 3-arm artifacts).\n"
-            "   • WIDE SPREAD READY: Describe scenery that naturally breathes into calm open sky/mist/clearing along one side so printed text can sit seamlessly over an airy atmospheric backdrop.\n"
+            "You are a World-Class Children's Picture-Book Director & Storyboard Artist (Pixar / Studio Ghibli visual storytelling level). "
+            "Your #1 job is preventing repetitive waist-up cover clones across the 10 chapters! Every illustration MUST visually tell THAT specific chapter's concrete event, location, props, light, and emotion:\n"
+            f"1) Create a concise English `cast_lock`: SINGLE {g_word} hero in cover outfit + exact fixed breed/colors/accessories of recurring companions from the story "
+            "(zero rooms or poses inside `cast_lock`).\n"
+            "2) Write 10 VIVID, SCENE-SPECIFIC English `illustration_prompt` paragraphs (55–80 words each) strictly following BOTH each Russian chapter text AND the 10-shot camera blueprint below:\n"
+            "   • STRICT ANTI-CLONE COMPOSITION RULE: NEVER line up hero + pets in a static waist-up front portrait staring at the camera! Follow the chapter's assigned shot scale & angle (wide full-body landscape 25-35% hero height, low-angle upward shot, over-the-shoulder view, dramatic shadow-and-light passage, close hand/action moment).\n"
+            "   • EXACT STORY ACTION, PROPS & CHARACTERS: Describe what the hero's hands are doing (drawing in glowing sketchbook/phone, holding artifact, grabbing harness, opening locked hatch), exact species/positions of active companions (moving freely — running ahead, peering up, curling nearby — NO chest pet-carrier bags!), AND any chapter supporting character or marvel (clearly described so nobody looks like a duplicate of the hero's pet!).\n"
+            "   • EXACT SETTING, WEATHER & LIGHTING: Match the chapter's mood and environment faithfully (narrow shadowy passage with dim echoes, rainy twilight rooftops, icy glass tower pinnacle, warm lamp-lit room — NEVER recycle the same sunny peach sunset castle on all 10 pages).\n"
+            "   • GROUNDED PHYSICS & ANATOMY: Houses/wells stand on dry ground next to water; fish stay in water; AT MOST ONE held item per hand/scene.\n"
             "Reply STRICTLY with one valid JSON object without markdown."
         )
         scenes_brief = [
@@ -1185,7 +1284,6 @@ class StoryWriter:
                 "page": idx + 1,
                 "scene_title": p.get("scene_title", ""),
                 "text": p.get("text", ""),
-                "old_prompt": p.get("illustration_prompt", ""),
             }
             for idx, p in enumerate(plan.pages[:STORY_PAGES_COUNT])
         ]
@@ -1194,16 +1292,20 @@ class StoryWriter:
             f"Hero: {hero_name} ({g_word}, age: {age.label})\n"
             f"Theme world: {theme.label} — {theme.world_hint}\n"
             f"Art style: {style.label} — {style.short_hint}\n"
-            f"User facts/companions/toys (preserve exact companions/count if any): {clean_facts or 'none specified'}\n"
+            f"Key cover artifact: {plan.key_artifact or 'see cover'}\n"
+            f"Key landmark: {plan.world_landmark or 'see story'}\n"
+            f"Supporting character: {plan.supporting_character or 'see chapter text'}\n"
+            f"User facts/companions/props (exact count & hobbies/gadgets preserved): {clean_facts or 'none specified'}\n"
             f"Existing hero_visual: {plan.hero_visual}\n"
-            f"Cover backdrop already used (DO NOT clone this room on pages 1–9): {plan.cover_scene_prompt}\n\n"
+            f"Cover scene ALREADY used (NEVER repeat this pose/setting on pages 1-10!): {plan.cover_scene_prompt}\n\n"
+            f"MANDATORY 10-SHOT CAMERA & LIGHTING BLUEPRINT:\n{shots_text}\n\n"
             f"Story pages:\n{json.dumps(scenes_brief, ensure_ascii=False)}\n\n"
             "Return JSON strictly:\n"
             "{\n"
-            '  "cast_lock": "Short English description of hero outfit + exact recurring companions/toys (zero rooms/furniture)",\n'
+            '  "cast_lock": "Concise English outfit + exact recurring companions look ONLY (zero backdrops/poses)",\n'
             '  "song_prompt": "Готовое описание песни/колыбельной для Suno на русском (250-400 симв.: имя/пол героя, питомцы, название и настроение сказки)",\n'
             '  "pages": [\n'
-            '    {"page": 1, "illustration_prompt": "Rich English Art-Director scene (35-55 words): distinct setting, distinct camera framing, candid action, lighting, NO text"}\n'
+            '    {"page": 1, "illustration_prompt": "Detailed 55-80 word English visual brief matching shot #1, exact action, props, companions in motion, exact setting, time-of-day lighting, and authentic emotion, NO text"}\n'
             "  ]\n"
             "}\n"
             f"Must contain exactly {STORY_PAGES_COUNT} items in `pages`."
@@ -1213,7 +1315,7 @@ class StoryWriter:
                 self._client(),
                 system,
                 user_msg,
-                max_tokens=2800,
+                max_tokens=3600,
                 temperature=0.72,
             )
             parsed = _parse_story_json(raw)
@@ -1240,6 +1342,13 @@ class StoryWriter:
                     pages=directed,
                     cast_lock=cast_lock,
                     song_prompt=song_prompt,
+                    archetype_id=plan.archetype_id,
+                    hero_outfit=plan.hero_outfit,
+                    main_companion=plan.main_companion,
+                    plot_outline=list(plan.plot_outline or []),
+                    key_artifact=plan.key_artifact,
+                    world_landmark=plan.world_landmark,
+                    supporting_character=plan.supporting_character,
                 )
         except Exception as exc:
             log.info("story_writer direct_illustrations fallback used: %s", exc)
@@ -1369,7 +1478,8 @@ class StoryWriter:
             else (
                 "5) Unwanted text leakage: fail if large cover title words, golden ribbons/title plaques from the book cover, or garbled text captions appear anywhere on this interior illustration.\n"
                 "6) Supporting cast & scene accuracy: verify secondary characters and animals named in Chapter text match visibly "
-                "(e.g., if Chapter text describes старушка/бабушка/девочка, FAIL if drawn as a bearded old man/gnome; if Chapter text names a fox vs cat vs owl, fail if drawn as a completely wrong animal)."
+                "(e.g., if Chapter text describes старушка/бабушка/девочка, FAIL if drawn as a bearded old man/gnome; if Chapter text names an owl vs dragon vs fox, fail if drawn as a duplicate of the hero's own pet).\n"
+                "7) Scene fidelity check: fail ONLY if the lighting/setting blatantly contradicts the Scene brief (e.g., brief calls for a dark narrow passage/alley or wide distant city shot, yet the image is a bright sunny balcony cover portrait clone)."
             )
         )
         json_schema = (
@@ -1522,6 +1632,13 @@ def story_needs_critic(
             return True
     if _find_suspected_name_typos(page_texts, hero_name, ignore_text=facts):
         return True
+    # Проверка на случайный ввод второго безымянного животного того же вида, что и питомец семьи
+    low_facts = (facts or "").lower()
+    joined_pages = " ".join(page_texts).lower()
+    for _lbl, danger_stems in _detect_user_pet_species(facts):
+        for stem in danger_stems:
+            if stem in joined_pages and stem not in low_facts:
+                return True
     return False
 
 
