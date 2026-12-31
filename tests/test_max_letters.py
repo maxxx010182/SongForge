@@ -123,7 +123,10 @@ def test_keep_letters_follow_the_fourteen_days():
     assert fresh == "Демо ещё на месте. Послушать можно в фонотеке."
     assert keep_letter(plain, "d1") == fresh
     heard = keep_letter(mom, "d1", listened=True)
-    assert heard == fresh
+    assert heard != fresh
+    assert "фонотеке" in heard.lower()
+    assert "полные версии" in heard.lower()
+    assert keep_letter(biz, "d1", listened=True) == heard
     assert "₽" not in heard
     day4 = keep_letter(mom, "d4")
     assert day4 == "Оба варианта всё ещё можно послушать."

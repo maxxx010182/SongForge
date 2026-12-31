@@ -380,6 +380,28 @@ def init_db() -> None:
         )
         conn.execute(
             """
+            CREATE TABLE IF NOT EXISTS email_followups (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                generation_id TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                due_at TEXT NOT NULL,
+                sent_at TEXT,
+                canceled_at TEXT,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_email_followups_due "
+            "ON email_followups(due_at)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_email_followups_gen "
+            "ON email_followups(generation_id)"
+        )
+        conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS image_cards (
                 id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL,
@@ -892,6 +914,10 @@ def _migrate_users_columns(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE users ADD COLUMN consent_at TEXT")
     if "consent_version" not in existing:
         conn.execute("ALTER TABLE users ADD COLUMN consent_version TEXT")
+    if "email_unsubscribed" not in existing:
+        conn.execute(
+            "ALTER TABLE users ADD COLUMN email_unsubscribed INTEGER NOT NULL DEFAULT 0"
+        )
     attrib_cols = {
         "last_yclid": "TEXT",
         "last_utm_source": "TEXT",

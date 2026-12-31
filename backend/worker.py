@@ -10,6 +10,7 @@ from backend.services.max_bot import MaxBot
 from backend.services.music_poll_service import MusicPollService
 from backend.services.story_max_bot import StoryMaxBot
 from backend.services.story_service import StoryService
+from backend.services.telegram_bot import TelegramBot
 from backend.settings import WORKER_POLL_INTERVAL_SEC
 
 NUDGE_EVERY_SEC = 30
@@ -70,6 +71,7 @@ def process_due_story_jobs(
 def run_forever() -> None:
     poll_service = MusicPollService()
     max_bot = MaxBot()
+    telegram_bot = TelegramBot()
     story_service = StoryService()
     story_bot = StoryMaxBot(story=story_service)
     last_nudge = 0.0
@@ -102,22 +104,34 @@ def run_forever() -> None:
             try:
                 sent = max_bot.process_due_nudges()
                 extra = max_bot.process_due_followups()
+                tg_nudged = telegram_bot.process_due_nudges()
+                tg_extra = telegram_bot.process_due_followups()
                 story_nudged = story_bot.process_due_nudges()
-                if sent or extra or story_nudged:
+                if sent or extra or tg_nudged or tg_extra or story_nudged:
                     log.info(
-                        "MAX nudges sent: %s followups: %s story: %s",
+                        "Bot nudges sent: max=%s+%s tg=%s+%s story=%s",
                         sent,
                         extra,
+                        tg_nudged,
+                        tg_extra,
                         story_nudged,
                     )
             except Exception:
-                log.exception("MAX nudge pass failed")
+                log.exception("Messenger nudge pass failed")
             try:
                 from backend.services.broadcast_service import drain_broadcasts
 
                 drain_broadcasts()
             except Exception:
                 log.exception("MAX broadcast pass failed")
+            try:
+                from backend.services.email_followup_service import EmailFollowupService
+
+                emailed = EmailFollowupService().process_due()
+                if emailed:
+                    log.info("Email followups sent: %s", emailed)
+            except Exception:
+                log.exception("Email followup pass failed")
             try:
                 from backend.services.studio_image_service import StudioImageService
 

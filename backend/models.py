@@ -303,6 +303,7 @@ class MeResponse(BaseModel):
     messenger_genre: str = ""
     messenger_mood: str = ""
     messenger_voice: str = ""
+    messenger_bridge_token: str = ""
     yandex_metrika_id: str = ""
 
 

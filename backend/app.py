@@ -114,6 +114,7 @@ from backend.services.max_bot import MaxBot
 from backend.services.messenger_service import MessengerService, webhook_secret
 from backend.services.story_image_engine import resolve_temp_ref
 from backend.services.story_max_bot import StoryMaxBot, story_webhook_secret
+from backend.services.telegram_bot import TelegramBot, telegram_webhook_secret
 from backend.services.story_service import verify_story_pdf_sig
 from backend.services.beta_guards import BetaGuards
 from backend.services.generation_quota_service import GenerationQuotaService
@@ -189,6 +190,7 @@ job_queue = JobQueue()
 music_poll_service = MusicPollService()
 messenger_service = MessengerService()
 max_bot = MaxBot(auth=auth_service, messenger=messenger_service)
+telegram_bot = TelegramBot(auth=auth_service, messenger=messenger_service)
 story_max_bot = StoryMaxBot()
 _STORY_WEBHOOK_POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix="story-wh")
 
@@ -200,13 +202,17 @@ async def lifespan(_app: FastAPI):
     except Exception:
         log.exception("MAX webhook subscribe failed")
     try:
+        await run_in_threadpool(telegram_bot.subscribe_webhook)
+    except Exception:
+        log.exception("Telegram webhook subscribe failed")
+    try:
         await run_in_threadpool(story_max_bot.subscribe_webhook)
     except Exception:
         log.exception("Story MAX webhook subscribe failed")
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.253", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.254", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -1368,6 +1374,7 @@ async def health():
         "service": "SongForge",
         "version": app.version,
         "max_bot": bool(MAX_BOT_TOKEN),
+        "telegram_bot": bool(TELEGRAM_BOT_TOKEN),
         "redis": job_queue.ping(),
         "s3": StorageService().enabled(),
         "generating": history.count_generating(),
@@ -1404,6 +1411,25 @@ async def max_webhook(request: Request):
         await run_in_threadpool(max_bot.handle_payload, payload)
     except Exception:
         log.exception("MAX webhook handler failed")
+    return {"ok": True}
+
+
+@app.post("/api/webhooks/telegram")
+async def telegram_webhook(request: Request):
+    if not TELEGRAM_BOT_TOKEN:
+        raise HTTPException(status_code=503, detail="Telegram bot is not configured")
+    secret = telegram_webhook_secret()
+    incoming = (request.headers.get("x-telegram-bot-api-secret-token") or "").strip()
+    if not secret or not incoming or not hmac.compare_digest(incoming, secret):
+        raise HTTPException(status_code=403, detail="Forbidden")
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = None
+    try:
+        await run_in_threadpool(telegram_bot.handle_payload, payload)
+    except Exception:
+        log.exception("Telegram webhook handler failed")
     return {"ok": True}
 
 
@@ -2713,6 +2739,7 @@ async def get_me(
         messenger_genre=handoff.get("genre") or "",
         messenger_mood=handoff.get("mood") or "",
         messenger_voice=handoff.get("voice") or "",
+        messenger_bridge_token=messenger_service.make_wait_token(user["id"]) if user else "",
         yandex_metrika_id=YANDEX_METRIKA_ID,
     )
 
@@ -2961,11 +2988,12 @@ def _complete_login(
 
 @app.get("/api/auth/providers", response_model=AuthProvidersResponse)
 async def auth_providers():
+    tg_handle = TELEGRAM_BOT_USERNAME.lstrip("@") if (TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_USERNAME) else ""
     return AuthProvidersResponse(
         email_enabled=True,
         email_smtp=email_service.is_configured(),
         telegram_enabled=_telegram_auth_ready(),
-        telegram_bot_username=TELEGRAM_BOT_USERNAME if _telegram_auth_ready() else "",
+        telegram_bot_username=tg_handle,
         vk_enabled=_vk_auth_ready(),
     )
 
@@ -3180,9 +3208,14 @@ async def vk_auth_callback(
         return redirect
 
 
-def _safe_max_next(next_path: str | None, open_to: str | None) -> str:
+def _safe_max_next(
+    next_path: str | None, open_to: str | None, gen_id: str | None = None
+) -> str:
     dest = (open_to or "").strip().lower()
     if dest in {"listen", "expert"}:
+        g = (gen_id or "").strip()
+        if g and g.replace("-", "").replace("_", "").isalnum():
+            return f"/?auth=ok&open={dest}&gen={g}"
         return f"/?auth=ok&open={dest}"
     path = (next_path or "").strip()
     base_path, _, query = path.partition("?")
@@ -3198,21 +3231,34 @@ async def auth_max(
     m: str | None = None,
     open: str | None = None,
     next: str | None = None,
+    gen: str | None = None,
     guest_id: str = Depends(get_guest_id),
 ):
     token = (m or "").strip()
     contact = messenger_service.verify_login_token(token) if token else None
-    if contact and not contact.get("user_id") and contact.get("messages_ok") and contact.get("max_user_id"):
-        user = auth_service.ensure_max_user(
-            max_user_id=str(contact["max_user_id"]),
-            name=str(contact.get("name") or ""),
-            consent_accepted=True,
-        )
-        contact = messenger_service.accept(
-            contact,
-            user_id=user["id"],
-            name=str(contact.get("name") or ""),
-        )
+    if contact and not contact.get("user_id") and contact.get("messages_ok"):
+        if contact.get("max_user_id"):
+            user = auth_service.ensure_max_user(
+                max_user_id=str(contact["max_user_id"]),
+                name=str(contact.get("name") or ""),
+                consent_accepted=True,
+            )
+            contact = messenger_service.accept(
+                contact,
+                user_id=user["id"],
+                name=str(contact.get("name") or ""),
+            )
+        elif contact.get("tg_user_id"):
+            user = auth_service.ensure_telegram_user(
+                telegram_id=str(contact["tg_user_id"]),
+                first_name=str(contact.get("name") or ""),
+                consent_accepted=True,
+            )
+            contact = messenger_service.accept(
+                contact,
+                user_id=user["id"],
+                name=str(contact.get("name") or ""),
+            )
     if not contact or not contact.get("user_id"):
         return RedirectResponse(f"{SITE_URL}/?auth_error=max")
     user = auth_service.get_user_by_id(contact["user_id"])
@@ -3221,7 +3267,7 @@ async def auth_max(
     if contact.get("messages_ok"):
         auth_service.record_consent(user["id"])
     session_token = auth_service.create_session(user["id"])
-    loc = _safe_max_next(next, open)
+    loc = _safe_max_next(next, open, gen)
     redirect = RedirectResponse(loc)
     redirect.set_cookie(AuthService.COOKIE_NAME, session_token, **_session_cookie_kwargs())
     try:
@@ -3235,6 +3281,67 @@ async def auth_max(
     except Exception as link_exc:
         log.warning("MAX guest linking failed (login still succeeded): %s", link_exc)
     return redirect
+
+
+@app.get("/api/auth/email-magic")
+async def auth_email_magic(
+    t: str | None = None,
+    guest_id: str = Depends(get_guest_id),
+):
+    from urllib.parse import urlencode
+    from backend.services.email_followup_service import verify_magic_token
+
+    parsed = verify_magic_token((t or "").strip())
+    if not parsed:
+        return RedirectResponse(f"{SITE_URL}/?auth=email")
+    user_id, generation_id = parsed
+    user = auth_service.get_user_by_id(user_id)
+    if not user:
+        return RedirectResponse(f"{SITE_URL}/?auth=email")
+    session_token = auth_service.create_session(user["id"])
+    params = {"auth": "ok", "open": "listen"}
+    if generation_id and generation_id.replace("-", "").replace("_", "").isalnum():
+        params["gen"] = generation_id
+    redirect = RedirectResponse(f"{SITE_URL}/?{urlencode(params)}")
+    redirect.set_cookie(AuthService.COOKIE_NAME, session_token, **_session_cookie_kwargs())
+    try:
+        cabinet.link_guest_generations(guest_id=guest_id, user_id=user["id"])
+        generation_quota.sync_guest_trial_on_login(guest_id=guest_id, user_id=user["id"])
+    except Exception:
+        pass
+    return redirect
+
+
+@app.api_route("/api/email/unsubscribe", methods=["GET", "POST"])
+async def email_unsubscribe(request: Request, t: str | None = None):
+    from backend.services.email_followup_service import (
+        EmailFollowupService,
+        verify_unsubscribe_token,
+    )
+
+    user_id = verify_unsubscribe_token((t or "").strip())
+    if not user_id:
+        if request.method == "POST":
+            return PlainTextResponse("invalid token", status_code=400)
+        return HTMLResponse(
+            "<!doctype html><html lang='ru'><meta charset='utf-8'>"
+            "<body style='font-family:sans-serif;padding:32px;background:#09090b;color:#f4f4f5'>"
+            "<h2>Ссылка отписки недействительна</h2>"
+            "<p><a href='/' style='color:#eab308'>Вернуться в студию</a></p>"
+            "</body></html>",
+            status_code=400,
+        )
+    EmailFollowupService().unsubscribe_user(user_id)
+    if request.method == "POST":
+        return PlainTextResponse("unsubscribed", status_code=200)
+    return HTMLResponse(
+        "<!doctype html><html lang='ru'><meta charset='utf-8'>"
+        "<body style='font-family:sans-serif;padding:32px;background:#09090b;color:#f4f4f5'>"
+        "<h2>Вы отписаны от уведомлений о готовых песнях</h2>"
+        "<p style='color:#a1a1aa'>Ваши песни и фонотека по-прежнему доступны на сайте в любое время.</p>"
+        "<p><a href='/' style='color:#eab308'>Открыть студию</a></p>"
+        "</body></html>"
+    )
 async def check_nickname_available(
     display_name: str,
     user: dict | None = Depends(get_optional_user),

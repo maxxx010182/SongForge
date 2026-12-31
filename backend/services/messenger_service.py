@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
+import struct
 import time
 import uuid
 
@@ -21,7 +23,7 @@ from backend.services.nudge_schedule import (
     studio_slots,
 )
 from backend.services.max_api import derive_max_webhook_secret
-from backend.settings import MAX_BOT_TOKEN, MAX_WEBHOOK_SECRET, SITE_URL
+from backend.settings import MAX_BOT_TOKEN, MAX_WEBHOOK_SECRET, SITE_URL, TELEGRAM_BOT_TOKEN
 
 LEGAL_DOC_VERSION = "2026-09-14"
 LOGIN_TTL_SEC = 7 * 24 * 3600
@@ -177,7 +179,7 @@ def webhook_secret() -> str:
 
 
 def _link_secret() -> bytes:
-    raw = (MAX_WEBHOOK_SECRET or MAX_BOT_TOKEN or "dev").strip()
+    raw = (MAX_WEBHOOK_SECRET or MAX_BOT_TOKEN or TELEGRAM_BOT_TOKEN or "dev").strip()
     return hmac.new(b"sf-max-link", raw.encode("utf-8"), hashlib.sha256).digest()
 
 
@@ -311,6 +313,75 @@ class MessengerService:
             ).fetchone()
         return dict(row) if row else None
 
+    def get_by_tg(self, tg_user_id: str | int) -> dict | None:
+        tg_user_id = str(tg_user_id).strip()
+        if not tg_user_id:
+            return None
+        with get_connection() as conn:
+            row = conn.execute(
+                "SELECT * FROM messenger_contacts WHERE tg_user_id = ?",
+                (tg_user_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    @staticmethod
+    def _channel_of(contact: dict) -> str:
+        ch = (contact.get("last_channel") or "").strip()
+        if ch in {"max", "tg"}:
+            return ch
+        if contact.get("tg_user_id") and not contact.get("max_user_id"):
+            return "tg"
+        return "max"
+
+    def make_wait_token(self, user_id: str, ttl_sec: int = 8 * 3600) -> str:
+        """Компактный токен <=48 симв. ([A-Za-z0-9_-]) для ?start=w_<tok> в Telegram и MAX."""
+        uid = (user_id or "").strip()
+        if not uid:
+            return ""
+        exp = int(time.time()) + ttl_sec
+        try:
+            raw_id = b"\x01" + uuid.UUID(uid).bytes + struct.pack(">I", exp)
+        except ValueError:
+            enc = uid.encode("utf-8")
+            if len(enc) > 28:
+                return ""
+            raw_id = b"\x02" + enc + b"\x00" + struct.pack(">I", exp)
+        payload = base64.urlsafe_b64encode(raw_id).decode("ascii").rstrip("=")
+        sig_bytes = hmac.new(_link_secret(), payload.encode("ascii"), hashlib.sha256).digest()
+        sig = base64.urlsafe_b64encode(sig_bytes[:8]).decode("ascii").rstrip("=")
+        return f"{payload}_{sig}"
+
+    def verify_wait_token(self, raw_start: str) -> str | None:
+        tok = (raw_start or "").strip()
+        if tok.startswith("w_"):
+            tok = tok[2:]
+        if "_" not in tok:
+            return None
+        payload, sig = tok.rsplit("_", 1)
+        expected_bytes = hmac.new(
+            _link_secret(), payload.encode("ascii"), hashlib.sha256
+        ).digest()
+        expected_sig = base64.urlsafe_b64encode(expected_bytes[:8]).decode("ascii").rstrip("=")
+        if not hmac.compare_digest(sig, expected_sig):
+            return None
+        try:
+            padded = payload + "=" * (-len(payload) % 4)
+            raw = base64.urlsafe_b64decode(padded.encode("ascii"))
+            tag = raw[:1]
+            if tag == b"\x01" and len(raw) == 21:
+                uid = str(uuid.UUID(bytes=raw[1:17]))
+                exp = struct.unpack(">I", raw[17:21])[0]
+            elif tag == b"\x02" and len(raw) > 6:
+                exp = struct.unpack(">I", raw[-4:])[0]
+                uid = raw[1:-5].decode("utf-8")
+            else:
+                return None
+        except Exception:
+            return None
+        if int(time.time()) > exp or not uid:
+            return None
+        return uid
+
     def get_brief_for_user(self, user_id: str) -> str:
         if not user_id:
             return ""
@@ -384,6 +455,53 @@ class MessengerService:
             ).fetchone()
         return dict(row) if row else None
 
+    def get_tg_contact_for_user(self, user_id: str) -> dict | None:
+        if not user_id:
+            return None
+        with get_connection() as conn:
+            row = conn.execute(
+                """
+                SELECT * FROM messenger_contacts
+                WHERE user_id = ?
+                  AND tg_user_id IS NOT NULL
+                  AND TRIM(tg_user_id) != ''
+                ORDER BY updated_at DESC
+                LIMIT 1
+                """,
+                (user_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def get_deliverable_contacts_for_user(self, user_id: str) -> list[dict]:
+        if not user_id:
+            return []
+        with get_connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM messenger_contacts
+                WHERE user_id = ?
+                  AND messages_ok = 1
+                  AND blocked_at IS NULL
+                  AND stopped_at IS NULL
+                ORDER BY updated_at DESC
+                """,
+                (user_id,),
+            ).fetchall()
+        out: list[dict] = []
+        seen_channels: set[str] = set()
+        for r in rows:
+            item = dict(r)
+            ch = self._channel_of(item)
+            if ch in seen_channels:
+                continue
+            if ch == "tg" and not (item.get("tg_user_id") or "").strip():
+                continue
+            if ch == "max" and not (item.get("max_user_id") or "").strip():
+                continue
+            seen_channels.add(ch)
+            out.append(item)
+        return out
+
     def touch_site(self, user_id: str, *, tz_name: str = "") -> None:
         if not user_id:
             return
@@ -396,8 +514,6 @@ class MessengerService:
                     UPDATE messenger_contacts
                     SET last_site_at = ?, tz_name = ?, updated_at = ?
                     WHERE user_id = ?
-                      AND max_user_id IS NOT NULL
-                      AND TRIM(max_user_id) != ''
                     """,
                     (now, tz, now, user_id),
                 )
@@ -407,8 +523,6 @@ class MessengerService:
                     UPDATE messenger_contacts
                     SET last_site_at = ?, updated_at = ?
                     WHERE user_id = ?
-                      AND max_user_id IS NOT NULL
-                      AND TRIM(max_user_id) != ''
                     """,
                     (now, now, user_id),
                 )
@@ -424,8 +538,6 @@ class MessengerService:
                 UPDATE messenger_contacts
                 SET tz_name = ?, updated_at = ?
                 WHERE user_id = ?
-                  AND max_user_id IS NOT NULL
-                  AND TRIM(max_user_id) != ''
                 """,
                 (tz, now, user_id),
             )
@@ -475,6 +587,95 @@ class MessengerService:
             raise RuntimeError("Не удалось создать карточку MAX")
         return contact
 
+    def get_or_create_by_tg(
+        self,
+        *,
+        tg_user_id: str | int,
+        chat_id: str | int | None = None,
+        name: str = "",
+    ) -> dict:
+        del chat_id, name
+        tg_user_id = str(tg_user_id).strip()
+        existing = self.get_by_tg(tg_user_id)
+        now = utc_now()
+        if existing:
+            return existing
+        contact_id = str(uuid.uuid4())
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO messenger_contacts (
+                    id, user_id, max_user_id, vk_user_id, tg_user_id,
+                    funnel_stage, brief, brief_whom, brief_mood,
+                    brief_detail, brief_sound, brief_voice,
+                    last_channel, max_chat_id, messages_ok,
+                    stopped_at, blocked_at, created_at, updated_at
+                ) VALUES (?, NULL, NULL, NULL, ?, ?, '', '', '', '', '', '', 'tg', NULL, 0, NULL, NULL, ?, ?)
+                """,
+                (contact_id, tg_user_id, STAGE_GATE, now, now),
+            )
+        contact = self.get_by_tg(tg_user_id)
+        if not contact:
+            raise RuntimeError("Не удалось создать карточку Telegram")
+        return contact
+
+    def enable_wait_bridge(
+        self,
+        contact: dict,
+        *,
+        user_id: str = "",
+        name: str = "",
+    ) -> dict:
+        """Связывает открытый из модалки ожидания чат с текущим аккаунтом и включает уведомления."""
+        now = utc_now()
+        uid = (user_id or "").strip()
+        ch = self._channel_of(contact)
+        with get_connection() as conn:
+            if uid and not (contact.get("user_id") or "").strip():
+                conn.execute(
+                    """
+                    UPDATE messenger_contacts
+                    SET user_id = ?, messages_ok = 1, stopped_at = NULL, blocked_at = NULL,
+                        last_channel = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (uid, ch, now, contact["id"]),
+                )
+            else:
+                conn.execute(
+                    """
+                    UPDATE messenger_contacts
+                    SET messages_ok = 1, stopped_at = NULL, blocked_at = NULL,
+                        last_channel = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (ch, now, contact["id"]),
+                )
+            self._add_consent(
+                conn,
+                contact_id=contact["id"],
+                channel=ch,
+                kind="messages",
+                details={"name": name, "from": "wait_bridge"},
+            )
+        return self.get_by_id(contact["id"]) or contact
+
+    def latest_user_generation(self, user_id: str) -> dict | None:
+        if not user_id:
+            return None
+        with get_connection() as conn:
+            row = conn.execute(
+                """
+                SELECT id, status, title, purchased, previewed_at, created_at
+                FROM generations
+                WHERE user_id = ?
+                ORDER BY created_at DESC
+                LIMIT 1
+                """,
+                (user_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
     def _add_consent(
         self,
         conn,
@@ -521,24 +722,27 @@ class MessengerService:
                     messages_ok = 1,
                     stopped_at = NULL, blocked_at = NULL,
                     nudge_step = 0, next_nudge_at = ?,
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (user_id, STAGE_TALK, next_at, now, contact["id"]),
             )
+            ch = self._channel_of(contact)
             self._add_consent(
                 conn,
                 contact_id=contact["id"],
+                channel=ch,
                 kind="legal",
                 details={"name": name},
             )
             self._add_consent(
                 conn,
                 contact_id=contact["id"],
+                channel=ch,
                 kind="messages",
                 details={"name": name},
             )
-        updated = self.get_by_max(contact["max_user_id"])
+        updated = self.get_by_id(contact["id"])
         return updated or contact
 
     def attach_site_user(self, contact: dict, *, user_id: str, name: str = "") -> dict:
@@ -551,25 +755,28 @@ class MessengerService:
                 """
                 UPDATE messenger_contacts
                 SET user_id = ?, messages_ok = 1,
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                   AND (user_id IS NULL OR TRIM(user_id) = '')
                 """,
                 (user_id, now, contact["id"]),
             )
+            ch = self._channel_of(contact)
             self._add_consent(
                 conn,
                 contact_id=contact["id"],
+                channel=ch,
                 kind="legal",
                 details={"name": name, "from": "site"},
             )
             self._add_consent(
                 conn,
                 contact_id=contact["id"],
+                channel=ch,
                 kind="messages",
                 details={"name": name, "from": "site"},
             )
-        updated = self.get_by_max(contact["max_user_id"])
+        updated = self.get_by_id(contact["id"])
         return updated or contact
 
     def resume_messages(self, contact: dict) -> dict:
@@ -583,13 +790,18 @@ class MessengerService:
                         WHEN funnel_stage = ? THEN ?
                         ELSE funnel_stage
                     END,
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (STAGE_STOPPED, STAGE_TALK, now, contact["id"]),
             )
-            self._add_consent(conn, contact_id=contact["id"], kind="messages")
-        return self.get_by_max(contact["max_user_id"]) or contact
+            self._add_consent(
+                conn,
+                contact_id=contact["id"],
+                channel=self._channel_of(contact),
+                kind="messages",
+            )
+        return self.get_by_id(contact["id"]) or contact
 
     def stop(self, contact: dict) -> dict:
         now = utc_now()
@@ -599,13 +811,18 @@ class MessengerService:
                 UPDATE messenger_contacts
                 SET messages_ok = 0, stopped_at = ?, funnel_stage = ?,
                     next_nudge_at = NULL,
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (now, STAGE_STOPPED, now, contact["id"]),
             )
-            self._add_consent(conn, contact_id=contact["id"], kind="stop")
-        return self.get_by_max(contact["max_user_id"]) or contact
+            self._add_consent(
+                conn,
+                contact_id=contact["id"],
+                channel=self._channel_of(contact),
+                kind="stop",
+            )
+        return self.get_by_id(contact["id"]) or contact
 
     def mark_blocked(self, contact: dict) -> None:
         now = utc_now()
@@ -614,7 +831,7 @@ class MessengerService:
                 """
                 UPDATE messenger_contacts
                 SET messages_ok = 0, blocked_at = ?, stopped_at = COALESCE(stopped_at, ?),
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (now, now, now, contact["id"]),
@@ -634,12 +851,12 @@ class MessengerService:
                 """
                 UPDATE messenger_contacts
                 SET segment = ?, funnel_stage = ?, funnel_await = '',
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (segment, next_stage, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def set_stage(self, contact: dict, stage: str) -> dict:
         now = utc_now()
@@ -647,12 +864,12 @@ class MessengerService:
             conn.execute(
                 """
                 UPDATE messenger_contacts
-                SET funnel_stage = ?, funnel_await = '', last_channel = 'max', updated_at = ?
+                SET funnel_stage = ?, funnel_await = '', last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (stage, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def set_await(self, contact: dict, kind: str) -> dict:
         now = utc_now()
@@ -660,12 +877,12 @@ class MessengerService:
             conn.execute(
                 """
                 UPDATE messenger_contacts
-                SET funnel_await = ?, last_channel = 'max', updated_at = ?
+                SET funnel_await = ?, last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (kind or "", now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def set_biz_goal(self, contact: dict, goal: str) -> dict:
         brief = compose_brief_business(
@@ -679,12 +896,12 @@ class MessengerService:
                 UPDATE messenger_contacts
                 SET brief_whom = ?, brief = ?, funnel_stage = ?, funnel_await = '',
                     segment = 'business', nudge_step = 0, next_nudge_at = ?,
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (goal, brief, STAGE_BIZ_DETAIL, next_at, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def set_biz_detail(self, contact: dict, detail: str) -> dict:
         goal = contact.get("brief_whom") or ""
@@ -697,12 +914,12 @@ class MessengerService:
                 UPDATE messenger_contacts
                 SET brief_detail = ?, brief = ?, funnel_stage = ?, funnel_await = '',
                     nudge_step = 0, next_nudge_at = ?,
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (detail, brief, STAGE_BIZ_TONE, next_at, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def set_biz_tone(self, contact: dict, tone: str) -> dict:
         goal = contact.get("brief_whom") or ""
@@ -715,12 +932,12 @@ class MessengerService:
                 UPDATE messenger_contacts
                 SET brief_mood = ?, brief = ?, funnel_stage = ?, funnel_await = '',
                     nudge_step = 0, next_nudge_at = ?,
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (tone, brief, STAGE_VOICE, next_at, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def _gift_brief(self, contact: dict, **overrides: str) -> str:
         whom = overrides.get("brief_whom", contact.get("brief_whom") or "")
@@ -751,12 +968,12 @@ class MessengerService:
                     brief_detail = '', brief_lyrics = '', brief_sound = '', brief_voice = '',
                     brief_genre = '', occasion_key = '', segment = '', funnel_await = '',
                     nudge_step = 0, next_nudge_at = NULL,
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (STAGE_GATE, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def set_whom(self, contact: dict, whom: str, *, detail: str = "", plot: str = "gift") -> dict:
         extra = (detail or "").strip() or (contact.get("brief_detail") or "")
@@ -773,12 +990,12 @@ class MessengerService:
                 UPDATE messenger_contacts
                 SET brief_whom = ?, brief_detail = ?, brief = ?, funnel_stage = ?,
                     segment = ?, funnel_await = '', nudge_step = 0, next_nudge_at = ?,
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (whom, extra, brief, stage, plot, next_at, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def set_occasion(self, contact: dict, mood: str, *, occasion_key: str = "") -> dict:
         next_stage = STAGE_UNSAID if occasion_key == "unsaid" else STAGE_DETAIL
@@ -791,12 +1008,12 @@ class MessengerService:
                 UPDATE messenger_contacts
                 SET brief_mood = ?, occasion_key = ?, brief = ?, funnel_stage = ?,
                     funnel_await = '', nudge_step = 0, next_nudge_at = ?,
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (mood, occasion_key, brief, next_stage, next_at, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def set_theme(self, contact: dict, theme: str, *, theme_key: str = "") -> dict:
         brief = self._gift_brief(contact, brief_mood=theme, segment="just")
@@ -808,12 +1025,12 @@ class MessengerService:
                 UPDATE messenger_contacts
                 SET brief_mood = ?, occasion_key = ?, brief = ?, funnel_stage = ?,
                     segment = 'just', funnel_await = '', nudge_step = 0, next_nudge_at = ?,
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (theme, theme_key, brief, STAGE_DETAIL, next_at, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def set_about(self, contact: dict, about: str) -> dict:
         return self.set_theme(contact, about, theme_key="")
@@ -828,12 +1045,12 @@ class MessengerService:
                 UPDATE messenger_contacts
                 SET brief_genre = ?, brief = ?, funnel_stage = ?,
                     funnel_await = '', nudge_step = 0, next_nudge_at = ?,
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (genre, brief, STAGE_SOUND, next_at, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def start_lullaby_branch(self, contact: dict) -> dict:
         """Запускает персональную мини-ветку колыбельной (минуя взрослые жанры/ритмы)."""
@@ -858,13 +1075,13 @@ class MessengerService:
                     funnel_await = 'lullaby:child',
                     nudge_step = 0,
                     next_nudge_at = ?,
-                    last_channel = 'max',
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END,
                     updated_at = ?
                 WHERE id = ?
                 """,
                 (brief, STAGE_DETAIL, next_at, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def set_lullaby_child(self, contact: dict, child_info: str) -> dict:
         """Сохраняет имя/пол малыша и переводит на шаг любимой игрушки."""
@@ -879,13 +1096,13 @@ class MessengerService:
                     brief = ?,
                     funnel_stage = ?,
                     funnel_await = 'lullaby:toy',
-                    last_channel = 'max',
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END,
                     updated_at = ?
                 WHERE id = ?
                 """,
                 (detail, brief, STAGE_DETAIL, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def finish_lullaby_detail(self, contact: dict, detail: str) -> dict:
         """Фиксирует детали колыбельной и ведёт прямо к выбору голоса."""
@@ -903,13 +1120,13 @@ class MessengerService:
                     funnel_await = '',
                     nudge_step = 0,
                     next_nudge_at = ?,
-                    last_channel = 'max',
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END,
                     updated_at = ?
                 WHERE id = ?
                 """,
                 (detail, brief, STAGE_VOICE, next_at, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def set_mood(self, contact: dict, mood: str, *, occasion_key: str = "") -> dict:
         return self.set_occasion(contact, mood, occasion_key=occasion_key)
@@ -924,12 +1141,12 @@ class MessengerService:
                 UPDATE messenger_contacts
                 SET brief_detail = ?, brief_lyrics = '', brief = ?, funnel_stage = ?,
                     funnel_await = '', nudge_step = 0, next_nudge_at = ?,
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (detail, brief, STAGE_GENRE, next_at, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def set_own_lyrics(self, contact: dict, lyrics: str) -> dict:
         """Старый путь бота. Новые анкеты сюда не пишут."""
@@ -942,12 +1159,12 @@ class MessengerService:
                 UPDATE messenger_contacts
                 SET brief_detail = '', brief_lyrics = ?, brief = ?, funnel_stage = ?,
                     funnel_await = '', nudge_step = 0, next_nudge_at = ?,
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (lyrics, brief, STAGE_GENRE, next_at, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def set_sound(self, contact: dict, sound: str) -> dict:
         brief = self._gift_brief(contact, brief_sound=sound)
@@ -959,12 +1176,12 @@ class MessengerService:
                 UPDATE messenger_contacts
                 SET brief_sound = ?, brief = ?, funnel_stage = ?,
                     funnel_await = '', nudge_step = 0, next_nudge_at = ?,
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (sound, brief, STAGE_VOICE, next_at, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def set_voice(self, contact: dict, voice: str) -> dict:
         brief = self._gift_brief(contact, brief_voice=voice)
@@ -976,12 +1193,12 @@ class MessengerService:
                 UPDATE messenger_contacts
                 SET brief_voice = ?, brief = ?, funnel_stage = ?,
                     funnel_await = '', nudge_step = 0, next_nudge_at = ?,
-                    last_channel = 'max', updated_at = ?
+                    last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?
                 WHERE id = ?
                 """,
                 (voice, brief, STAGE_CONFIRM, next_at, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def mark_sent_to_site(self, contact: dict) -> dict:
         now = utc_now()
@@ -991,21 +1208,32 @@ class MessengerService:
             conn.execute(
                 """
                 UPDATE messenger_contacts
-                SET funnel_stage = ?, last_channel = 'max', updated_at = ?,
+                SET funnel_stage = ?, last_channel = CASE WHEN TRIM(COALESCE(last_channel, '')) != '' THEN last_channel WHEN tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' THEN 'tg' ELSE 'max' END, updated_at = ?,
                     nudge_step = 0, next_nudge_at = ?, nudge_anchor_at = ?
                 WHERE id = ?
                 """,
                 (STAGE_SENT, now, next_at, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def note_studio_opened(self, contact: dict) -> dict:
         """Открыл студию. Вечер письма уже стоит, дату не сдвигаем."""
         return contact
 
-    def list_due_nudges(self, *, limit: int = 20) -> list[dict]:
+    def list_due_nudges(self, *, channel: str = "max", limit: int = 20) -> list[dict]:
         now = utc_now()
         limit = max(1, min(int(limit), 50))
+        ch = (channel or "max").strip()
+        if ch == "tg":
+            ch_sql = (
+                "AND tg_user_id IS NOT NULL AND TRIM(tg_user_id) != '' "
+                "AND last_channel = 'tg'"
+            )
+        else:
+            ch_sql = (
+                "AND max_user_id IS NOT NULL AND TRIM(max_user_id) != '' "
+                "AND COALESCE(NULLIF(last_channel, ''), 'max') = 'max'"
+            )
         with get_connection() as conn:
             rows = conn.execute(
                 f"""
@@ -1017,6 +1245,7 @@ class MessengerService:
                   AND blocked_at IS NULL
                   AND funnel_stage NOT IN (?, ?)
                   AND COALESCE(nudge_step, 0) < 9
+                  {ch_sql}
                 ORDER BY next_nudge_at ASC
                 LIMIT {limit}
                 """,
@@ -1030,7 +1259,7 @@ class MessengerService:
         step = int(contact.get("nudge_step") or 0)
         if step >= 2:
             self.silence_studio_nudges(contact)
-            return self.get_by_max(contact["max_user_id"]) or contact
+            return self.get_by_id(contact["id"]) or contact
         now = utc_now()
         now_dt = datetime.now(timezone.utc)
         tz = contact.get("tz_name") or ""
@@ -1059,7 +1288,7 @@ class MessengerService:
                 """,
                 (new_step, next_at, anchor, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def _advance_studio_series(self, contact: dict) -> dict:
         step = int(contact.get("nudge_step") or 0)
@@ -1069,7 +1298,7 @@ class MessengerService:
         nxt = step + 1
         if nxt >= len(slots):
             self.silence_studio_nudges(contact)
-            return self.get_by_max(contact["max_user_id"]) or contact
+            return self.get_by_id(contact["id"]) or contact
         with get_connection() as conn:
             conn.execute(
                 """
@@ -1079,7 +1308,7 @@ class MessengerService:
                 """,
                 (nxt, slots[nxt], anchor, now, contact["id"]),
             )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def postpone_studio_nudge(self, contact: dict) -> None:
         """Человек ещё на сайте — это письмо переносим на следующий вечер, шаг не сдвигаем."""
@@ -1117,7 +1346,7 @@ class MessengerService:
                     """,
                     (next_at, now, contact["id"]),
                 )
-        return self.get_by_max(contact["max_user_id"]) or contact
+        return self.get_by_id(contact["id"]) or contact
 
     def messages_consent_at(self, contact_id: str) -> str:
         if not contact_id:
@@ -1229,7 +1458,14 @@ class MessengerService:
             return None
         return dict(row)
 
-    def studio_url(self, contact: dict, *, open_to: str = "", next_path: str = "") -> str:
+    def studio_url(
+        self,
+        contact: dict,
+        *,
+        open_to: str = "",
+        next_path: str = "",
+        gen_id: str = "",
+    ) -> str:
         from urllib.parse import quote
 
         token = self.make_login_token(contact["id"])
@@ -1237,6 +1473,8 @@ class MessengerService:
         url = f"{base}/api/auth/max?m={token}"
         if open_to in {"listen", "expert"}:
             url += f"&open={open_to}"
+        if gen_id and gen_id.replace("-", "").replace("_", "").isalnum():
+            url += f"&gen={gen_id}"
         allowed = {"/legal/terms", "/legal/privacy", "/legal/offer", "/legal/consent", "/"}
         path = (next_path or "").strip()
         if path.split("?", 1)[0] in allowed:
@@ -1293,17 +1531,24 @@ class MessengerService:
         days: int = 0,
         due_at: str | None = None,
     ) -> None:
-        self._cancel_followups(
-            contact_id=contact["id"],
-            generation_id=generation_id,
-            kind=kind,
-        )
         now = utc_now()
         due = due_at or (
             datetime.now(timezone.utc)
             + timedelta(days=days, hours=hours, minutes=minutes)
         ).isoformat()
         with get_connection() as conn:
+            conn.execute(
+                """
+                UPDATE messenger_followups
+                SET canceled_at = ?
+                WHERE contact_id = ?
+                  AND generation_id = ?
+                  AND kind = ?
+                  AND sent_at IS NULL
+                  AND canceled_at IS NULL
+                """,
+                (now, contact["id"], generation_id, kind),
+            )
             conn.execute(
                 """
                 INSERT INTO messenger_followups (
@@ -1338,7 +1583,7 @@ class MessengerService:
                 """
                 SELECT 1 FROM messenger_followups
                 WHERE contact_id = ? AND generation_id = ? AND kind = ?
-                  AND sent_at IS NULL AND canceled_at IS NULL
+                  AND canceled_at IS NULL
                 LIMIT 1
                 """,
                 (contact_id, generation_id, kind),
@@ -1353,34 +1598,66 @@ class MessengerService:
         anchor_iso: str,
     ) -> None:
         tz = contact.get("tz_name") or ""
-        for kind, due in keep_plan(tz, anchor_iso):
-            if self._pending_followup(contact["id"], generation_id, kind):
-                continue
-            self.schedule_followup(
-                contact=contact,
-                kind=kind,
-                generation_id=generation_id,
-                due_at=due,
-            )
+        now = utc_now()
+        with get_connection() as conn:
+            for kind, due in keep_plan(tz, anchor_iso):
+                exists = conn.execute(
+                    """
+                    SELECT 1 FROM messenger_followups
+                    WHERE contact_id = ? AND generation_id = ? AND kind = ?
+                      AND canceled_at IS NULL
+                    LIMIT 1
+                    """,
+                    (contact["id"], generation_id, kind),
+                ).fetchone()
+                if exists:
+                    continue
+                conn.execute(
+                    """
+                    INSERT INTO messenger_followups (
+                        id, contact_id, user_id, generation_id, kind,
+                        due_at, sent_at, canceled_at, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?)
+                    """,
+                    (
+                        str(uuid.uuid4()),
+                        contact["id"],
+                        contact.get("user_id") or "",
+                        generation_id,
+                        kind,
+                        due,
+                        now,
+                    ),
+                )
 
     def on_generation_ready(self, *, user_id: str, generation_id: str) -> None:
-        contact = self.get_max_contact_for_user(user_id)
-        if not contact or not self.can_message(contact):
-            return
-        self.silence_studio_nudges(contact)
         state = self.generation_followup_state(generation_id)
         if int(state.get("purchased") or 0):
             return
+        contacts = self.get_deliverable_contacts_for_user(user_id)
+        if not contacts:
+            try:
+                from backend.services.email_followup_service import EmailFollowupService
+
+                EmailFollowupService().queue_for_ready_generation(
+                    user_id=user_id, generation_id=generation_id
+                )
+            except Exception:
+                pass
+            return
         anchor = utc_now()
-        self.schedule_followup(
-            contact=contact,
-            kind="ready_listen",
-            generation_id=generation_id,
-            minutes=5,
-        )
-        self.schedule_keep_evenings(
-            contact, generation_id=generation_id, anchor_iso=anchor
-        )
+        for contact in contacts:
+            self.silence_studio_nudges(contact)
+            if not self._pending_followup(contact["id"], generation_id, "ready_listen"):
+                self.schedule_followup(
+                    contact=contact,
+                    kind="ready_listen",
+                    generation_id=generation_id,
+                    minutes=1,
+                )
+            self.schedule_keep_evenings(
+                contact, generation_id=generation_id, anchor_iso=anchor
+            )
 
     def on_preview_played(self, *, user_id: str, generation_id: str) -> None:
         if not user_id or not generation_id:
@@ -1395,40 +1672,71 @@ class MessengerService:
                 """,
                 (now, generation_id),
             )
+        try:
+            from backend.services.email_followup_service import EmailFollowupService
+
+            EmailFollowupService().on_preview_played(
+                user_id=user_id, generation_id=generation_id
+            )
+        except Exception:
+            pass
         self.touch_site(user_id)
-        contact = self.get_max_contact_for_user(user_id)
-        if not contact or not self.can_message(contact):
-            return
-        self._cancel_followups(
-            contact_id=contact["id"],
-            generation_id=generation_id,
-            kind="ready_listen",
-        )
-        self._cancel_followups(
-            contact_id=contact["id"],
-            generation_id=generation_id,
-            kind="ready_weekly",
-        )
+        for contact in self.get_deliverable_contacts_for_user(user_id):
+            self._cancel_followups(
+                contact_id=contact["id"],
+                generation_id=generation_id,
+                kind="ready_listen",
+            )
+            self._cancel_followups(
+                contact_id=contact["id"],
+                generation_id=generation_id,
+                kind="ready_weekly",
+            )
         return
 
     def on_generation_purchased(self, *, user_id: str, generation_id: str) -> None:
-        contact = self.get_max_contact_for_user(user_id)
-        if not contact:
-            return
-        self.silence_studio_nudges(contact)
-        self._cancel_followups(contact_id=contact["id"])
+        try:
+            from backend.services.email_followup_service import EmailFollowupService
 
-    def list_due_followups(self, *, limit: int = 20) -> list[dict]:
+            EmailFollowupService().on_generation_purchased(generation_id=generation_id)
+        except Exception:
+            pass
+        if not user_id:
+            return
+        with get_connection() as conn:
+            rows = conn.execute(
+                "SELECT * FROM messenger_contacts WHERE user_id = ?",
+                (user_id,),
+            ).fetchall()
+        for r in rows:
+            c = dict(r)
+            self.silence_studio_nudges(c)
+            self._cancel_followups(contact_id=c["id"])
+
+    def list_due_followups(self, *, channel: str = "max", limit: int = 20) -> list[dict]:
         now = utc_now()
         limit = max(1, min(int(limit), 50))
+        ch = (channel or "max").strip()
+        if ch == "tg":
+            ch_sql = (
+                "AND mc.tg_user_id IS NOT NULL AND TRIM(mc.tg_user_id) != '' "
+                "AND mc.last_channel = 'tg'"
+            )
+        else:
+            ch_sql = (
+                "AND mc.max_user_id IS NOT NULL AND TRIM(mc.max_user_id) != '' "
+                "AND COALESCE(NULLIF(mc.last_channel, ''), 'max') = 'max'"
+            )
         with get_connection() as conn:
             rows = conn.execute(
                 f"""
-                SELECT * FROM messenger_followups
-                WHERE sent_at IS NULL
-                  AND canceled_at IS NULL
-                  AND due_at <= ?
-                ORDER BY due_at ASC
+                SELECT mf.* FROM messenger_followups mf
+                JOIN messenger_contacts mc ON mc.id = mf.contact_id
+                WHERE mf.sent_at IS NULL
+                  AND mf.canceled_at IS NULL
+                  AND mf.due_at <= ?
+                  {ch_sql}
+                ORDER BY mf.due_at ASC
                 LIMIT {limit}
                 """,
                 (now,),

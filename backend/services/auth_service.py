@@ -340,6 +340,30 @@ class AuthService:
             consent_accepted=consent_accepted,
         )
 
+    def ensure_telegram_user(
+        self,
+        *,
+        telegram_id: str,
+        first_name: str = "",
+        last_name: str = "",
+        username: str = "",
+        consent_accepted: bool = False,
+    ) -> dict:
+        display = first_name or username or f"tg_{telegram_id}"
+        if last_name and first_name:
+            display = f"{first_name} {last_name}".strip()
+        return self._get_or_create_oauth_user(
+            provider="telegram",
+            provider_user_id=str(telegram_id),
+            display_name=display,
+            metadata={
+                "username": username,
+                "first_name": first_name,
+                "last_name": last_name,
+            },
+            consent_accepted=consent_accepted,
+        )
+
     def login_max(
         self,
         *,

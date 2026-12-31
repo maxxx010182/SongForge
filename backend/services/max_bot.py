@@ -578,6 +578,11 @@ def _extract_mid(data) -> str:
 
 
 class MaxBot:
+    _CHANNEL = "max"
+    _SUPPORT_SOURCE = "song"
+    _SUPPORT_CONTEXT = "MAX-бот сбора сценария песни"
+    _SITE_ENTRY_FAIL_TEXT = "Не получилось открыть студию. Нажми «Войти через Макс» на сайте ещё раз."
+
     def __init__(
         self,
         *,
@@ -589,6 +594,39 @@ class MaxBot:
         self.messenger = messenger or MessengerService()
         self.auth = auth or AuthService()
         self._legal_mid: dict[str, str] = {}
+
+    def _contact_uid(self, contact: dict) -> str:
+        return str(contact.get("max_user_id") or "").strip()
+
+    def _reopen_contact(self, contact: dict) -> dict:
+        return self.messenger.get_or_create_by_max(
+            max_user_id=contact["max_user_id"],
+            chat_id=contact.get("max_chat_id"),
+        )
+
+    def _ensure_channel_user(
+        self,
+        contact: dict,
+        *,
+        name: str = "",
+        consent_accepted: bool = True,
+    ) -> dict:
+        return self.auth.ensure_max_user(
+            max_user_id=self._contact_uid(contact),
+            name=name,
+            consent_accepted=consent_accepted,
+        )
+
+    def _deliver_text(
+        self,
+        contact: dict,
+        text: str,
+        buttons: list[list[dict]] | None = None,
+    ) -> bool:
+        uid = self._contact_uid(contact)
+        if not uid:
+            return False
+        return bool(self.api.send_message(user_id=uid, text=text, buttons=buttons))
 
     def subscribe_webhook(self) -> None:
         import os
@@ -696,7 +734,7 @@ class MaxBot:
         image_payload: dict | None = None,
         format: str | None = None,
     ) -> str:
-        user_id = contact.get("max_user_id")
+        user_id = self._contact_uid(contact)
         if not user_id:
             return ""
         extra: dict = {}
@@ -711,12 +749,12 @@ class MaxBot:
             **extra,
         )
         if not data:
-            log.warning("MAX send_message failed for user %s", user_id)
+            log.warning("%s send_message failed for user %s", self._CHANNEL.upper(), user_id)
             return ""
         return _extract_mid(data)
 
     def _drop_legal(self, contact: dict) -> None:
-        uid = str(contact.get("max_user_id") or "")
+        uid = self._contact_uid(contact)
         mid = self._legal_mid.pop(uid, "")
         if not mid:
             return
@@ -772,27 +810,63 @@ class MaxBot:
 
     def _on_started(self, contact: dict, *, name: str, payload: str = "") -> None:
         if contact.get("blocked_at"):
-            contact = self.messenger.get_or_create_by_max(
-                max_user_id=contact["max_user_id"],
-                chat_id=contact.get("max_chat_id"),
-            )
+            contact = self._reopen_contact(contact)
+        arg = (payload or "").strip()
+        if arg == "wait" or arg.startswith("w_"):
+            self._handle_wait_bridge(contact, payload=arg, name=name)
+            return
         if contact.get("stopped_at") and not contact.get("messages_ok"):
             if self.messenger.has_legal(contact):
                 contact = self.messenger.resume_messages(contact)
             else:
                 self._send_gate(contact)
                 return
-        if (payload or "").strip() == SITE_ENTRY:
+        if arg == SITE_ENTRY:
             self._send_site_choice(contact, name=name)
             return
         contact = self.messenger.reset_song(contact)
         self._send_gate(contact)
 
+    def _handle_wait_bridge(self, contact: dict, *, payload: str, name: str = "") -> None:
+        site_uid = self.messenger.verify_wait_token(payload) if payload.startswith("w_") else None
+        contact = self.messenger.enable_wait_bridge(
+            contact,
+            user_id=site_uid or "",
+            name=name,
+        )
+        uid = (contact.get("user_id") or site_uid or "").strip()
+        gen = self.messenger.latest_user_generation(uid) if uid else None
+        if gen and (gen.get("status") or "") == "generating":
+            url = self.messenger.studio_url(contact)
+            self._send(
+                contact,
+                "Я на связи! Пришлю уведомление прямо сюда, как только оба варианта песни будут готовы.\n"
+                "Обычно это занимает 3–5 минут.",
+                [[_link_btn("Открыть студию", url)]],
+            )
+            return
+        if gen and (gen.get("status") or "") == "success" and not int(gen.get("purchased") or 0):
+            url = self.messenger.studio_url(contact, open_to="listen", gen_id=gen["id"])
+            title = (gen.get("title") or "").strip()
+            msg = (
+                f"Песня «{title}» уже готова! Откройте два варианта и послушайте отрывки."
+                if title
+                else ready_letter(contact)
+            )
+            self._send(contact, msg, [[_link_btn("▶ Послушать", url)]])
+            return
+        self._send(
+            contact,
+            "Я на связи — напомню прямо сюда, когда запустите генерацию песни на сайте.\n"
+            "А если хочется придумать текст и стиль с моей помощью по шагам — нажми кнопку ниже:",
+            [[_callback_btn("Создать песню по шагам", SITE_SONG)]],
+        )
+
     def _send_site_choice(self, contact: dict, *, name: str) -> None:
         if not contact.get("user_id"):
             try:
-                user = self.auth.ensure_max_user(
-                    max_user_id=str(contact["max_user_id"]),
+                user = self._ensure_channel_user(
+                    contact,
                     name=name,
                     consent_accepted=bool(contact.get("messages_ok")),
                 )
@@ -800,17 +874,11 @@ class MaxBot:
                     contact, user_id=user["id"], name=name
                 )
             except Exception:
-                log.exception("MAX site entry failed")
-                self._send(
-                    contact,
-                    "Не получилось открыть студию. Нажми «Войти через Макс» на сайте ещё раз.",
-                )
+                log.exception("%s site entry failed", self._CHANNEL.upper())
+                self._send(contact, self._SITE_ENTRY_FAIL_TEXT)
                 return
         if not contact.get("user_id"):
-            self._send(
-                contact,
-                "Не получилось открыть студию. Нажми «Войти через Макс» на сайте ещё раз.",
-            )
+            self._send(contact, self._SITE_ENTRY_FAIL_TEXT)
             return
         url = self.messenger.studio_url(contact)
         legal = studio_legal_html(
@@ -842,7 +910,7 @@ class MaxBot:
             return
         text, idx, total = legal_page(slug, page)
         buttons = _legal_nav_buttons(slug, idx, total)
-        uid = str(contact.get("max_user_id") or "")
+        uid = self._contact_uid(contact)
         mid = self._legal_mid.get(uid, "")
         editor = getattr(self.api, "edit_message", None)
         if mid and callable(editor):
@@ -1160,11 +1228,11 @@ class MaxBot:
             return
         if (contact.get("funnel_await") or "").startswith("support:"):
             reply, btns = ask_bot_support(
-                source_bot="song",
-                max_user_id=contact["max_user_id"],
+                source_bot=self._SUPPORT_SOURCE,
+                max_user_id=self._contact_uid(contact),
                 user_id=str(contact.get("user_id") or ""),
                 message=text,
-                context="MAX-бот сбора сценария песни",
+                context=self._SUPPORT_CONTEXT,
                 brief=str(contact.get("brief") or ""),
             )
             self._send(contact, reply, btns)
@@ -1292,14 +1360,10 @@ class MaxBot:
 
     def _accept(self, contact: dict, *, name: str) -> None:
         try:
-            user = self.auth.ensure_max_user(
-                max_user_id=str(contact["max_user_id"]),
-                name=name,
-                consent_accepted=True,
-            )
+            user = self._ensure_channel_user(contact, name=name, consent_accepted=True)
             contact = self.messenger.accept(contact, user_id=user["id"], name=name)
         except Exception:
-            log.exception("MAX accept failed")
+            log.exception("%s accept failed", self._CHANNEL.upper())
             self._send(contact, "Не получилось сохранить. Нажмите «Хочу услышать» ещё раз.")
             return
         self._drop_legal(contact)
@@ -1605,25 +1669,27 @@ class MaxBot:
 
     def process_due_nudges(self, *, limit: int = 20) -> int:
         sent = 0
-        for contact in self.messenger.list_due_nudges(limit=limit):
+        for contact in self.messenger.list_due_nudges(channel=self._CHANNEL, limit=limit):
             try:
                 sent += self._send_one_nudge(contact)
             except Exception:
                 log.exception(
-                    "MAX nudge pass failed for user %s",
-                    contact.get("max_user_id"),
+                    "%s nudge pass failed for user %s",
+                    self._CHANNEL.upper(),
+                    self._contact_uid(contact),
                 )
                 try:
                     self.messenger.delay_nudge(contact, minutes=15)
                 except Exception:
-                    log.exception("MAX nudge delay failed")
+                    log.exception("%s nudge delay failed", self._CHANNEL.upper())
         return sent
 
     def _send_one_nudge(self, contact: dict) -> int:
         if not self.messenger.can_message(contact):
             self.messenger.delay_nudge(contact, minutes=60)
             return 0
-        if not contact.get("user_id") or not contact.get("max_user_id"):
+        uid = self._contact_uid(contact)
+        if not contact.get("user_id") or not uid:
             return 0
         since = self.messenger.messages_consent_at(contact["id"])
         if since and self.messenger.has_success_generation_since(
@@ -1647,25 +1713,22 @@ class MaxBot:
             self.messenger.postpone_studio_nudge(contact)
             return 0
         text, buttons = _nudge_payload(self.messenger, contact, step)
-        ok = self.api.send_message(
-            user_id=contact["max_user_id"],
-            text=text,
-            buttons=buttons,
-        )
+        ok = self._deliver_text(contact, text, buttons)
         if ok:
             self.messenger.advance_nudge(contact)
             return 1
         self.messenger.delay_nudge(contact, minutes=15)
         log.warning(
-            "MAX nudge send failed for user %s step %s",
-            contact.get("max_user_id"),
+            "%s nudge send failed for user %s step %s",
+            self._CHANNEL.upper(),
+            uid,
             step,
         )
         return 0
 
     def process_due_followups(self, *, limit: int = 20) -> int:
         sent = 0
-        for job in self.messenger.list_due_followups(limit=limit):
+        for job in self.messenger.list_due_followups(channel=self._CHANNEL, limit=limit):
             contact = self.messenger.get_by_id(job.get("contact_id") or "")
             if not contact or not self.messenger.can_message(contact):
                 self.messenger.cancel_followup(job["id"])
@@ -1696,16 +1759,13 @@ class MaxBot:
                 contact,
                 kind,
                 listened=bool(gen.get("previewed_at")),
+                gen_id=gen_id,
             )
             if built is None:
                 self.messenger.cancel_followup(job["id"])
                 continue
             text, buttons = built
-            ok = self.api.send_message(
-                user_id=contact["max_user_id"],
-                text=text,
-                buttons=buttons,
-            )
+            ok = self._deliver_text(contact, text, buttons)
             if ok:
                 self.messenger.mark_followup_sent(job["id"])
                 self.messenger.schedule_next_after_followup(
@@ -1716,11 +1776,18 @@ class MaxBot:
                 self.messenger.delay_followup(job["id"], minutes=15)
         return sent
 
-    def _generation_followup(self, contact: dict, kind: str, *, listened: bool = False):
+    def _generation_followup(
+        self,
+        contact: dict,
+        kind: str,
+        *,
+        listened: bool = False,
+        gen_id: str = "",
+    ):
         listen = [[
             _link_btn(
                 "▶ Послушать",
-                self.messenger.studio_url(contact, open_to="listen"),
+                self.messenger.studio_url(contact, open_to="listen", gen_id=gen_id),
             )
         ]]
         if kind in {"ready_listen", "ready_weekly"}:

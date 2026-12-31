@@ -149,11 +149,30 @@ def deliver_to_bot_user(
     text: str,
     buttons: list | None = None,
 ) -> None:
-    """Отправка ответа специалиста напрямую пользователю в нужный бот MAX."""
+    """Отправка ответа специалиста напрямую пользователю в нужный бот MAX или Telegram."""
     uid = str(user_id or "").strip()
     body = (text or "").strip()
     if not uid or not body:
         return
+    if source_bot == "song_tg":
+        if not (settings.TELEGRAM_BOT_TOKEN or "").strip():
+            return
+
+        def run_tg() -> None:
+            try:
+                from backend.services.telegram_api import TelegramApi
+
+                TelegramApi(settings.TELEGRAM_BOT_TOKEN).send_message(
+                    uid,
+                    body[:3500],
+                    buttons=buttons,
+                )
+            except Exception:
+                log.warning("helper bot reply failed bot=%s", source_bot)
+
+        threading.Thread(target=run_tg, daemon=True).start()
+        return
+
     token = (
         settings.STORY_MAX_BOT_TOKEN
         if source_bot == "story"
@@ -182,6 +201,8 @@ def _source_label(source_bot: str) -> str:
         return "Помощник в боте сказок (MAX)"
     if source_bot == "song":
         return "Помощник в боте песен (MAX)"
+    if source_bot == "song_tg":
+        return "Помощник в боте песен (Telegram)"
     return "Помощник на сайте"
 
 
@@ -608,7 +629,7 @@ def send_draft(max_user_id: int | str, conversation_id: str, *, now: datetime | 
         )
         chat_source = (chat["source_bot"] or "").strip()
         chat_uid = (chat["reply_max_user_id"] or "").strip()
-    if chat_source in {"song", "story"} and chat_uid:
+    if chat_source in {"song", "story", "song_tg"} and chat_uid:
         deliver_to_bot_user(
             chat_source,
             chat_uid,
@@ -616,7 +637,11 @@ def send_draft(max_user_id: int | str, conversation_id: str, *, now: datetime | 
             "Можете задать уточняющий вопрос здесь или вернуться к созданию.",
             buttons=[[_button("↩ Вернуться к созданию", "support:exit")]],
         )
-        return "Ушло человеку прямо в чат MAX. Помощник молчит 2 минуты. Кнопка «Закончить» возвращает его сразу."
+        where = "Telegram" if chat_source == "song_tg" else "MAX"
+        return (
+            f"Ушло человеку прямо в чат {where}. "
+            "Помощник молчит 2 минуты. Кнопка «Закончить» возвращает его сразу."
+        )
     return "Ушло в окно на сайте. Помощник молчит 2 минуты. Кнопка «Закончить» возвращает его сразу."
 
 
