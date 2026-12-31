@@ -1,13 +1,13 @@
 #!/bin/bash
 # SongForge — обновление на VPS (без git)
-# deploy-script-version: 37
+# deploy-script-version: 38
 # Запуск: bash scripts/deploy-vps.sh
 
 set -e
 trap '' HUP
 
 DIR="${HOME}/SongForge"
-EXPECTED_VERSION="2.11.254"
+EXPECTED_VERSION="2.11.255"
 ARCHIVE_URL="https://codeload.github.com/maxxx010182/SongForge/tar.gz/main"
 
 strip_crlf() {
@@ -62,7 +62,7 @@ ensure_venv() {
   fi
 }
 
-echo "=== SongForge deploy (deploy-script-version: 27) ==="
+echo "=== SongForge deploy (deploy-script-version: 38) ==="
 mkdir -p "$DIR"
 cd "$DIR" || { echo "Папка $DIR не найдена!"; exit 1; }
 
@@ -317,24 +317,34 @@ fi
 echo "[6/7] Запускаем PM2..."
 start_songforge
 
+wait_for_health() {
+  local attempts="${1:-12}"
+  HEALTH=""
+  for _ in $(seq 1 "$attempts"); do
+    sleep 2
+    HEALTH="$(curl -fsS --max-time 3 http://127.0.0.1:8000/api/health 2>/dev/null || true)"
+    if echo "$HEALTH" | grep -q "\"version\":\"$EXPECTED_VERSION\""; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 echo "[7/7] Проверяем health..."
-sleep 4
-HEALTH="$(curl -s http://127.0.0.1:8000/api/health)"
-echo "$HEALTH"
-if ! echo "$HEALTH" | grep -q "\"version\":\"$EXPECTED_VERSION\""; then
+if ! wait_for_health 12; then
+  echo "${HEALTH:-<нет ответа от :8000>}"
   echo ""
   echo "Повтор: убиваем старый процесс и перезапускаем..."
   free_port_8000 || true
   start_songforge
-  sleep 4
-  HEALTH="$(curl -s http://127.0.0.1:8000/api/health)"
-  echo "$HEALTH"
+  wait_for_health 12 || true
 fi
+echo "${HEALTH:-<нет ответа от :8000>}"
 if ! echo "$HEALTH" | grep -q "\"version\":\"$EXPECTED_VERSION\""; then
   echo ""
   echo "ОШИБКА: ожидалась версия $EXPECTED_VERSION"
   (ss -lptn 'sport = :8000' 2>/dev/null || netstat -tlnp 2>/dev/null | grep 8000 || true)
-  pm2 logs songforge --lines 30 --nostream
+  pm2 logs songforge --lines 40 --nostream || true
   exit 1
 fi
 

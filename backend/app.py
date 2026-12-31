@@ -1,6 +1,7 @@
 import hmac
 import json
 import os
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -195,24 +196,26 @@ story_max_bot = StoryMaxBot()
 _STORY_WEBHOOK_POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix="story-wh")
 
 
+def _subscribe_webhooks_bg() -> None:
+    for label, fn in (
+        ("MAX webhook", max_bot.subscribe_webhook),
+        ("Telegram webhook", telegram_bot.subscribe_webhook),
+        ("Story MAX webhook", story_max_bot.subscribe_webhook),
+    ):
+        try:
+            fn()
+        except Exception:
+            log.exception("%s subscribe failed", label)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    try:
-        await run_in_threadpool(max_bot.subscribe_webhook)
-    except Exception:
-        log.exception("MAX webhook subscribe failed")
-    try:
-        await run_in_threadpool(telegram_bot.subscribe_webhook)
-    except Exception:
-        log.exception("Telegram webhook subscribe failed")
-    try:
-        await run_in_threadpool(story_max_bot.subscribe_webhook)
-    except Exception:
-        log.exception("Story MAX webhook subscribe failed")
+    if not os.getenv("PYTEST_CURRENT_TEST"):
+        threading.Thread(target=_subscribe_webhooks_bg, daemon=True, name="wh-sub").start()
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.254", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.255", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

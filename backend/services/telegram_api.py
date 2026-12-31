@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import re
 from typing import Any
 
@@ -13,7 +14,7 @@ import requests
 from backend.logger import log
 from backend.settings import TELEGRAM_BOT_TOKEN
 
-TELEGRAM_API_BASE = "https://api.telegram.org"
+TELEGRAM_API_BASE = (os.getenv("TELEGRAM_API_BASE", "https://api.telegram.org").strip() or "https://api.telegram.org").rstrip("/")
 TELEGRAM_CAPTION_LIMIT = 1000
 _SECRET_RE = re.compile(r"[^A-Za-z0-9_-]")
 _CLOSED_MARKS = (
@@ -104,15 +105,28 @@ class TelegramApi:
         self.token = (TELEGRAM_BOT_TOKEN if token is None else token).strip()
         self.timeout = timeout
         self._http = requests.Session()
+        proxy = os.getenv("TELEGRAM_PROXY", "").strip()
+        if proxy:
+            self._http.proxies.update({"http": proxy, "https": proxy})
 
     def configured(self) -> bool:
         return bool(self.token)
 
-    def _call(self, method: str, payload: dict[str, Any] | None = None) -> Any:
+    def _call(
+        self,
+        method: str,
+        payload: dict[str, Any] | None = None,
+        *,
+        timeout: float | None = None,
+    ) -> Any:
         if not self.token:
             raise RuntimeError("TELEGRAM_BOT_TOKEN не задан")
         url = f"{TELEGRAM_API_BASE}/bot{self.token}/{method}"
-        resp = self._http.post(url, json=payload or {}, timeout=self.timeout)
+        resp = self._http.post(
+            url,
+            json=payload or {},
+            timeout=self.timeout if timeout is None else timeout,
+        )
         try:
             body = resp.json()
         except Exception:
@@ -158,7 +172,7 @@ class TelegramApi:
         if secret_token:
             payload["secret_token"] = secret_token
         try:
-            self._call("setWebhook", payload)
+            self._call("setWebhook", payload, timeout=min(self.timeout, 6.0))
             return True
         except Exception as exc:
             log.error("Telegram setWebhook failed: %s", exc)
