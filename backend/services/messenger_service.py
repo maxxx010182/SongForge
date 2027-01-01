@@ -355,9 +355,10 @@ class MessengerService:
         tok = (raw_start or "").strip()
         if tok.startswith("w_"):
             tok = tok[2:]
-        if "_" not in tok:
+        # sig из 8 байт в urlsafe_b64 всегда 11 символов (и сам может содержать '_')
+        if len(tok) <= 12 or tok[-12] != "_":
             return None
-        payload, sig = tok.rsplit("_", 1)
+        payload, sig = tok[:-12], tok[-11:]
         expected_bytes = hmac.new(
             _link_secret(), payload.encode("ascii"), hashlib.sha256
         ).digest()

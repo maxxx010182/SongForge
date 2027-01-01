@@ -5,6 +5,7 @@ from __future__ import annotations
 import requests
 
 from backend.logger import log
+from backend.services.telegram_api import TELEGRAM_API_BASE, telegram_proxies
 from backend.settings import TELEGRAM_ALERT_BOT_TOKEN, TELEGRAM_ALERT_CHAT_ID
 
 
@@ -15,14 +16,20 @@ def send_alert(text: str) -> bool:
     if not token or not chat_id or not body:
         return False
     try:
-        response = requests.post(
-            f"https://api.telegram.org/bot{token}/sendMessage",
-            json={
+        kwargs: dict = {
+            "json": {
                 "chat_id": chat_id,
                 "text": body[:3500],
                 "disable_web_page_preview": True,
             },
-            timeout=5,
+            "timeout": 5,
+        }
+        proxies = telegram_proxies()
+        if proxies:
+            kwargs["proxies"] = proxies
+        response = requests.post(
+            f"{TELEGRAM_API_BASE}/bot{token}/sendMessage",
+            **kwargs,
         )
     except Exception:
         log.warning("Telegram alert: no answer")

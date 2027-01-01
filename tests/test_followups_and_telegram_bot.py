@@ -479,3 +479,136 @@ def test_telegram_bot_full_funnel_followups_wait_bridge_and_webhook(monkeypatch)
     finally:
         _cleanup_user(site_uid)
         _cleanup_user(tg_uid=tg_uid)
+
+
+def test_telegram_polling_mode_token_scrub_and_alert_proxy(monkeypatch) -> None:
+    import requests
+    import backend.services.telegram_alert as alert_mod
+    import backend.services.telegram_api as tg_api_mod
+    import backend.services.telegram_bot as tg_bot_mod
+    from backend.services.telegram_bot import telegram_polling_enabled
+
+    init_db()
+
+    # 1. Маскировка токена и перехват RequestException без утечки URL с токеном
+    tok = "987654321:AAFakeSecretTokenXYZ"
+    leaked = f"HTTPSConnectionPool(host='api.telegram.org'): Max retries on /bot{tok}/getUpdates"
+    cleaned = tg_api_mod.scrub_telegram_token(leaked, tok)
+    assert tok not in cleaned
+    assert "/bot<hidden>/" in cleaned
+
+    api_real = TelegramApi(tok)
+
+    def _boom_post(*args, **kwargs):
+        raise requests.ConnectionError(f"Failed connecting to https://api.telegram.org/bot{tok}/getUpdates")
+
+    monkeypatch.setattr(api_real._http, "post", _boom_post)
+    try:
+        api_real._call("getUpdates", {})
+        assert False, "expected TelegramApiError"
+    except TelegramApiError as exc:
+        assert exc.status == 0
+        assert tok not in str(exc)
+        assert api_real.outcome_kind(exc) == "transient"
+
+    # 2. Переключение режима TELEGRAM_MODE / TELEGRAM_PROXY
+    monkeypatch.delenv("TELEGRAM_PROXY", raising=False)
+    monkeypatch.delenv("TELEGRAM_MODE", raising=False)
+    assert telegram_polling_enabled() is False
+
+    monkeypatch.setenv("TELEGRAM_PROXY", "http://127.0.0.1:18888")
+    assert telegram_polling_enabled() is True
+    assert tg_api_mod.telegram_proxies() == {
+        "http": "http://127.0.0.1:18888",
+        "https": "http://127.0.0.1:18888",
+    }
+
+    monkeypatch.setenv("TELEGRAM_MODE", "webhook")
+    assert telegram_polling_enabled() is False
+    monkeypatch.setenv("TELEGRAM_MODE", "polling")
+    assert telegram_polling_enabled() is True
+
+    # 3. subscribe_webhook в режиме polling сбрасывает webhook вместо setWebhook
+    calls: list[tuple[str, dict]] = []
+
+    class _MockPollApi(_FakeTgApi):
+        def __init__(self) -> None:
+            super().__init__()
+            self.token = tok
+            self._updates: list[dict] = []
+
+        def delete_webhook(self, *, drop_pending_updates: bool = False) -> bool:
+            calls.append(("deleteWebhook", {"drop_pending_updates": drop_pending_updates}))
+            return True
+
+        def set_webhook(self, url: str, *, secret_token: str = "") -> bool:
+            calls.append(("setWebhook", {"url": url}))
+            return True
+
+        def get_updates(self, *, offset=None, timeout=20, limit=50, allowed_updates=None):
+            calls.append(("getUpdates", {"offset": offset, "timeout": timeout}))
+            return list(self._updates)
+
+    mock_api = _MockPollApi()
+    bot = TelegramBot(api=mock_api)
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.setattr(tg_bot_mod, "TELEGRAM_BOT_TOKEN", tok)
+    bot.subscribe_webhook()
+    assert calls == [("deleteWebhook", {"drop_pending_updates": False})]
+
+    # 4. poll_once доставляет апдейт /start и сдвигает offset даже при ошибке в другом апдейте
+    tg_uid = "912345699"
+    try:
+        mock_api._updates = [
+            {
+                "update_id": 100,
+                "message": {
+                    "chat": {"id": int(tg_uid), "type": "private"},
+                    "from": {"id": int(tg_uid), "first_name": "Олег"},
+                    "text": "/start",
+                },
+            },
+            {
+                "update_id": 101,
+                "message": None,
+            },
+        ]
+        next_off = bot.poll_once(offset=None, timeout=5)
+        assert next_off == 102
+        assert any("песню" in m["text"].lower() for m in mock_api.sent)
+        assert bot.poll_once(offset=next_off, timeout=5) == 102
+    finally:
+        _cleanup_user(tg_uid=tg_uid)
+
+    # 5. telegram_alert тоже использует TELEGRAM_PROXY
+    alert_calls: list[dict] = []
+
+    class _Resp:
+        status_code = 200
+
+        def json(self):
+            return {"ok": True}
+
+    def _fake_alert_post(url, json=None, timeout=None, proxies=None):
+        alert_calls.append({"url": url, "proxies": proxies, "json": json})
+        return _Resp()
+
+    monkeypatch.setattr(alert_mod, "TELEGRAM_ALERT_BOT_TOKEN", tok)
+    monkeypatch.setattr(alert_mod, "TELEGRAM_ALERT_CHAT_ID", "555111")
+    monkeypatch.setattr(alert_mod.requests, "post", _fake_alert_post)
+    assert alert_mod.send_alert("test alert") is True
+    assert alert_calls[0]["proxies"] == {
+        "http": "http://127.0.0.1:18888",
+        "https": "http://127.0.0.1:18888",
+    }
+
+    # 6. verify_wait_token устойчив к символу '_' внутри base64-подписи
+    svc = MessengerService()
+    saw_underscore_sig = False
+    for _ in range(120):
+        uid_sample = str(uuid.uuid4())
+        tok_sample = svc.make_wait_token(uid_sample)
+        assert svc.verify_wait_token(f"w_{tok_sample}") == uid_sample
+        if "_" in tok_sample[-11:]:
+            saw_underscore_sig = True
+    assert saw_underscore_sig

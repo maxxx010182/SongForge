@@ -10,7 +10,7 @@ from backend.services.max_bot import MaxBot
 from backend.services.music_poll_service import MusicPollService
 from backend.services.story_max_bot import StoryMaxBot
 from backend.services.story_service import StoryService
-from backend.services.telegram_bot import TelegramBot
+from backend.services.telegram_bot import TelegramBot, telegram_polling_enabled
 from backend.settings import WORKER_POLL_INTERVAL_SEC
 
 NUDGE_EVERY_SEC = 30
@@ -72,6 +72,12 @@ def run_forever() -> None:
     poll_service = MusicPollService()
     max_bot = MaxBot()
     telegram_bot = TelegramBot()
+    if telegram_bot.api.configured() and telegram_polling_enabled():
+        threading.Thread(
+            target=telegram_bot.poll_updates_forever,
+            name="telegram-poll",
+            daemon=True,
+        ).start()
     story_service = StoryService()
     story_bot = StoryMaxBot(story=story_service)
     last_nudge = 0.0

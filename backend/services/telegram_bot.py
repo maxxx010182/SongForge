@@ -2,14 +2,54 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+import os
+import threading
+from typing import Any, Callable
+
 from backend.logger import log
 from backend.services.auth_service import AuthService
 from backend.services.max_bot import MaxBot, SITE_ENTRY, _extract_mid, _step_image_url
 from backend.services.max_funnel import STUDIO_FORMAT
 from backend.services.messenger_service import MessengerService
 from backend.services.rate_limit import limiter
-from backend.services.telegram_api import TelegramApi, derive_telegram_webhook_secret
+from backend.services.telegram_api import (
+    TelegramApi,
+    TelegramApiError,
+    derive_telegram_webhook_secret,
+    scrub_telegram_token,
+)
 from backend.settings import SITE_URL, TELEGRAM_BOT_TOKEN
+
+
+def telegram_polling_enabled() -> bool:
+    """True, если бот забирает апдейты через getUpdates вместо входящего webhook."""
+    mode = (os.getenv("TELEGRAM_MODE", "") or "auto").strip().lower()
+    if mode in {"poll", "polling", "getupdates", "get_updates"}:
+        return True
+    if mode in {"webhook", "wh"}:
+        return False
+    return bool((os.getenv("TELEGRAM_PROXY", "") or "").strip())
+
+
+def _update_chat_key(upd: dict[str, Any]) -> str:
+    msg = upd.get("message") or upd.get("edited_message") or upd.get("my_chat_member")
+    if isinstance(msg, dict):
+        cid = (msg.get("chat") or {}).get("id")
+        if cid is not None:
+            return str(cid)
+        fid = (msg.get("from") or {}).get("id")
+        if fid is not None:
+            return str(fid)
+    cb = upd.get("callback_query")
+    if isinstance(cb, dict):
+        cid = ((cb.get("message") or {}).get("chat") or {}).get("id")
+        if cid is not None:
+            return str(cid)
+        fid = (cb.get("from") or {}).get("id")
+        if fid is not None:
+            return str(fid)
+    return "global"
 
 
 def telegram_webhook_secret() -> str:
@@ -66,12 +106,14 @@ class TelegramBot(MaxBot):
         self._tg_meta: dict[str, dict[str, str]] = {}
 
     def subscribe_webhook(self) -> None:
-        import os
-
         if os.getenv("PYTEST_CURRENT_TEST"):
             return
         if not TELEGRAM_BOT_TOKEN:
             log.info("Telegram bot: token not set, skip webhook subscribe")
+            return
+        if telegram_polling_enabled():
+            if self.api.delete_webhook(drop_pending_updates=False):
+                log.info("Telegram polling mode active (webhook cleared)")
             return
         url = f"{SITE_URL.rstrip('/')}/api/webhooks/telegram"
         if not url.startswith("https://"):
@@ -284,3 +326,98 @@ class TelegramBot(MaxBot):
             text = "/support"
         norm_msg = {"message": {"body": {"text": text}}}
         self._on_text(norm_msg, contact, name=name)
+
+    def poll_once(
+        self,
+        *,
+        offset: int | None = None,
+        timeout: int = 20,
+        api: TelegramApi | None = None,
+        dispatch: Callable[[dict[str, Any]], Any] | None = None,
+    ) -> int | None:
+        """Забирает одну пачку getUpdates и возвращает следующий offset."""
+        reader = api or self.api
+        updates = reader.get_updates(offset=offset, timeout=timeout, limit=50)
+        next_offset = offset
+        for upd in updates:
+            if not isinstance(upd, dict):
+                continue
+            uid = upd.get("update_id")
+            if isinstance(uid, int):
+                next_offset = max(next_offset or 0, uid + 1)
+            if dispatch is not None:
+                dispatch(upd)
+            else:
+                try:
+                    self.handle_update(upd)
+                except Exception:
+                    log.exception("Telegram update failed: %s", uid)
+        return next_offset
+
+    def poll_updates_forever(
+        self,
+        *,
+        stop_event: threading.Event | None = None,
+        timeout: int = 20,
+    ) -> None:
+        """Long-polling цикл для работы через outbound TELEGRAM_PROXY без входящего webhook."""
+        if not self.api.configured():
+            return
+        ev = stop_event or threading.Event()
+        poll_api = (
+            TelegramApi(self.api.token) if type(self.api) is TelegramApi else self.api
+        )
+        poll_api.delete_webhook(drop_pending_updates=False)
+        offset: int | None = None
+        chat_locks: dict[str, tuple[threading.Lock, int]] = {}
+        locks_guard = threading.Lock()
+        with ThreadPoolExecutor(max_workers=6, thread_name_prefix="tg-upd") as pool:
+            log.info("Telegram getUpdates long-polling started")
+
+            def _dispatch(upd: dict[str, Any]) -> None:
+                key = _update_chat_key(upd)
+                with locks_guard:
+                    lock, cnt = chat_locks.get(key) or (threading.Lock(), 0)
+                    chat_locks[key] = (lock, cnt + 1)
+
+                def _run() -> None:
+                    try:
+                        with lock:
+                            try:
+                                self.handle_update(upd)
+                            except Exception:
+                                log.exception(
+                                    "Telegram update failed: %s", upd.get("update_id")
+                                )
+                    finally:
+                        with locks_guard:
+                            lk, rem = chat_locks.get(key, (lock, 1))
+                            if rem <= 1 and not lk.locked() and len(chat_locks) > 1000:
+                                chat_locks.pop(key, None)
+                            else:
+                                chat_locks[key] = (lk, max(0, rem - 1))
+
+                pool.submit(_run)
+
+            while not ev.is_set():
+                try:
+                    offset = self.poll_once(
+                        offset=offset,
+                        timeout=timeout,
+                        api=poll_api,
+                        dispatch=_dispatch,
+                    )
+                except TelegramApiError as exc:
+                    desc = exc.description.lower()
+                    if exc.status == 409 or "webhook" in desc:
+                        log.warning("Telegram polling conflict (%s) — clearing webhook", exc)
+                        poll_api.delete_webhook(drop_pending_updates=False)
+                    else:
+                        log.warning("Telegram getUpdates error: %s", exc)
+                    ev.wait(3.0)
+                except Exception as exc:
+                    log.warning(
+                        "Telegram getUpdates failed: %s",
+                        scrub_telegram_token(exc, poll_api.token),
+                    )
+                    ev.wait(3.0)

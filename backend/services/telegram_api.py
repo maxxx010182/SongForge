@@ -16,6 +16,22 @@ from backend.settings import TELEGRAM_BOT_TOKEN
 
 TELEGRAM_API_BASE = (os.getenv("TELEGRAM_API_BASE", "https://api.telegram.org").strip() or "https://api.telegram.org").rstrip("/")
 TELEGRAM_CAPTION_LIMIT = 1000
+
+
+def telegram_proxies() -> dict[str, str] | None:
+    proxy = (os.getenv("TELEGRAM_PROXY", "") or "").strip()
+    return {"http": proxy, "https": proxy} if proxy else None
+
+
+def scrub_telegram_token(value: Any, token: str = "") -> str:
+    """Маскирует токен Telegram-бота в сообщениях об ошибках и URL."""
+    import re
+
+    text = str(value or "")
+    tok = (token or "").strip()
+    if tok:
+        text = text.replace(tok, "<hidden>")
+    return re.sub(r"/bot[0-9]{5,}:[A-Za-z0-9_-]{8,}/", "/bot<hidden>/", text)
 _SECRET_RE = re.compile(r"[^A-Za-z0-9_-]")
 _CLOSED_MARKS = (
     "bot was blocked",
@@ -122,11 +138,16 @@ class TelegramApi:
         if not self.token:
             raise RuntimeError("TELEGRAM_BOT_TOKEN не задан")
         url = f"{TELEGRAM_API_BASE}/bot{self.token}/{method}"
-        resp = self._http.post(
-            url,
-            json=payload or {},
-            timeout=self.timeout if timeout is None else timeout,
-        )
+        try:
+            resp = self._http.post(
+                url,
+                json=payload or {},
+                timeout=self.timeout if timeout is None else timeout,
+            )
+        except requests.RequestException as exc:
+            raise TelegramApiError(
+                0, f"network_error: {scrub_telegram_token(exc, self.token)}"
+            ) from None
         try:
             body = resp.json()
         except Exception:
@@ -144,7 +165,7 @@ class TelegramApi:
                 return "blocked"
             if any(m in text for m in _MISSING_MARKS):
                 return "missing"
-            if exc.status == 429 or exc.status >= 500:
+            if exc.status == 0 or exc.status == 429 or exc.status >= 500:
                 return "transient"
             return "error"
         if any(m in text for m in _CLOSED_MARKS):
@@ -175,8 +196,45 @@ class TelegramApi:
             self._call("setWebhook", payload, timeout=min(self.timeout, 6.0))
             return True
         except Exception as exc:
-            log.error("Telegram setWebhook failed: %s", exc)
+            log.error("Telegram setWebhook failed: %s", scrub_telegram_token(exc, self.token))
             return False
+
+    def delete_webhook(self, *, drop_pending_updates: bool = False) -> bool:
+        if not self.configured():
+            return False
+        try:
+            self._call(
+                "deleteWebhook",
+                {"drop_pending_updates": bool(drop_pending_updates)},
+            )
+            return True
+        except Exception as exc:
+            log.error("Telegram deleteWebhook failed: %s", scrub_telegram_token(exc, self.token))
+            return False
+
+    def get_updates(
+        self,
+        *,
+        offset: int | None = None,
+        timeout: int = 20,
+        limit: int = 50,
+        allowed_updates: list[str] | None = None,
+    ) -> list[dict]:
+        if not self.configured():
+            return []
+        body: dict[str, Any] = {
+            "timeout": max(0, int(timeout)),
+            "limit": max(1, min(100, int(limit))),
+            "allowed_updates": allowed_updates or ["message", "callback_query", "my_chat_member"],
+        }
+        if offset is not None:
+            body["offset"] = int(offset)
+        res = self._call(
+            "getUpdates",
+            body,
+            timeout=max(10, int(timeout) + 10),
+        )
+        return res if isinstance(res, list) else []
 
     def send_message(
         self,

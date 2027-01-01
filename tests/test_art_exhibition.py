@@ -366,7 +366,7 @@ def test_exhibition_3x3_6tabs_and_admin_ui():
     assert "otkrytka" not in html.lower()
     for needle in (
         'id="bottomNavArtLink"',
-        "МузПлощадь",
+        "Площадка",
         ".bottom-nav.has-art{grid-template-columns:repeat(6,1fr)}",
         "Сделать похожее",
         'id="artExPublishModal"',
