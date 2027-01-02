@@ -208,6 +208,7 @@ class AiProducer:
             (row.get("status") or "").lower() == "success"
             or int(row.get("purchased") or 0)
             or int(row.get("note_charged") or 0)
+            or bool((row.get("story_book_id") or "").strip())
             or cabinet.library_entry_count(production_id) > 0
         )
         if not repeat:

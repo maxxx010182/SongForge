@@ -24,6 +24,7 @@ class ProduceRequest(BaseModel):
     lyrics_engine: str = "classic"
     own_lyrics: str = ""
     reuse_saved: bool = False
+    story_book_id: str = ""
 
 
 class SavedTextRequest(BaseModel):
@@ -127,6 +128,7 @@ class MusicStartRequest(BaseModel):
     vocal_hint: str = ""
     backing_vocal: bool = False
     use_own_voice: bool = False
+    story_book_id: str = ""
 
 
 class TrackVariant(BaseModel):
@@ -163,6 +165,7 @@ class CreateSongRequest(BaseModel):
     lyrics_engine: str = "classic"
     own_lyrics: str = ""
     use_own_voice: bool = False
+    story_book_id: str = ""
 
 
 class CreateSongResponse(BaseModel):

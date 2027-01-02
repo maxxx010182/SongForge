@@ -1462,6 +1462,7 @@ def _render_outro_qr_page(
     cover_clean_img: Image.Image | None = None,
     medallion_img: Image.Image | None = None,
     decor: _BookThemeDecor | None = None,
+    link_rects_out: list[tuple[int, int, int, int]] | None = None,
 ) -> Image.Image:
     """Финальная 12-я страница книги: памятное посвящение, крупный QR для песни и витрина в стиле книги."""
     active_decor = decor or _resolve_book_decor()
@@ -1653,31 +1654,35 @@ def _render_outro_qr_page(
     tx0, ty0, tx1, ty1 = txt_box
     tw = max(120, tx1 - tx0)
 
-    q_head_fnt = _display_font(max(20, int(min_dim * 0.028)), font_key=active_decor.heading_font)
+    btn_h = max(44, int(min_dim * 0.042))
+    btn_gap = max(10, int(min_dim * 0.011))
+    btn_area_h = btn_h + btn_gap
+    text_y1 = max(ty0 + 80, ty1 - btn_area_h)
+
+    q_head_fnt = _display_font(max(20, int(min_dim * 0.026)), font_key=active_decor.heading_font)
     q_head_lines = _wrap_lines(draw, "Песня или колыбельная к этой сказке!", q_head_fnt, tw)[:2]
-    q_hh = int(max(20, int(min_dim * 0.028)) * 1.22)
-    head_gap = max(8, int(min_dim * 0.008))
+    q_hh = int(max(20, int(min_dim * 0.026)) * 1.22)
+    head_gap = max(6, int(min_dim * 0.007))
     showcase = (
-        "Наведите камеру на QR-код: на сайте уже будет готово описание по сюжету вашей книги, "
-        "а сервис подарит ещё больше семейных возможностей:\n"
-        "• Песня или нежная колыбельная с именем героя за 3 минуты\n"
-        "• Именные песни к дням рождения, свадьбам и юбилеям\n"
-        "• Персональные сказки по фото в 3 форматах PDF для печати\n"
-        "• Живые открытки и студия подарков на sozdaipesnu.ru"
+        "Наведите камеру на QR-код или нажмите на кнопку ниже (если смотрите с экрана) — "
+        "описание сказки уже подставлено, а 1 полная песня к этой книге для вас бесплатна:\n"
+        "• Песня с именем героя и 2 варианта звучания за 3–5 минут\n"
+        "• Другие сказки по фото, именные песни и открытки — на sozdaipesnu.ru"
     )
-    body_avail_box = (tx0, ty0 + len(q_head_lines) * q_hh + head_gap, tx1, ty1)
+    body_avail_box = (tx0, ty0 + len(q_head_lines) * q_hh + head_gap, tx1, text_y1)
     bf, blines, blh = _fit_text_block(
         draw,
         showcase,
         body_avail_box,
-        max_font=max(19, int(min_dim * 0.0235)),
-        min_font=12,
+        max_font=max(18, int(min_dim * 0.0215)),
+        min_font=11,
         font_factory=lambda s: _serif_font(s),
-        line_mult=1.34,
+        line_mult=1.30,
     )
-    max_body_lines = max(1, (ty1 - body_avail_box[1]) // max(1, blh))
+    max_body_lines = max(1, (text_y1 - body_avail_box[1]) // max(1, blh))
     vis_blines = blines[:max_body_lines]
-    total_block_h = len(q_head_lines) * q_hh + head_gap + len(vis_blines) * blh
+    total_text_h = len(q_head_lines) * q_hh + head_gap + len(vis_blines) * blh
+    total_block_h = total_text_h + btn_gap + btn_h
     cury = ty0 + max(0, (ty1 - ty0 - total_block_h) // 2)
     for hl in q_head_lines:
         draw.text((tx0, cury), hl, font=q_head_fnt, fill=active_decor.ink_heading)
@@ -1687,6 +1692,41 @@ def _render_outro_qr_page(
         col = (64, 42, 24) if bl.startswith("•") else (92, 66, 44)
         draw.text((tx0, cury), bl, font=bf, fill=col)
         cury += blh
+
+    btn_y0 = min(ty1 - btn_h, cury + btn_gap)
+    btn_y1 = btn_y0 + btn_h
+    btn_label = "Открыть на сайте и создать песню бесплатно  ›"
+    btn_fnt_size = max(14, int(min_dim * 0.0175))
+    btn_fnt = _serif_font(btn_fnt_size)
+    while btn_fnt_size > 11:
+        bb_probe = draw.textbbox((0, 0), btn_label, font=btn_fnt)
+        if (bb_probe[2] - bb_probe[0]) <= max(100, tw - 28):
+            break
+        btn_fnt_size -= 1
+        btn_fnt = _serif_font(btn_fnt_size)
+    bb = draw.textbbox((0, 0), btn_label, font=btn_fnt)
+    btn_tw = bb[2] - bb[0]
+    btn_th = bb[3] - bb[1]
+    btn_w = min(tw, max(btn_tw + 38, int(tw * 0.78)))
+    bx0 = tx0 + ((tw - btn_w) // 2 if is_landscape else 0)
+    bx1 = bx0 + btn_w
+    draw.rounded_rectangle(
+        (bx0, btn_y0, bx1, btn_y1),
+        radius=max(10, btn_h // 2),
+        fill=(acc1[0], acc1[1], acc1[2], 255),
+        outline=(acc2[0], acc2[1], acc2[2], 230),
+        width=2,
+    )
+    draw.text(
+        (bx0 + (btn_w - btn_tw) // 2 - bb[0], btn_y0 + (btn_h - btn_th) // 2 - bb[1]),
+        btn_label,
+        font=btn_fnt,
+        fill=(255, 253, 248),
+    )
+
+    if link_rects_out is not None:
+        link_rects_out.append((qx - 8, qy - 8, qx + qr_sz + 8, qy + qr_sz + 8))
+        link_rects_out.append((bx0, btn_y0, bx1, btn_y1))
 
     foot_fnt = _serif_font(max(13, int(min_dim * 0.0155)))
     foot = f"Подарочное семейное издание  ·  sozdaipesnu.ru  ·  {datetime.now().year}"
@@ -2163,6 +2203,7 @@ def build_book_pdf(
         )
         scene_rgb.close()
 
+    outro_links: list[tuple[int, int, int, int]] = []
     pdf_pages.append(
         _render_outro_qr_page(
             title=title,
@@ -2176,6 +2217,7 @@ def build_book_pdf(
             qr_url=qr_url,
             page_num=len(pdf_pages) + 1,
             decor=book_decor,
+            link_rects_out=outro_links,
         )
     )
     for aux in (cover_rgb_outro, clean_rgb, first_scene_rgb):
@@ -2199,8 +2241,141 @@ def build_book_pdf(
         except Exception:
             pass
     pdf_pages.clear()
+    _attach_pdf_uri_links(
+        output_path,
+        uri=qr_url or "https://sozdaipesnu.ru",
+        rects=outro_links,
+        page_w=target_w,
+        page_h=target_h,
+    )
     gc.collect()
     return output_path
+
+
+def _attach_pdf_uri_links(
+    pdf_path: Path,
+    *,
+    uri: str,
+    rects: list[tuple[int, int, int, int]],
+    page_w: int,
+    page_h: int,
+) -> None:
+    """Добавляет кликабельные URI-ссылки (/Subtype /Link) на последнюю страницу PDF."""
+    target_uri = (uri or "").strip()
+    if not target_uri or not rects or page_w <= 0 or page_h <= 0:
+        return
+    try:
+        raw = pdf_path.read_bytes()
+    except OSError:
+        return
+
+    kids_m = re.search(rb"/Kids\s*\[([^\]]+)\]", raw)
+    if not kids_m:
+        return
+    kid_nums = re.findall(rb"(\d+)\s+0\s+R", kids_m.group(1))
+    if not kid_nums:
+        return
+    last_page_num = int(kid_nums[-1])
+
+    page_re = re.compile(
+        rf"(?s)\b{last_page_num}\s+0\s+obj\s*<<(.*?)>>\s*endobj".encode("ascii")
+    )
+    page_m = page_re.search(raw)
+    if not page_m:
+        return
+    page_dict_body = page_m.group(1)
+
+    mb_w = page_w * (72.0 / 200.0)
+    mb_h = page_h * (72.0 / 200.0)
+    mb_m = re.search(
+        rb"/MediaBox\s*\[\s*([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s*\]",
+        page_dict_body,
+    )
+    if mb_m:
+        mb_w = float(mb_m.group(3)) - float(mb_m.group(1))
+        mb_h = float(mb_m.group(4)) - float(mb_m.group(2))
+
+    size_m = re.search(rb"/Size\s+(\d+)", raw)
+    root_m = re.search(rb"/Root\s+(\d+\s+\d+\s+R)", raw)
+    info_m = re.search(rb"/Info\s+(\d+\s+\d+\s+R)", raw)
+    sxref_m = re.search(rb"startxref\s+(\d+)\s*%%EOF\s*$", raw)
+    if not (size_m and root_m and sxref_m):
+        return
+
+    next_obj = int(size_m.group(1))
+    old_startxref = int(sxref_m.group(1))
+    safe_uri = target_uri.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+    sx = mb_w / float(page_w)
+    sy = mb_h / float(page_h)
+    annot_objs: list[tuple[int, bytes]] = []
+    for idx, (px0, py0, px1, py1) in enumerate(rects):
+        x0 = max(0.0, min(mb_w, px0 * sx))
+        x1 = max(0.0, min(mb_w, px1 * sx))
+        y0 = max(0.0, min(mb_h, (page_h - py1) * sy))
+        y1 = max(0.0, min(mb_h, (page_h - py0) * sy))
+        if x1 <= x0 or y1 <= y0:
+            continue
+        obj_num = next_obj + len(annot_objs)
+        obj_bytes = (
+            f"{obj_num} 0 obj\n<<\n"
+            "/Type /Annot\n/Subtype /Link\n"
+            f"/Rect [{x0:.2f} {y0:.2f} {x1:.2f} {y1:.2f}]\n"
+            "/Border [0 0 0]\n"
+            f"/A << /Type /Action /S /URI /URI ({safe_uri}) >>\n"
+            ">>\nendobj\n"
+        ).encode("latin-1", errors="ignore")
+        annot_objs.append((obj_num, obj_bytes))
+
+    if not annot_objs:
+        return
+
+    clean_dict = re.sub(rb"/Annots\s*\[[^\]]*\]\s*", b"", page_dict_body).rstrip()
+    refs = " ".join(f"{num} 0 R" for num, _ in annot_objs).encode("ascii")
+    updated_page = (
+        f"{last_page_num} 0 obj\n<<\n".encode("ascii")
+        + clean_dict
+        + b"\n/Annots [ "
+        + refs
+        + b" ]\n>>\nendobj\n"
+    )
+
+    chunks = [raw if raw.endswith(b"\n") else raw + b"\n"]
+    cur_off = len(chunks[0])
+
+    page_off = cur_off
+    chunks.append(updated_page)
+    cur_off += len(updated_page)
+
+    annot_offsets: list[tuple[int, int]] = []
+    for num, body in annot_objs:
+        annot_offsets.append((num, cur_off))
+        chunks.append(body)
+        cur_off += len(body)
+
+    xref_off = cur_off
+    xref_lines = [
+        b"xref\n",
+        f"{last_page_num} 1\n".encode("ascii"),
+        f"{page_off:010d} 00000 n \n".encode("ascii"),
+        f"{annot_offsets[0][0]} {len(annot_offsets)}\n".encode("ascii"),
+    ]
+    for _, off in annot_offsets:
+        xref_lines.append(f"{off:010d} 00000 n \n".encode("ascii"))
+
+    total_size = next_obj + len(annot_offsets)
+    info_line = (b"/Info " + info_m.group(1) + b"\n") if info_m else b""
+    trailer = (
+        b"trailer\n<<\n"
+        + f"/Size {total_size}\n".encode("ascii")
+        + b"/Root "
+        + root_m.group(1)
+        + b"\n"
+        + info_line
+        + f"/Prev {old_startxref}\n".encode("ascii")
+        + f">>\nstartxref\n{xref_off}\n%%EOF\n".encode("ascii")
+    )
+    pdf_path.write_bytes(b"".join(chunks + xref_lines + [trailer]))
 
 
 def render_format_guide_image() -> bytes:

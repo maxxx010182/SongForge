@@ -145,7 +145,11 @@ class CabinetService:
             "has_preview_b": bool(row["music_url_b"]),
             "image_url_a": row["image_url_a"] or row["image_url_b"],
             "image_url_b": row["image_url_b"] or row["image_url_a"],
-            "claim_open": bool(row["note_charged"]) or demo_claim_open(row["created_at"] or ""),
+            "claim_open": (
+                bool(row["note_charged"])
+                or bool((row["story_book_id"] or "").strip())
+                or demo_claim_open(row["created_at"] or "")
+            ),
         }
 
     def get_history_preview(
@@ -734,7 +738,7 @@ class CabinetService:
             if count_row and int(count_row["c"] or 0) > 0:
                 return False
             self._save_generation_to_library(conn, gen=gen, user_id=gen["user_id"])
-            if gen["note_charged"] or gen["purchased"]:
+            if gen["note_charged"] or gen["purchased"] or (gen["story_book_id"] or "").strip():
                 conn.execute(
                     "UPDATE generations SET purchased = 1, showcase_eligible = 0 WHERE id = ?",
                     (generation_id,),
@@ -749,7 +753,11 @@ class CabinetService:
                 "SELECT * FROM generations WHERE id = ?",
                 (generation_id,),
             ).fetchone()
-            if not gen or not gen["user_id"] or not gen["note_charged"]:
+            if (
+                not gen
+                or not gen["user_id"]
+                or (not gen["note_charged"] and not (gen["story_book_id"] or "").strip())
+            ):
                 return False
             if gen["status"] != "success":
                 return False
@@ -794,7 +802,10 @@ class CabinetService:
                 raise ValueError("Уже куплено")
             if gen["status"] != "success":
                 raise ValueError("Генерация ещё не готова")
-            if not gen["note_charged"] and not demo_claim_open(gen["created_at"] or ""):
+            is_prepaid_gift = bool(gen["note_charged"]) or bool(
+                (gen["story_book_id"] or "").strip()
+            )
+            if not is_prepaid_gift and not demo_claim_open(gen["created_at"] or ""):
                 raise ValueError(
                     "Срок выкупа прошёл. Права на это демо перешли сервису."
                 )
@@ -806,7 +817,7 @@ class CabinetService:
             if claim_cur.rowcount != 1:
                 raise ValueError("Уже куплено")
 
-            charge_balance = not bool(gen["note_charged"])
+            charge_balance = not is_prepaid_gift
             if charge_balance:
                 cur = conn.execute(
                     "UPDATE users SET balance = balance - 1 WHERE id = ? AND balance >= 1",

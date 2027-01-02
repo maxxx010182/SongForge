@@ -155,10 +155,15 @@ class GenerationQuotaService:
         """Вернуть пробную попытку, если музыка не создалась."""
         with get_connection() as conn:
             row = conn.execute(
-                "SELECT user_id, guest_id, note_charged, purchased FROM generations WHERE id = ?",
+                "SELECT user_id, guest_id, note_charged, purchased, story_book_id FROM generations WHERE id = ?",
                 (production_id,),
             ).fetchone()
-        if not row or row["purchased"] or row["note_charged"]:
+        if (
+            not row
+            or row["purchased"]
+            or row["note_charged"]
+            or (row["story_book_id"] or "").strip()
+        ):
             return False
 
         if row["user_id"]:

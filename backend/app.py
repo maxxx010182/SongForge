@@ -215,7 +215,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="SongForge", version="2.11.257", lifespan=lifespan)
+app = FastAPI(title="SongForge", version="2.11.258", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -434,8 +434,25 @@ def _public_track_payload(library_id: str, row) -> PublicTrackResponse:
     )
 
 
-def _assert_can_generate(*, user: dict | None, guest_id: str) -> None:
+def _assert_can_generate(
+    *,
+    user: dict | None,
+    guest_id: str,
+    story_book_id: str = "",
+) -> None:
     """Проверка права на генерацию без списания нот (текст / produce)."""
+    bid = (story_book_id or "").strip()
+    if bid:
+        if not user:
+            raise ValueError(
+                "Войдите в аккаунт, чтобы создать бесплатную песню к вашей сказке."
+            )
+        if story_max_bot.story.is_song_gift_available(bid):
+            return
+        raise ValueError(
+            "Подарочная песня для этой сказки уже использована (1 на сказку). "
+            "Обновите страницу, чтобы продолжить по обычным правилам студии."
+        )
     generation_quota.resolve_mode(user=user, guest_id=guest_id)
 
 
@@ -444,7 +461,20 @@ def _begin_generation(
     user: dict | None,
     guest_id: str,
     production_id: str | None = None,
-) -> tuple[str, int | None]:
+    story_book_id: str = "",
+) -> tuple[str, int | None, str]:
+    bid = (story_book_id or "").strip()
+    if bid:
+        if not user:
+            raise ValueError(
+                "Войдите в аккаунт, чтобы создать бесплатную песню к вашей сказке."
+            )
+        claim_tok = story_max_bot.story.claim_song_gift(bid)
+        if not claim_tok:
+            raise ValueError(
+                "Подарочная песня для этой сказки уже использована или сказка не оплачена."
+            )
+        return "story_gift", int(user.get("balance") or 0), claim_tok
     mode = generation_quota.resolve_mode(user=user, guest_id=guest_id)
     balance = generation_quota.consume_on_start(
         mode=mode,
@@ -452,7 +482,7 @@ def _begin_generation(
         guest_id=guest_id,
         production_id=production_id,
     )
-    return mode, balance
+    return mode, balance, ""
 
 
 def _generation_error_message(exc: Exception) -> str:
@@ -475,8 +505,14 @@ def _refund_generation_start(
     user: dict | None,
     guest_id: str,
     paid_user_id: str | None,
+    story_book_id: str = "",
+    story_claim_token: str = "",
 ) -> None:
-    if mode == "trial":
+    if mode == "story_gift" and story_book_id:
+        story_max_bot.story.release_song_gift(
+            story_book_id, claim_token=story_claim_token
+        )
+    elif mode == "trial":
         generation_quota.refund_trial_start(user=user, guest_id=guest_id)
     elif paid_user_id:
         generation_quota.refund_paid_start(user_id=paid_user_id)
@@ -486,7 +522,10 @@ def _generation_flags(production_id: str) -> tuple[bool, bool]:
     row = history.get_by_id(production_id) if production_id else None
     if not row:
         return False, False
-    return bool(row.get("purchased")), bool(row.get("note_charged"))
+    prepaid = bool(row.get("note_charged")) or bool(
+        (row.get("story_book_id") or "").strip()
+    )
+    return bool(row.get("purchased")), prepaid
 
 
 def _generation_flags_after_success(production_id: str) -> tuple[bool, bool]:
@@ -3739,7 +3778,9 @@ async def produce_song(
 ):
     _assert_gen_rate(request, "gen")
     try:
-        _assert_can_generate(user=user, guest_id=guest_id)
+        _assert_can_generate(
+            user=user, guest_id=guest_id, story_book_id=req.story_book_id
+        )
     except ValueError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     try:
@@ -3824,13 +3865,18 @@ async def create_song(
     mode = ""
     paid_user_id: str | None = None
     balance: int | None = None
+    story_book_id = (req.story_book_id or "").strip()
+    story_claim_token = ""
     try:
         _assert_generation_capacity(user=user)
         # Пробная: лимит по IP (несколько аккаунтов с одной сети)
-        mode_peek = generation_quota.resolve_mode(user=user, guest_id=guest_id)
-        if mode_peek == "trial":
-            beta_guards.assert_trial_ip_allowed(_client_ip(request))
-        mode, balance = _begin_generation(user=user, guest_id=guest_id)
+        if not story_book_id:
+            mode_peek = generation_quota.resolve_mode(user=user, guest_id=guest_id)
+            if mode_peek == "trial":
+                beta_guards.assert_trial_ip_allowed(_client_ip(request))
+        mode, balance, story_claim_token = _begin_generation(
+            user=user, guest_id=guest_id, story_book_id=story_book_id
+        )
         if mode == "trial":
             beta_guards.record_trial_ip(_client_ip(request))
         if user and mode == "paid":
@@ -3861,6 +3907,12 @@ async def create_song(
         )
         if mode == "paid" and result.production_id:
             generation_quota.mark_note_charged(result.production_id)
+        elif mode == "story_gift" and result.production_id:
+            story_max_bot.story.bind_song_gift_generation(
+                story_book_id,
+                generation_id=result.production_id,
+                claim_token=story_claim_token,
+            )
         if user and result.production_id:
             try:
                 record_conversion(
@@ -3884,13 +3936,23 @@ async def create_song(
         return result
     except ValueError as exc:
         _refund_generation_start(
-            mode=mode, user=user, guest_id=guest_id, paid_user_id=paid_user_id
+            mode=mode,
+            user=user,
+            guest_id=guest_id,
+            paid_user_id=paid_user_id,
+            story_book_id=story_book_id,
+            story_claim_token=story_claim_token,
         )
         _note_no_song(exc)
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         _refund_generation_start(
-            mode=mode, user=user, guest_id=guest_id, paid_user_id=paid_user_id
+            mode=mode,
+            user=user,
+            guest_id=guest_id,
+            paid_user_id=paid_user_id,
+            story_book_id=story_book_id,
+            story_claim_token=story_claim_token,
         )
         log.exception("create-song failed")
         _alert_owner_break("song", exc)
@@ -3920,15 +3982,19 @@ async def start_music(
     mode = ""
     paid_user_id: str | None = None
     balance: int | None = None
+    story_book_id = (req.story_book_id or "").strip()
+    story_claim_token = ""
     try:
         _assert_generation_capacity(user=user)
-        mode_peek = generation_quota.resolve_mode(user=user, guest_id=guest_id)
-        if mode_peek == "trial":
-            beta_guards.assert_trial_ip_allowed(_client_ip(request))
-        mode, balance = _begin_generation(
+        if not story_book_id:
+            mode_peek = generation_quota.resolve_mode(user=user, guest_id=guest_id)
+            if mode_peek == "trial":
+                beta_guards.assert_trial_ip_allowed(_client_ip(request))
+        mode, balance, story_claim_token = _begin_generation(
             user=user,
             guest_id=guest_id,
             production_id=production_id or None,
+            story_book_id=story_book_id,
         )
         if mode == "trial":
             beta_guards.record_trial_ip(_client_ip(request))
@@ -3958,32 +4024,49 @@ async def start_music(
                 use_own_voice=req.use_own_voice,
             )
         )
-        if mode == "paid" and production_id:
-            generation_quota.mark_note_charged(production_id)
+        bound_pid = production_id or ((history.get_by_task(task_id) or {}).get("id") or "")
+        if mode == "paid" and bound_pid:
+            generation_quota.mark_note_charged(bound_pid)
+        elif mode == "story_gift" and bound_pid:
+            story_max_bot.story.bind_song_gift_generation(
+                story_book_id,
+                generation_id=bound_pid,
+                claim_token=story_claim_token,
+            )
         job_queue.enqueue_poll(
             task_id=task_id,
-            production_id=production_id or "",
+            production_id=bound_pid,
             music_provider=_music_provider_for_poll(
                 task_id=task_id,
-                production_id=production_id or "",
+                production_id=bound_pid,
             ),
         )
         return {
             "success": True,
             "task_id": task_id,
-            "production_id": production_id,
+            "production_id": bound_pid,
             "balance": balance,
             "generation_mode": mode,
         }
     except ValueError as exc:
         _refund_generation_start(
-            mode=mode, user=user, guest_id=guest_id, paid_user_id=paid_user_id
+            mode=mode,
+            user=user,
+            guest_id=guest_id,
+            paid_user_id=paid_user_id,
+            story_book_id=story_book_id,
+            story_claim_token=story_claim_token,
         )
         _note_no_song(exc)
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         _refund_generation_start(
-            mode=mode, user=user, guest_id=guest_id, paid_user_id=paid_user_id
+            mode=mode,
+            user=user,
+            guest_id=guest_id,
+            paid_user_id=paid_user_id,
+            story_book_id=story_book_id,
+            story_claim_token=story_claim_token,
         )
         log.exception("music start failed")
         _alert_owner_break("music", exc)

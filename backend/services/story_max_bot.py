@@ -1054,7 +1054,7 @@ class StoryMaxBot:
             dl_url = f"{site}/api/story-pdf/{book_id}/{fmt_id}?sig={sig}"
             rerolls_left = max(0, MAX_PAGE_REROLLS_PER_BOOK - int(book.get("page_rerolls_used") or 0))
             after_rows = [
-                [_link_btn("🎵 Песня или колыбельная к этой сказке", self._studio_song_url(book_id))],
+                [_link_btn("🎵 Песня или колыбельная к сказке (бесплатно)", self._studio_song_url(book_id))],
                 [
                     _cb_btn("📐 Другие форматы PDF", f"open_book:{book_id}"),
                     _cb_btn("📖 Новая сказка", "new_story"),

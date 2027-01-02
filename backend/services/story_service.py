@@ -1615,13 +1615,169 @@ class StoryService:
                 moral=book["moral"],
                 facts=book["facts"],
             )
+        paid = bool(str(book.get("paid_at") or "").strip())
+        claimed = bool(
+            str(book.get("song_claimed_at") or "").strip()
+            or str(book.get("song_generation_id") or "").strip()
+        )
         return {
             "ok": True,
             "book_id": book["id"],
             "title": book["title"],
             "hero_name": book["hero_name"],
             "song_prompt": song_prompt,
+            "gift_eligible": paid and not claimed,
+            "gift_used": paid and claimed,
         }
+
+    def is_song_gift_available(self, book_id: str) -> bool:
+        """True, если оплаченная сказка готова и её 1 бесплатная песня ещё не забрана."""
+        bid = (book_id or "").strip()
+        if not bid:
+            return False
+        with get_connection() as conn:
+            row = conn.execute(
+                """
+                SELECT 1 FROM story_books
+                WHERE id = ?
+                  AND status = 'done'
+                  AND TRIM(COALESCE(paid_at, '')) != ''
+                  AND TRIM(COALESCE(song_claimed_at, '')) = ''
+                  AND TRIM(COALESCE(song_generation_id, '')) = ''
+                """,
+                (bid,),
+            ).fetchone()
+        return row is not None
+
+    def claim_song_gift(self, book_id: str, *, claim_token: str = "") -> str | None:
+        """Атомарно резервирует 1 бесплатную песню за оплаченной готовой сказкой."""
+        bid = (book_id or "").strip()
+        if not bid:
+            return None
+        tok = (claim_token or f"claim:{uuid.uuid4().hex[:16]}").strip()
+        now = utc_now()
+        with get_connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            cur = conn.execute(
+                """
+                UPDATE story_books
+                SET song_claimed_at = ?,
+                    song_generation_id = ?,
+                    updated_at = ?
+                WHERE id = ?
+                  AND status = 'done'
+                  AND TRIM(COALESCE(paid_at, '')) != ''
+                  AND TRIM(COALESCE(song_claimed_at, '')) = ''
+                  AND TRIM(COALESCE(song_generation_id, '')) = ''
+                """,
+                (now, tok, now, bid),
+            )
+            if cur.rowcount != 1:
+                return None
+        return tok
+
+    def bind_song_gift_generation(
+        self,
+        book_id: str,
+        *,
+        generation_id: str,
+        claim_token: str = "",
+    ) -> None:
+        """Связывает зарезервированный подарок сказки с созданной генерацией песни."""
+        bid = (book_id or "").strip()
+        gid = (generation_id or "").strip()
+        if not bid or not gid:
+            return
+        now = utc_now()
+        with get_connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if claim_token:
+                conn.execute(
+                    """
+                    UPDATE story_books
+                    SET song_generation_id = ?, updated_at = ?
+                    WHERE id = ? AND song_generation_id = ?
+                    """,
+                    (gid, now, bid, claim_token),
+                )
+            else:
+                conn.execute(
+                    """
+                    UPDATE story_books
+                    SET song_generation_id = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (gid, now, bid),
+                )
+            conn.execute(
+                "UPDATE generations SET story_book_id = ? WHERE id = ?",
+                (bid, gid),
+            )
+
+    def release_song_gift(self, book_id: str, *, claim_token: str = "") -> bool:
+        """Возвращает подарок сказки при синхронном сбое до постановки музыки в очередь."""
+        bid = (book_id or "").strip()
+        if not bid:
+            return False
+        now = utc_now()
+        with get_connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if claim_token:
+                cur = conn.execute(
+                    """
+                    UPDATE story_books
+                    SET song_claimed_at = '',
+                        song_generation_id = '',
+                        updated_at = ?
+                    WHERE id = ? AND song_generation_id = ?
+                    """,
+                    (now, bid, claim_token),
+                )
+            else:
+                cur = conn.execute(
+                    """
+                    UPDATE story_books
+                    SET song_claimed_at = '',
+                        song_generation_id = '',
+                        updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (now, bid),
+                )
+        return cur.rowcount == 1
+
+    def release_song_gift_for_generation(self, production_id: str) -> bool:
+        """Возвращает подарочную песню сказке, если фоновая генерация музыки упала."""
+        gid = (production_id or "").strip()
+        if not gid:
+            return False
+        now = utc_now()
+        with get_connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT story_book_id, purchased FROM generations WHERE id = ?",
+                (gid,),
+            ).fetchone()
+            if not row or int(row["purchased"] or 0):
+                return False
+            bid = str(row["story_book_id"] or "").strip()
+            if not bid:
+                return False
+            conn.execute(
+                """
+                UPDATE story_books
+                SET song_claimed_at = '',
+                    song_generation_id = '',
+                    updated_at = ?
+                WHERE id = ? AND song_generation_id = ?
+                """,
+                (now, bid, gid),
+            )
+            conn.execute(
+                "UPDATE generations SET story_book_id = '' WHERE id = ?",
+                (gid,),
+            )
+        return True
 
     def build_format_guide(self) -> bytes:
         return render_format_guide_image()

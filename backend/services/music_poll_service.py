@@ -188,6 +188,12 @@ class MusicPollService:
                     user_id=production.get("user_id"),
                 )
                 self._quota.refund_trial_on_failed(production_id=production_id)
+                try:
+                    from backend.services.story_service import StoryService
+
+                    StoryService().release_song_gift_for_generation(production_id)
+                except Exception:
+                    log.exception("story gift release failed: %s", production_id)
             self._queue.remove_poll(task_id=task_id)
             if active_task != task_id:
                 self._queue.remove_poll(task_id=active_task)

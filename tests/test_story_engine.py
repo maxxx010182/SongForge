@@ -1736,3 +1736,288 @@ def test_v253_cover_no_leaked_creatures_season_and_clone_rules(monkeypatch) -> N
     assert ok is True
     assert seen_qa_sys and "foreground, middle-ground crowd, or background" in seen_qa_sys[0]
 
+
+def test_v258_pdf_clickable_uri_links_all_formats(tmp_path) -> None:
+    import pymupdf
+    from backend.services.story_catalog import PDF_FORMATS
+    from backend.services.story_pdf_builder import build_book_pdf
+
+    cov_path = tmp_path / "cov.png"
+    page_img_path = tmp_path / "p1.png"
+    cov_path.write_bytes(_make_sample_png(600, 800, (55, 95, 145)))
+    page_img_path.write_bytes(_make_sample_png(800, 600, (75, 130, 115)))
+    target_uri = "https://sozdaipesnu.ru/?story_id=giftbook123&utm_source=story_pdf&utm_medium=qr&utm_campaign=book"
+
+    for fmt in PDF_FORMATS:
+        out_pdf = tmp_path / f"book_{fmt.id}.pdf"
+        build_book_pdf(
+            output_path=out_pdf,
+            format_id=fmt.id,
+            title="Ариша и Поющий Ветер",
+            hero_name="Ариша",
+            moral="Доброе слово согревает любой путь.",
+            cover_path=cov_path,
+            cover_clean_path=cov_path,
+            theme_id="forest",
+            style_id="watercolor",
+            age_id="4_6",
+            pages=[
+                {
+                    "scene_title": f"Глава {i}",
+                    "text": "Ариша шагала по мягкой тропинке сквозь лес. " * 6,
+                    "image_path": str(page_img_path),
+                }
+                for i in range(1, 11)
+            ],
+            qr_url=target_uri,
+            native_format_cover=True,
+        )
+        doc = pymupdf.open(out_pdf)
+        try:
+            assert len(doc) == 12
+            last_page = doc[11]
+            links = last_page.get_links()
+            uri_links = [lk for lk in links if lk.get("uri") == target_uri]
+            assert len(uri_links) == 2, f"expected QR + button URI links for {fmt.id}, got {links}"
+            pw, ph = last_page.rect.width, last_page.rect.height
+            for lk in uri_links:
+                r = lk["from"]
+                assert 0 <= r.x0 < r.x1 <= pw + 0.5
+                assert 0 <= r.y0 < r.y1 <= ph + 0.5
+        finally:
+            doc.close()
+
+
+def test_v258_paid_story_free_song_gift_end_to_end_and_refund(monkeypatch) -> None:
+    import uuid
+    from types import SimpleNamespace
+    from fastapi.testclient import TestClient
+    import backend.app as app_mod
+    from backend.database.db import get_connection, init_db, utc_now
+    from backend.models import ProduceResponse, ProductionPlan
+    from backend.services.music_poll_service import MusicPollService
+    from backend.services.story_service import StoryService
+
+    init_db()
+    uid = str(uuid.uuid4())
+    contact_id = f"sc_{uuid.uuid4().hex[:12]}"
+    unpaid_book_id = f"sb_unp_{uuid.uuid4().hex[:10]}"
+    paid_book_id = f"sb_paid_{uuid.uuid4().hex[:10]}"
+    paid_book2_id = f"sb_fail_{uuid.uuid4().hex[:10]}"
+    now = utc_now()
+
+    try:
+        with get_connection() as conn:
+            # Пользователь без нот И с уже потраченной пробной попыткой
+            conn.execute(
+                """
+                INSERT INTO users (id, email, display_name, balance, trial_generations_used, created_at)
+                VALUES (?, ?, ?, 0, 1, ?)
+                """,
+                (uid, f"gift_{uid[:8]}@example.com", f"Читатель_{uid[:8]}", now),
+            )
+            conn.execute(
+                """
+                INSERT INTO story_contacts (id, max_user_id, created_at, updated_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (contact_id, f"max_{uid[:8]}", now, now),
+            )
+            for bid, status, paid_at in (
+                (unpaid_book_id, "done", ""),
+                (paid_book_id, "done", now),
+                (paid_book2_id, "done", now),
+            ):
+                conn.execute(
+                    """
+                    INSERT INTO story_books (
+                        id, contact_id, max_user_id, status, hero_name, age_id, theme_id,
+                        title, moral, story_json, pages_json, pdf_paths_json,
+                        paid_at, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, 'Алиса', '4_6', 'forest', 'Алиса в лесу', 'Добро побеждает', ?, '[]', '{}', ?, ?, ?)
+                    """,
+                    (
+                        bid,
+                        contact_id,
+                        f"max_{uid[:8]}",
+                        status,
+                        '{"song_prompt": "Волшебная добрая песенка для Алисы"}',
+                        paid_at,
+                        now,
+                        now,
+                    ),
+                )
+
+        client = TestClient(app_mod.app)
+        tok = app_mod.auth_service.create_session(uid)
+        client.cookies.set(app_mod.auth_service.COOKIE_NAME, tok)
+
+        # 1. Публичный пресет показывает gift_eligible=True только для оплаченной книги
+        r_pre = client.get(f"/api/story-song-preset/{paid_book_id}")
+        assert r_pre.status_code == 200
+        assert r_pre.json()["gift_eligible"] is True
+        assert r_pre.json()["gift_used"] is False
+
+        r_unp = client.get(f"/api/story-song-preset/{unpaid_book_id}")
+        assert r_unp.status_code == 200
+        assert r_unp.json()["gift_eligible"] is False
+
+        # 2. Без подарка и с 0 нот / 0 триала — 403
+        r_no = client.post("/api/produce", json={"idea": "Обычная песня"})
+        assert r_no.status_code == 403
+
+        # 3. Для неоплаченной книги подарок недоступен — 403
+        r_bad = client.post(
+            "/api/produce",
+            json={"idea": "Песня", "story_book_id": unpaid_book_id},
+        )
+        assert r_bad.status_code == 403
+
+        # 4. Через paid_book_id /api/produce проходит даже при 0 нот и 0 триала!
+        fake_prod_id = str(uuid.uuid4())
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO generations (
+                    id, task_id, created_at, status, progress_hint,
+                    idea, title, lyrics, style, plan_json, user_id
+                ) VALUES (?, '', ?, 'planned', '', 'Песня', 'Песня Алисы', 'Слова песни', 'pop', '{}', ?)
+                """,
+                (fake_prod_id, now, uid),
+            )
+
+        monkeypatch.setattr(
+            app_mod.producer,
+            "produce",
+            lambda *a, **kw: ProduceResponse(
+                success=True,
+                production_id=fake_prod_id,
+                plan=ProductionPlan(),
+                title="Песня Алисы",
+                lyrics="Слова песни",
+                style="pop",
+                message="ok",
+                reused=False,
+            ),
+        )
+        r_ok_prod = client.post(
+            "/api/produce",
+            json={"idea": "Песня для Алисы", "story_book_id": paid_book_id},
+        )
+        assert r_ok_prod.status_code == 200
+
+        # 5. Запуск музыки с story_book_id списывает подарок, НЕ трогает баланс, открывает оба трека целиком
+        fake_task_id = f"task_{uuid.uuid4().hex[:10]}"
+
+        def _fake_start_music(**kwargs):
+            with get_connection() as conn:
+                conn.execute(
+                    "UPDATE generations SET task_id = ?, status = 'generating' WHERE id = ?",
+                    (fake_task_id, fake_prod_id),
+                )
+            return fake_task_id
+
+        monkeypatch.setattr(app_mod.producer, "start_music", _fake_start_music)
+        monkeypatch.setattr(app_mod.job_queue, "enqueue_poll", lambda **kw: None)
+
+        r_start = client.post(
+            "/api/music/start",
+            json={
+                "production_id": fake_prod_id,
+                "lyrics": "Слова песни для Алисы длинные",
+                "style": "acoustic children pop",
+                "title": "Песня Алисы",
+                "idea": "Песня по сказке",
+                "story_book_id": paid_book_id,
+            },
+        )
+        assert r_start.status_code == 200
+        s_body = r_start.json()
+        assert s_body["generation_mode"] == "story_gift"
+        assert s_body["balance"] == 0
+
+        # Подарок сразу помечен использованным — второй запуск по этой же сказке запрещён (403)
+        r_pre2 = client.get(f"/api/story-song-preset/{paid_book_id}")
+        assert r_pre2.json()["gift_eligible"] is False
+        assert r_pre2.json()["gift_used"] is True
+        r_dup = client.post(
+            "/api/create-song",
+            json={"idea": "Вторая песня к той же сказке", "story_book_id": paid_book_id},
+        )
+        assert r_dup.status_code == 403
+
+        # 6. Завершение задачи переносит оба трека прямо в фонотеку с purchased=1 и note_charged=0
+        with get_connection() as conn:
+            conn.execute(
+                """
+                UPDATE generations
+                SET status = 'success',
+                    music_url_a = 'https://cdn.example/a.mp3',
+                    music_url_b = 'https://cdn.example/b.mp3',
+                    duration_a = 190,
+                    duration_b = 185
+                WHERE id = ?
+                """,
+                (fake_prod_id,),
+            )
+        r_stat = client.get(f"/api/music/status/{fake_task_id}")
+        assert r_stat.status_code == 200
+        st_json = r_stat.json()
+        assert st_json["purchased"] is True
+        assert st_json["prepaid"] is True
+
+        with get_connection() as conn:
+            u_row = conn.execute("SELECT balance, trial_generations_used FROM users WHERE id = ?", (uid,)).fetchone()
+            lib_cnt = conn.execute("SELECT COUNT(*) AS c FROM user_library WHERE generation_id = ?", (fake_prod_id,)).fetchone()["c"]
+        assert int(u_row["balance"]) == 0
+        assert int(u_row["trial_generations_used"]) == 1
+        assert int(lib_cnt) == 2
+
+        # 7. Если подарочная генерация падает на этапе поллинга — подарок сказке возвращается, а фейковая нота НЕ начисляется
+        fail_prod_id = str(uuid.uuid4())
+        fail_task_id = f"task_{uuid.uuid4().hex[:10]}"
+        tok2 = StoryService().claim_song_gift(paid_book2_id)
+        assert tok2
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO generations (
+                    id, task_id, created_at, status, progress_hint,
+                    idea, title, lyrics, style, plan_json, user_id, story_book_id
+                ) VALUES (?, ?, ?, 'generating', '', 'Сказка 2', 'Песня 2', 'Текст 2', 'pop', '{}', ?, ?)
+                """,
+                (fail_prod_id, fail_task_id, now, uid, paid_book2_id),
+            )
+        StoryService().bind_song_gift_generation(
+            paid_book2_id, generation_id=fail_prod_id, claim_token=tok2
+        )
+        assert StoryService().is_song_gift_available(paid_book2_id) is False
+
+        poller = MusicPollService()
+        monkeypatch.setattr(poller, "_handoff_to_apipass", lambda *a, **kw: False)
+        monkeypatch.setattr(poller._queue, "remove_poll", lambda **kw: None)
+        monkeypatch.setattr(
+            poller._history,
+            "get_by_task",
+            lambda t: {"id": fail_prod_id, "user_id": uid, "music_provider": "sunoapi", "progress_hint": ""},
+        )
+        monkeypatch.setattr(
+            poller._music,
+            "get_status",
+            lambda *a, **kw: {"state": "failed", "fail_msg": "boom"},
+        )
+        assert poller.process_task(fail_task_id) == "failed"
+
+        assert StoryService().is_song_gift_available(paid_book2_id) is True
+        with get_connection() as conn:
+            u_row2 = conn.execute("SELECT balance FROM users WHERE id = ?", (uid,)).fetchone()
+        assert int(u_row2["balance"]) == 0
+    finally:
+        with get_connection() as conn:
+            conn.execute("DELETE FROM user_library WHERE user_id = ?", (uid,))
+            conn.execute("DELETE FROM generations WHERE user_id = ?", (uid,))
+            conn.execute("DELETE FROM sessions WHERE user_id = ?", (uid,))
+            conn.execute("DELETE FROM story_books WHERE contact_id = ?", (contact_id,))
+            conn.execute("DELETE FROM story_contacts WHERE id = ?", (contact_id,))
+            conn.execute("DELETE FROM users WHERE id = ?", (uid,))
+

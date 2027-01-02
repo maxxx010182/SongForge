@@ -871,6 +871,7 @@ class ShowcaseAdminService:
                 WHERE g.status = 'success'
                   AND COALESCE(g.purchased, 0) = 0
                   AND COALESCE(g.note_charged, 0) = 0
+                  AND TRIM(COALESCE(g.story_book_id, '')) = ''
                   AND (g.music_url_a IS NOT NULL OR g.music_url_b IS NOT NULL)
                   AND g.created_at <= ?
                 ORDER BY g.created_at DESC
@@ -922,7 +923,11 @@ class ShowcaseAdminService:
             raise ValueError("Генерация не найдена")
         if gen["status"] != "success":
             raise ValueError("Генерация не завершена успешно")
-        if int(gen["purchased"] or 0) or int(gen["note_charged"] or 0):
+        if (
+            int(gen["purchased"] or 0)
+            or int(gen["note_charged"] or 0)
+            or bool((gen["story_book_id"] or "").strip())
+        ):
             raise ValueError("Эта песня уже выкуплена")
         if demo_claim_open(gen["created_at"] or ""):
             raise ValueError("Ещё не прошло 14 дней")
@@ -956,7 +961,11 @@ class ShowcaseAdminService:
                 raise ValueError("Генерация не найдена")
             if gen["status"] != "success":
                 raise ValueError("Генерация не завершена успешно")
-            if int(gen["purchased"] or 0) or int(gen["note_charged"] or 0):
+            if (
+                int(gen["purchased"] or 0)
+                or int(gen["note_charged"] or 0)
+                or bool((gen["story_book_id"] or "").strip())
+            ):
                 raise ValueError("Эта песня уже выкуплена")
             if demo_claim_open(gen["created_at"] or ""):
                 raise ValueError("Ещё не прошло 14 дней")
@@ -1272,7 +1281,11 @@ class ShowcaseAdminService:
             ).fetchone()
             if not gen:
                 raise ValueError("Песня не найдена")
-            if int(gen["purchased"] or 0) or int(gen["note_charged"] or 0):
+            if (
+                int(gen["purchased"] or 0)
+                or int(gen["note_charged"] or 0)
+                or bool((gen["story_book_id"] or "").strip())
+            ):
                 raise ValueError("Купленную песню удалять нельзя")
             if gen["status"] != "success":
                 raise ValueError("Удалять можно только готовое демо")
@@ -1287,6 +1300,7 @@ class ShowcaseAdminService:
                   AND status = 'success'
                   AND COALESCE(purchased, 0) = 0
                   AND COALESCE(note_charged, 0) = 0
+                  AND TRIM(COALESCE(story_book_id, '')) = ''
                 """,
                 (generation_id,),
             )

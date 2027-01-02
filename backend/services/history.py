@@ -287,6 +287,7 @@ class HistoryService:
                   AND LENGTH(TRIM(COALESCE(lyrics, ''))) > 0
                   AND COALESCE(purchased, 0) = 0
                   AND COALESCE(note_charged, 0) = 0
+                  AND TRIM(COALESCE(story_book_id, '')) = ''
                   AND {who}
                 ORDER BY created_at DESC
                 LIMIT 8

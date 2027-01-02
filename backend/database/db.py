@@ -761,6 +761,8 @@ def init_db() -> None:
                 price_rub INTEGER NOT NULL DEFAULT 399,
                 order_id TEXT NOT NULL DEFAULT '',
                 paid_at TEXT NOT NULL DEFAULT '',
+                song_generation_id TEXT NOT NULL DEFAULT '',
+                song_claimed_at TEXT NOT NULL DEFAULT '',
                 nudge_stage INTEGER NOT NULL DEFAULT 0,
                 next_nudge_at TEXT,
                 fail_msg TEXT NOT NULL DEFAULT '',
@@ -799,6 +801,14 @@ def _migrate_story_books_columns(conn: sqlite3.Connection) -> None:
     if "page_rerolls_used" not in existing:
         conn.execute(
             "ALTER TABLE story_books ADD COLUMN page_rerolls_used INTEGER NOT NULL DEFAULT 0"
+        )
+    if "song_generation_id" not in existing:
+        conn.execute(
+            "ALTER TABLE story_books ADD COLUMN song_generation_id TEXT NOT NULL DEFAULT ''"
+        )
+    if "song_claimed_at" not in existing:
+        conn.execute(
+            "ALTER TABLE story_books ADD COLUMN song_claimed_at TEXT NOT NULL DEFAULT ''"
         )
 
 
@@ -1073,6 +1083,7 @@ def _migrate_generations_columns(conn: sqlite3.Connection) -> None:
         "prior_task_id": "TEXT",
         "music_fallback": "INTEGER NOT NULL DEFAULT 0",
         "free_cover_used": "INTEGER NOT NULL DEFAULT 0",
+        "story_book_id": "TEXT NOT NULL DEFAULT ''",
     }
     for column, col_type in additions.items():
         if column not in existing:
