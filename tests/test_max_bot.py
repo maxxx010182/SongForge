@@ -1596,3 +1596,42 @@ def test_cap_own_lyrics_cuts_on_a_whole_line():
     short, short_cut = cap_own_lyrics("Шур юр")
     assert short == "Шур юр"
     assert short_cut is False
+
+
+def test_custom_occasion_keeps_greeting_and_new_year_without_substring_dr_bug():
+    from backend.services.max_funnel import parse_genre, parse_occasion
+
+    user_text = (
+        "песня поздравление с новым годом, я зову её Солнце, "
+        "мы живём давно вместе, у нас прекрасные дети"
+    )
+    # 1. Подстрока «др» внутри «поздравление» НЕ превращает повод в «день рождения»,
+    #    а текст длиннее 80 символов не отбрасывается.
+    parsed = parse_occasion(user_text)
+    assert parsed == user_text
+    assert parse_occasion("на др другу") == "день рождения"
+    assert parse_occasion("с новым годом!") == "с новым годом!"
+    assert parse_genre("урок добра") == "урок добра"
+    assert parse_genre("русский рок") == "Рок"
+
+    # 2. Полный сценарий occasion:write в MAX-боте сохраняет весь повод до самой сверки и студии
+    bot, api, max_user_id = _bot()
+    try:
+        _cb(bot, max_user_id, "accept")
+        _cb(bot, max_user_id, "whom:wife")
+        _cb(bot, max_user_id, "occasion:write")
+        _text(bot, max_user_id, user_text)
+        _cb(bot, max_user_id, "detail:skip")
+        _cb(bot, max_user_id, "genre:ballad")
+        _cb(bot, max_user_id, "sound:romantic")
+        _cb(bot, max_user_id, "voice:male")
+        recap = api.sent[-1]["text"]
+        assert "день рождения" not in recap.lower()
+        assert "поздравление с новым годом" in recap.lower()
+        assert "Солнце" in recap
+        assert "прекрасные дети" in recap
+        contact = MessengerService().get_by_max(max_user_id)
+        assert "Солнце" in (contact.get("brief") or "")
+        assert "поздравление с новым годом" in (contact.get("brief") or "").lower()
+    finally:
+        _cleanup(max_user_id)

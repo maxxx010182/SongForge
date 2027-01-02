@@ -209,6 +209,18 @@ def _cap(text: str) -> str:
     return text[0].upper() + text[1:]
 
 
+def _trim_dup_song_word(whom: str, occasion: str) -> str:
+    occ = (occasion or "").strip()
+    if not whom or not occ:
+        return occ
+    import re as _re
+
+    m = _re.match(r"^песня\s+(.+)$", occ, flags=_re.IGNORECASE)
+    if m and len(m.group(1).strip()) >= 4:
+        return m.group(1).strip()
+    return occ
+
+
 _EMPTY_ABOUT = {
     "пока не знаю",
     "пока не знаю, но хочу свою песню",
@@ -260,8 +272,9 @@ def compose_brief(
         head = "Песня"
         if whom:
             head += f" {whom}"
-        if mood:
-            head += f", {mood}"
+        clean_mood = _trim_dup_song_word(whom, mood) if whom else mood
+        if clean_mood:
+            head += f", {clean_mood}"
         parts.append(head + ".")
     if genre:
         parts.append(f"Жанр {genre}.")

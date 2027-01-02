@@ -14,6 +14,7 @@ from backend.services.messenger_service import (
     THEME_LABELS,
     VOICE_LABELS,
     WHOM_LABELS,
+    _trim_dup_song_word,
 )
 
 GATE_TEXT = (
@@ -128,7 +129,7 @@ DETAIL_MAX = 1000
 # Готовая песня длиннее короткой сцены. Потолок, чтобы в студию не уехал целый документ.
 SONG_DETAIL_MAX = 8000
 WHOM_MAX = 40
-OCCASION_MAX = 80
+OCCASION_MAX = 300
 SOUND_MAX = 80
 
 SKIP_WORDS = {
@@ -231,8 +232,6 @@ OCCASION_ALIASES = {
     "без повода": "just",
     "праздник": "holiday",
     "скоро праздник": "holiday",
-    "8 марта": "holiday",
-    "новый год": "holiday",
     "не могу сказать": "unsaid",
     "не выговаривается": "unsaid",
     "вслух": "unsaid",
@@ -447,6 +446,14 @@ def parse_whom(raw: str) -> tuple[str | None, str, str]:
     return text[:WHOM_MAX], "", "gift"
 
 
+def _word_alias_match(alias: str, key: str, *, stem_min_len: int = 5) -> bool:
+    if alias == key:
+        return True
+    if len(alias) >= stem_min_len:
+        return bool(re.search(rf"(?<![а-яёa-z0-9]){re.escape(alias)}", key))
+    return bool(re.search(rf"(?<![а-яёa-z0-9]){re.escape(alias)}(?![а-яёa-z0-9])", key))
+
+
 def parse_occasion(raw: str) -> str | None:
     text = (raw or "").strip()
     if not text:
@@ -460,12 +467,17 @@ def parse_occasion(raw: str) -> str | None:
         return OCCASION_LABELS[key]
     if key in OCCASION_ALIASES:
         return OCCASION_LABELS[OCCASION_ALIASES[key]]
-    for alias, mapped in OCCASION_ALIASES.items():
-        if alias in key:
-            return OCCASION_LABELS[mapped]
-    if len(text) < 2 or len(text) > OCCASION_MAX:
+    if len(key) <= 28 and not re.search(r"[,.;:—–-]", text):
+        for alias, mapped in OCCASION_ALIASES.items():
+            if _word_alias_match(alias, key):
+                return OCCASION_LABELS[mapped]
+    if len(text) < 2:
         return None
-    return text[:OCCASION_MAX]
+    if len(text) > OCCASION_MAX:
+        cut = text[:OCCASION_MAX]
+        sp = cut.rfind(" ")
+        return (cut[:sp] if sp >= OCCASION_MAX // 2 else cut).rstrip(" ,;")
+    return text
 
 
 def parse_theme(raw: str) -> str | None:
@@ -497,7 +509,7 @@ def parse_genre(raw: str) -> str | None:
     if key in GENRE_ALIASES:
         return GENRE_LABELS[GENRE_ALIASES[key]]
     for alias, mapped in GENRE_ALIASES.items():
-        if alias in key:
+        if _word_alias_match(alias, key):
             return GENRE_LABELS[mapped]
     if len(text) < 2 or len(text) > SOUND_MAX:
         return None
@@ -635,7 +647,7 @@ def human_recap(
     else:
         bits.append(f"песня {whom}")
         if occasion:
-            bits.append(occasion)
+            bits.append(_trim_dup_song_word(whom, occasion))
     if detail:
         bits.append(detail)
     if genre:
