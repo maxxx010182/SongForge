@@ -5,17 +5,57 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import mimetypes
 import os
+from pathlib import Path
 import re
+import threading
 from typing import Any
+from urllib.parse import urlparse
 
 import requests
 
 from backend.logger import log
-from backend.settings import TELEGRAM_BOT_TOKEN
+from backend.settings import ROOT_DIR, SITE_URL, TELEGRAM_BOT_TOKEN
 
 TELEGRAM_API_BASE = (os.getenv("TELEGRAM_API_BASE", "https://api.telegram.org").strip() or "https://api.telegram.org").rstrip("/")
 TELEGRAM_CAPTION_LIMIT = 1000
+_ASSETS_ROOT = (ROOT_DIR / "assets").resolve()
+_PHOTO_CACHE: dict[tuple[str, str, int], str] = {}
+_PHOTO_CACHE_LOCK = threading.Lock()
+
+
+def _resolve_local_asset(photo_url: str) -> Path | None:
+    raw = (photo_url or "").strip()
+    if not raw:
+        return None
+    rel = ""
+    if raw.startswith("/assets/"):
+        rel = raw[len("/assets/"):].lstrip("/")
+    else:
+        parsed = urlparse(raw)
+        if parsed.scheme in {"http", "https"}:
+            host = (parsed.hostname or "").lower()
+            site_host = (urlparse(SITE_URL or "https://sozdaipesnu.ru").hostname or "").lower()
+            allowed_hosts = {
+                h
+                for h in (
+                    site_host,
+                    "sozdaipesnu.ru",
+                    "www.sozdaipesnu.ru",
+                    "localhost",
+                    "127.0.0.1",
+                )
+                if h
+            }
+            if host in allowed_hosts and parsed.path.startswith("/assets/"):
+                rel = parsed.path[len("/assets/"):].lstrip("/")
+    if not rel:
+        return None
+    candidate = (_ASSETS_ROOT / rel).resolve()
+    if candidate != _ASSETS_ROOT and _ASSETS_ROOT not in candidate.parents:
+        return None
+    return candidate if candidate.is_file() else None
 
 
 def telegram_proxies() -> dict[str, str] | None:
@@ -128,6 +168,17 @@ class TelegramApi:
     def configured(self) -> bool:
         return bool(self.token)
 
+    def _parse_response(self, resp: requests.Response) -> Any:
+        try:
+            body = resp.json()
+        except Exception:
+            body = {"ok": False, "description": resp.text[:300]}
+        if resp.status_code >= 400 or not body.get("ok"):
+            status = int(body.get("error_code") or resp.status_code or 500)
+            desc = str(body.get("description") or resp.text[:240] or "unknown error")
+            raise TelegramApiError(status, desc)
+        return body.get("result")
+
     def _call(
         self,
         method: str,
@@ -148,15 +199,33 @@ class TelegramApi:
             raise TelegramApiError(
                 0, f"network_error: {scrub_telegram_token(exc, self.token)}"
             ) from None
+        return self._parse_response(resp)
+
+    _REAL_CALL = _call
+
+    def _post_multipart(
+        self,
+        method: str,
+        data: dict[str, Any],
+        files: dict[str, Any],
+        *,
+        timeout: float | None = None,
+    ) -> Any:
+        if not self.token:
+            raise RuntimeError("TELEGRAM_BOT_TOKEN не задан")
+        url = f"{TELEGRAM_API_BASE}/bot{self.token}/{method}"
         try:
-            body = resp.json()
-        except Exception:
-            body = {"ok": False, "description": resp.text[:300]}
-        if resp.status_code >= 400 or not body.get("ok"):
-            status = int(body.get("error_code") or resp.status_code or 500)
-            desc = str(body.get("description") or resp.text[:240] or "unknown error")
-            raise TelegramApiError(status, desc)
-        return body.get("result")
+            resp = self._http.post(
+                url,
+                data=data,
+                files=files,
+                timeout=self.timeout if timeout is None else timeout,
+            )
+        except requests.RequestException as exc:
+            raise TelegramApiError(
+                0, f"network_error: {scrub_telegram_token(exc, self.token)}"
+            ) from None
+        return self._parse_response(resp)
 
     def outcome_kind(self, exc: Exception) -> str:
         text = str(exc or "").lower()
@@ -266,6 +335,67 @@ class TelegramApi:
         mid = _encode_mid(chat_id, res.get("message_id", "")) if isinstance(res, dict) else ""
         return {"message": {"body": {"mid": mid}}, "result": res}
 
+    def _deliver_photo(
+        self,
+        *,
+        cid: int | str,
+        photo_url: str,
+        caption: str | None = None,
+        buttons: list[list[dict]] | None = None,
+        parse_mode: str | None = None,
+    ) -> Any:
+        body: dict[str, Any] = {"chat_id": cid}
+        if caption is not None:
+            body["caption"] = caption
+        if parse_mode:
+            body["parse_mode"] = parse_mode
+        markup = _to_reply_markup(buttons)
+        if markup:
+            body["reply_markup"] = markup
+
+        unpatched_call = getattr(self._call, "__func__", None) is TelegramApi._REAL_CALL
+        local_path = _resolve_local_asset(photo_url) if unpatched_call else None
+        if local_path is not None:
+            token_tag = hashlib.sha256(self.token.encode("utf-8")).hexdigest()[:12]
+            mtime = local_path.stat().st_mtime_ns
+            cache_key = (token_tag, str(local_path), mtime)
+            with _PHOTO_CACHE_LOCK:
+                cached_fid = _PHOTO_CACHE.get(cache_key)
+            if cached_fid:
+                try:
+                    return self._call("sendPhoto", {**body, "photo": cached_fid})
+                except TelegramApiError as exc:
+                    if exc.status == 400 and self.outcome_kind(exc) not in {"blocked", "missing"}:
+                        with _PHOTO_CACHE_LOCK:
+                            _PHOTO_CACHE.pop(cache_key, None)
+                    else:
+                        raise
+            form_data: dict[str, Any] = {}
+            for k, v in body.items():
+                if k == "reply_markup":
+                    form_data[k] = json.dumps(v, ensure_ascii=False)
+                else:
+                    form_data[k] = str(v)
+            mime = mimetypes.guess_type(local_path.name)[0] or "application/octet-stream"
+            raw_bytes = local_path.read_bytes()
+            res = self._post_multipart(
+                "sendPhoto",
+                form_data,
+                {"photo": (local_path.name, raw_bytes, mime)},
+                timeout=max(self.timeout, 30.0),
+            )
+            if isinstance(res, dict):
+                photos = res.get("photo")
+                if isinstance(photos, list) and photos and isinstance(photos[-1], dict):
+                    fid = str(photos[-1].get("file_id") or "").strip()
+                    if fid:
+                        with _PHOTO_CACHE_LOCK:
+                            _PHOTO_CACHE[cache_key] = fid
+            return res
+
+        body["photo"] = photo_url
+        return self._call("sendPhoto", body)
+
     def send_photo(
         self,
         chat_id: int | str,
@@ -279,7 +409,7 @@ class TelegramApi:
         text = caption or ""
         if len(text) > TELEGRAM_CAPTION_LIMIT or (parse_mode and "<a " in text.lower()):
             try:
-                self._call("sendPhoto", {"chat_id": cid, "photo": photo_url})
+                self._deliver_photo(cid=cid, photo_url=photo_url)
             except TelegramApiError as exc:
                 if self.outcome_kind(exc) in {"blocked", "missing"}:
                     raise
@@ -291,23 +421,37 @@ class TelegramApi:
                 parse_mode=parse_mode,
             )
 
-        body: dict[str, Any] = {
-            "chat_id": cid,
-            "photo": photo_url,
-            "caption": text,
-        }
-        if parse_mode:
-            body["parse_mode"] = parse_mode
-        markup = _to_reply_markup(buttons)
-        if markup:
-            body["reply_markup"] = markup
         try:
-            res = self._call("sendPhoto", body)
+            res = self._deliver_photo(
+                cid=cid,
+                photo_url=photo_url,
+                caption=text,
+                buttons=buttons,
+                parse_mode=parse_mode,
+            )
             mid = _encode_mid(chat_id, res.get("message_id", "")) if isinstance(res, dict) else ""
             return {"message": {"body": {"mid": mid}}, "result": res}
         except TelegramApiError as exc:
             if self.outcome_kind(exc) in {"blocked", "missing"}:
                 raise
+            if parse_mode and exc.status == 400 and "parse entities" in exc.description.lower():
+                try:
+                    res = self._deliver_photo(
+                        cid=cid,
+                        photo_url=photo_url,
+                        caption=text,
+                        buttons=buttons,
+                    )
+                    mid = (
+                        _encode_mid(chat_id, res.get("message_id", ""))
+                        if isinstance(res, dict)
+                        else ""
+                    )
+                    return {"message": {"body": {"mid": mid}}, "result": res}
+                except TelegramApiError as exc2:
+                    if self.outcome_kind(exc2) in {"blocked", "missing"}:
+                        raise
+                    exc = exc2
             log.warning("Telegram sendPhoto fallback to text (%s)", exc)
             return self.send_message(
                 chat_id,

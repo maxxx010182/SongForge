@@ -612,3 +612,73 @@ def test_telegram_polling_mode_token_scrub_and_alert_proxy(monkeypatch) -> None:
         if "_" in tok_sample[-11:]:
             saw_underscore_sig = True
     assert saw_underscore_sig
+
+
+def test_telegram_local_step_photo_uploads_bytes_and_caches_file_id(monkeypatch) -> None:
+    import backend.services.telegram_api as tg_api_mod
+
+    with tg_api_mod._PHOTO_CACHE_LOCK:
+        tg_api_mod._PHOTO_CACHE.clear()
+
+    tok = "555666777:AAFakePhotoTokenABC"
+    api = TelegramApi(tok)
+    calls: list[dict] = []
+    fid_state = {"stale_once": False}
+
+    class _Resp:
+        def __init__(self, status_code: int, body: dict) -> None:
+            self.status_code = status_code
+            self._body = body
+            self.text = ""
+
+        def json(self):
+            return self._body
+
+    def _fake_post(url, json=None, data=None, files=None, timeout=None):
+        calls.append({"url": url, "json": json, "data": data, "files": files})
+        if json and json.get("photo") == "cached_fid_old" and not fid_state["stale_once"]:
+            fid_state["stale_once"] = True
+            return _Resp(400, {"ok": False, "error_code": 400, "description": "Bad Request: wrong file identifier"})
+        if files:
+            return _Resp(
+                200,
+                {"ok": True, "result": {"message_id": 10, "photo": [{"file_id": "cached_fid_new"}]}},
+            )
+        return _Resp(200, {"ok": True, "result": {"message_id": 11}})
+
+    monkeypatch.setattr(api._http, "post", _fake_post)
+
+    # 1. Первый вызов для /assets/max-cover.jpg загружает файл через multipart (не URL) и кэширует file_id
+    r1 = api.send_photo(
+        7001,
+        "https://sozdaipesnu.ru/assets/max-cover.jpg",
+        caption="Привет!",
+        buttons=[[{"type": "callback", "text": "Да", "payload": "accept"}]],
+    )
+    assert r1["message"]["body"]["mid"] == "7001:10"
+    assert calls[0]["files"] is not None
+    assert "photo" in calls[0]["files"]
+    assert calls[0]["files"]["photo"][0] == "max-cover.jpg"
+    assert calls[0]["data"]["caption"] == "Привет!"
+
+    # 2. Повторный вызов использует закэшированный file_id без повторного чтения/загрузки байтов
+    calls.clear()
+    r2 = api.send_photo(7002, "https://sozdaipesnu.ru/assets/max-cover.jpg", caption="Шаг 2")
+    assert r2["message"]["body"]["mid"] == "7002:11"
+    assert calls[0]["files"] is None
+    assert calls[0]["json"]["photo"] == "cached_fid_new"
+
+    # 3. При устаревшем file_id кэш сбрасывается и файл загружается заново
+    with tg_api_mod._PHOTO_CACHE_LOCK:
+        for k in list(tg_api_mod._PHOTO_CACHE):
+            tg_api_mod._PHOTO_CACHE[k] = "cached_fid_old"
+    calls.clear()
+    r3 = api.send_photo(7003, "https://sozdaipesnu.ru/assets/max-cover.jpg", caption="Шаг 3")
+    assert r3["message"]["body"]["mid"] == "7003:10"
+    assert len(calls) == 2
+    assert calls[0]["json"]["photo"] == "cached_fid_old"
+    assert calls[1]["files"] is not None
+
+    # 4. Path traversal за пределы assets/ отклоняется безопасно
+    assert tg_api_mod._resolve_local_asset("https://sozdaipesnu.ru/assets/../app.py") is None
+    assert tg_api_mod._resolve_local_asset("https://evil.example/assets/max-cover.jpg") is None
